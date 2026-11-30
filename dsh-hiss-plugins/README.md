@@ -20,6 +20,8 @@
 
 **六条功能行就是 Plugins 页里那六个开关。** 载体行不在标签的开关列表里 —— 它是空的 host 半，但只有它在，浏览器半才会被送进页面；关掉它，管理标签本身就没了。
 
+**3.0.0 起** colgrep 与 codegraph 两个功能行已移除；CodeGraph 的 MCP server 改为在 profile 的 `mcp-manager` 里声明（`codegraph serve --mcp`），由 `/mcp` 全局栏和 Connectors 管理。
+
 为什么必须是顶层行：插件管理器只为「组合后的 patch 里存在同 `id`、同 `name`，且挂载后父 entry 就是 profile 的 `include`」的行持久化开关。包在 `cordis:group` 里的子行在 `listPlugins()` 里被判为 `unaddressable`，**永远不会有开关**。所以这里没有组：git-bash 行把 realm 隔离写在自己身上（见下）。
 
 ## 开关如何持久化
@@ -30,7 +32,7 @@
 - 宿主把 `{ id: <行 id>, disabled: <bool> }` 覆盖写进 **profile 自己的** `cordis.patch.yml`（保留注释、原子写）—— 只影响这个 profile，不动包内的 `cordis.patch.yml`，所以升级/重装不会丢开关。
 - **带 HMR 的 profile 立即生效**（远程结果 `application: "applied"`）；**没有 HMR 的 profile 返回 `application: "restart-required"`（`restartReason: "no-hmr"`），重启 dsh 才生效**。
 - 行不可开关时，`listPlugins()` 会给出 `readOnlyReason`：`unaddressable`（不是顶层行 / 名字对不上）或 `management-required`（插件管理器自己的行或受保护模块）。
-- 关掉一条功能行只是让那条行不激活：另外七条行不受影响，管理标签仍在（载体行开着）。
+- 关掉一条功能行只是让那条行不激活：另外六条行不受影响，管理标签仍在（载体行开着）。
 
 ## 安装 / 卸载
 
@@ -39,7 +41,7 @@ dsh plugin --profile web add dsh-hiss-plugins
 # 或从本仓 checkout：dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
-把 `web` 换成你的 profile 名（例如 `headless`），然后**重启 dsh**。`dsh plugin` 会把本包装进 profile 的 `node_modules`；因为 `package.json` 声明了 `dsh.bundle.patch`，profile 的 bundle 列表会自动追加 `dsh-hiss-plugins`，重启后九条行一起激活。
+把 `web` 换成你的 profile 名（例如 `headless`），然后**重启 dsh**。`dsh plugin` 会把本包装进 profile 的 `node_modules`；因为 `package.json` 声明了 `dsh.bundle.patch`，profile 的 bundle 列表会自动追加 `dsh-hiss-plugins`，重启后七条行一起激活。
 
 ```powershell
 dsh plugin --profile web remove dsh-hiss-plugins
@@ -49,7 +51,7 @@ dsh plugin --profile web remove dsh-hiss-plugins
 
 ## 管理标签（浏览器半）
 
-Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签，列出上面八条功能行与它们的开关。
+Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签，列出上面六条功能行与它们的开关。
 
 - 浏览器半是 **`lib/client.js`** —— 手写的 lazy-CJS bundle，没有构建步骤：`window.__ModuleLoader__.load({ id: "dsh-hiss-plugins", factory })` 只注册工厂，模块体（slot 注册、locale 字典）在首次被 require 时执行。`id` 必须逐字等于包名（客户端图里的行 id 就是包名）。
 - `package.json` 里 `dsh.client.platform = "web"`、`exports["./client"]` 指向 `lib/client.js`；客户端模块系统按 Loader 行扫描，**只有本包有行挂载，这个文件才会被送进浏览器**。
@@ -308,8 +310,8 @@ test/                 node:test：<feature>/ 六个目录 + manifest / patch / c
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@3.0.0        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@3.0.0
+git tag dsh-hiss-plugins@3.0.1        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@3.0.1
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。

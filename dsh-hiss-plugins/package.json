@@ -1,6 +1,6 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, init, fix) plus a management tab in the Plugins page.",
 	"keywords": [
 		"dsh",
