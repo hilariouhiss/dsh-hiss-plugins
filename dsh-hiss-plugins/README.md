@@ -1,18 +1,16 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**，把八个功能装在一个包里：**colgrep**（语义代码检索）、**codegraph**（代码图 MCP）、**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**init**（读项目生成 `AGENTS.md`）、**fix**（先查根因、确认后再修）。八个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。
+一个 DeepSeek Harness **bundle 插件**，把六个功能装在一个包里：**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**init**（读项目生成 `AGENTS.md`）、**fix**（先查根因、确认后再修）。六个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。
 
 安装后对 `web`、`headless` 等任意 profile 的**所有 preset、所有会话**生效。
 
-## 九条行与八个开关
+## 七条行与六个开关
 
-`cordis.patch.yml` 只做一件事：`insert` 九条**顶层行**。宿主用 `name`（模块说明符）解析模块，用 `id` 记住开关状态。
+`cordis.patch.yml` 只做一件事：`insert` 七条**顶层行**。宿主用 `name`（模块说明符）解析模块，用 `id` 记住开关状态。
 
 | 行 id | 模块 | 作用 | 默认 |
 |---|---|---|---|
 | `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体行：空的 host 半，只为让浏览器半（`lib/client.js`，即管理标签）被送出 | 开 |
-| `dsh-hiss-plugins-colgrep` | `dsh-hiss-plugins/colgrep` | `colgrep` 模型工具（语义检索，`root` 可指定项目） | 开 |
-| `dsh-hiss-plugins-codegraph` | `dsh-hiss-plugins/codegraph` | 经 MCP 注册 `mcp__codegraph__*` 工具 + 使用引导 | 开 |
 | `dsh-hiss-plugins-project-mcp` | `dsh-hiss-plugins/project-mcp` | 读会话项目根的 `.mcp.json`，把其中的 MCP server 挂进该 agent 自己的 scope | 开 |
 | `dsh-hiss-plugins-gitbash` | `dsh-hiss-plugins/gitbash` | Windows 上接入 Git Bash：提供 `ctx.shell` + 宿主 `bash` 工具 | 非 Windows 关 |
 | `dsh-hiss-plugins-superpowers` | `dsh-hiss-plugins/superpowers` | superpowers 技能常驻引导：任何回复前先检查有没有适用的技能，有就先加载（技能集本身由 DSH 原生发现） | 开 |
@@ -20,7 +18,7 @@
 | `dsh-hiss-plugins-init` | `dsh-hiss-plugins/init` | 宿主 `/init` 命令：读项目、生成/更新 `AGENTS.md` | 开 |
 | `dsh-hiss-plugins-fix` | `dsh-hiss-plugins/fix` | 宿主 `/fix` 命令：先查根因并报告，确认后才修复 | 开 |
 
-**八条功能行就是 Plugins 页里那八个开关。** 载体行不在标签的开关列表里 —— 它是空的 host 半，但只有它在，浏览器半才会被送进页面；关掉它，管理标签本身就没了。
+**六条功能行就是 Plugins 页里那六个开关。** 载体行不在标签的开关列表里 —— 它是空的 host 半，但只有它在，浏览器半才会被送进页面；关掉它，管理标签本身就没了。
 
 为什么必须是顶层行：插件管理器只为「组合后的 patch 里存在同 `id`、同 `name`，且挂载后父 entry 就是 profile 的 `include`」的行持久化开关。包在 `cordis:group` 里的子行在 `listPlugins()` 里被判为 `unaddressable`，**永远不会有开关**。所以这里没有组：git-bash 行把 realm 隔离写在自己身上（见下）。
 
@@ -78,78 +76,6 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 - **为什么连 `settings` 一起隔离**：执行器继承 `dsh-bash-sandbox` → `dsh-bash-local`，其构造函数会注册共享的 `shell` 设置命名空间；宿主执行器已经注册过，而 `ctx.settings.register` 对重复注册是 fail loud。隔离 `settings` 后这个执行器根本看不到注册表、不注册任何命名空间，设置界面里的 `shell` 段仍归宿主执行器。
 - **为什么是一个顶层行而不是一个 realm 组**：组里的子行对插件管理器不可寻址，永远拿不到开关（见上）。所以隔离写在这一行自己的 `isolate` 上。
 - 行上的 `disabled: !!js process.platform !== 'win32'` 只在非 Windows 上默认禁用；它是 `!!js` 值，宿主写开关覆盖时不会与它比较，所以用户在 Windows 上的显式开关照样持久化。
-
-## 功能：colgrep
-
-以 DSH **bundle 插件**形式提供一个宿主侧模型工具 `colgrep`，把 [colgrep](https://github.com/lightonai/next-plaid/tree/main/colgrep)（LightOn 的语义代码检索工具：ColBERT 多向量搜索，按“含义”而非“精确文本”找代码）接进来。
-
-```text
-colgrep "error handling for database connections"
-colgrep "auth" -e "async fn" --include "*.rs"
-colgrep command:"init" / command:"status" / command:"clear"
-```
-
-工具参数：
-
-| 参数 | 类型 | 说明 |
-|---|---|---|
-| `query` | string（必填） | 自然语言查询 |
-| `command` | enum `search`(默认)/`init`/`status`/`clear` | 检索 / 建索引 / 查状态 / 清索引 |
-| `root` | string | 检索/索引哪个项目（默认工作区根；可绝对路径或相对工作区解析） |
-| `path` | string | `root` 内的检索目标（默认整个 `root`）。注意：colgrep 会回落到项目索引，所以它是「聚焦」而非硬过滤 —— 要硬收窄请用 `include` / `pattern` |
-| `top_k` | integer | 结果数（`-k`，默认 15） |
-| `pattern` | string | 正则预筛（`-e`，hybrid：先 grep 再语义排序） |
-| `include` | string | 只检索匹配 glob 的文件（`--include`，如 `"*.rs"`） |
-| `code_only` | boolean | 只检索代码文件，跳过 md/txt/yaml/json 等 |
-| `no_update` | boolean | 跳过自动重建索引，直接检索现有索引 |
-| `agent` | boolean | 使用 colgrep 本地 sub-agent 搜索（`--agent --json`），返回 `file:start-end` 位置；需要 colgrep ≥1.8.5 与 agent 模型 |
-
-行为要点：
-
-- 结果以 `--json` 解析后折叠为紧凑可读文本（`文件:行-行 [语言, 类型, 名称] (score)` + 首行签名），不倾倒整段代码；模型可再 `read` 具体文件。解析兼容顶层数组与 `{results:[...]}` 两种 JSON 形状；`query` 为空或纯空白时返回明确错误。
-- **agent 模式**：`agent:true` 时改用 `--agent --json`，解析 `locations`（`file/start_line/end_line`）折叠为位置列表；`submitted:false` 表示模型没有提交最终答案，列出的是它 inspect 过的位置。首次使用前在普通终端跑 `colgrep --install-agent` 下载约 2.5GB 模型；CPU 上约 75–90 秒/问题，工具超时放宽到 10 分钟。模型/缓存位于用户目录，workspace-write/read-only 沙箱可能拒绝写入，先在工作区外安装模型或在 full-access 下使用。
-- **索引留在工作区内**：DSH 文件沙箱禁止写工作区之外，而 colgrep 检索需要写索引锁文件。插件把索引目录重定位到 `<工作区>/.colgrep-data`（通过 `COLGREP_DATA_DIR`），使全部写入落在沙箱允许范围内。ColBERT 模型与 ONNX runtime 从 `~/.cache` 只读加载，无需联网。
-- **显式根目录**：`root` 只改变检索**运行的位置**（`workdir`），不改变索引位置 —— 索引数据始终留在当前工作区的 `.colgrep-data`，因为 colgrep 的索引是**按项目注册的**（`<data_dir>/indices/<项目名>-<hash>`），一个数据目录可以同时容纳多个项目的索引，跨项目检索不会把数据写到别人的仓库里。**真正限制结果范围的是 `root`**（换项目）；`path` 相对 `root` 解析（无 `root` 时相对工作区），只做聚焦、不保证排他。
-- 首次检索会自动建立索引（CPU 上大仓库可能需数分钟）；可用 `command:"init"` 显式建索引，`no_update:true` 走现有索引。
-- **主动使用**：注册 `colgrep:guidance` 提示词段（每回合重算，带上当前会话工作区路径），让模型在「按含义找代码、但说不出确切标识符」时优先用 `colgrep` 而不是 grep。
-
-前置要求：
-
-- 已安装 [colgrep](https://github.com/lightonai/next-plaid/tree/main/colgrep) CLI（`cargo install colgrep` 或官方预编译二进制），且 `colgrep` 在宿主进程的 PATH 上。
-- agent 模式需要 **colgrep ≥1.8.5**；先在普通终端跑 `colgrep --install-agent` 下载 agent 模型（约 2.5GB，或在首次 `agent:true` 调用时下载）。
-- 首次使用前，colgrep 需已下载默认模型 `lightonai/LateOn-Code-edge`（`colgrep "任意查询"` 会自动下载；私有模型需 `HF_TOKEN`，可用 `colgrep set-model` 切换）。
-
-验证：重启后让模型调用 `colgrep`（例如“用 colgrep 搜索 error handling 相关代码”），或执行 `colgrep command:"status"` 看当前工作区的索引状态。
-
-## 功能：codegraph
-
-把 [codegraph](https://github.com/colbymchenry/codegraph)（本地优先的代码图 / 知识图谱）接进来：插件用宿主内置的 MCP 客户端桥（`@deepseek-ai/dsh-mcp-client`）加载 CodeGraph 的 MCP server（`codegraph serve --mcp`，serverName `codegraph`），注册 **`mcp__codegraph__codegraph_explore`** 工具 —— 一次调用返回相关符号的逐字源码（按文件分组）、符号间调用链（含动态分派跳转）与影响范围（blast radius）。
-
-- 注入 `codegraph:guidance` 提示词段（每回合重算），让智能体对结构性问题（「X 如何工作」「X 如何到达 Y」「改某处会影响什么」）**优先直接调 `codegraph_explore`**，而不是 grep/逐文件读，并**传 `projectPath`** 指向当前工作区（引导文本里带当前会话工作区的绝对路径）。
-- 引导段每回合检查当前工作区是否已有 `.codegraph/`：**没有**时多注入一句，带上可直接执行的 `codegraph init -y`，让智能体先建图再检索，而不是撞一次「无索引」错误。
-- MCP server 以 `failOnStartupError: false` 加载：`codegraph` CLI 不在 PATH 上时，这一行的其它注册照常，工具缺席而不是把插件树拖垮。
-
-前置要求：
-
-1. 全局安装 CodeGraph CLI（`codegraph` 需在 DSH 宿主进程的 PATH 上）：
-
-   ```powershell
-   npm i -g @colbymchenry/codegraph
-   # 或：irm https://raw.githubusercontent.com/colbymchenry/codegraph/main/install.ps1 | iex
-   ```
-
-2. 每个项目首次建图（生成 `.codegraph/` 索引；之后 MCP server 的 watcher 自动增量同步）：
-
-   ```powershell
-   cd <your-project>
-   codegraph init
-   ```
-
-已知问题与限制：
-
-1. **模型仍需手动传 `projectPath`（部分缓解）**：DSH 宿主是单实例、多会话（多工作区），而 mcp-client 的 `cwd` 是宿主面静态配置（`process.cwd()`）。`codegraph_explore` 无法默认指向「当前会话工作区」，模型每次调用仍要自己填 `projectPath`；引导文本已动态注入当前会话工作区的绝对路径来降低漏填/填错概率，但工具本身仍未自动注入。理想做法是包装一个能自动注入会话 `cwd` 的工具，或让 server 按会话定位项目。
-2. **自动同步只覆盖 MCP server 默认目录的项目**：codegraph 的文件 watcher 只持续监视 MCP server 启动 `cwd` 对应的项目（在 DSH 里即 `dsh` 进程的工作目录）；经 `projectPath` 查询的其它项目没有持续 watcher，索引不会随编辑自动刷新，需手动 `codegraph sync`。因此当**会话工作区 ≠ dsh 启动目录**时，该仓库的索引不会自动跟进。对策：在目标仓库目录里启动 `dsh`，或手动 `codegraph sync`。
-3. **不代建索引**：插件不后台跑 `codegraph init`。项目完全没建过图时，由**引导段提示模型自己执行** `codegraph init -y`（一行提示，零后台进程；`.codegraph/` 存在后该提示自动消失）。
 
 ## 功能：project-mcp
 
@@ -363,12 +289,10 @@ pnpm test      # 在包目录内也可：node --test-isolation=none --test
 结构：
 
 ```text
-package.json          九条行的 bundle 声明（dsh.bundle.patch）+ 浏览器半声明（dsh.client）+ exports/files
-cordis.patch.yml      九条顶层行（载体 + 八个功能）
+package.json          七条行的 bundle 声明（dsh.bundle.patch）+ 浏览器半声明（dsh.client）+ exports/files
+cordis.patch.yml      七条顶层行（载体 + 六个功能）
 lib/index.js          载体行：空 host 半
 lib/client.js         浏览器半：Plugins 页管理标签（手写 lazy-CJS，无构建步骤）
-lib/colgrep/          colgrep 工具
-lib/codegraph/        codegraph MCP 桥 + 引导
 lib/project-mcp/      lib/config.js 纯逻辑（无宿主依赖）+ lib/index.js 接线
 lib/gitbash/          lib/resolve.js 纯逻辑 + lib/gitbash-executor.js 执行器 + lib/index.js 组合根
 lib/superpowers/      常驻引导提示词段（只注册 systemPrompt 段，不导入宿主包）
@@ -376,22 +300,22 @@ lib/ponytail/         lib/mode.js 纯逻辑（等级解析与默认值）+ lib/i
 lib/init/             lib/prompt.js 纯逻辑（/init 指令正文）+ lib/index.js 命令接缝
 lib/fix/              lib/prompt.js 纯逻辑（/fix 诊断工作流正文）+ lib/index.js 命令接缝
 locale/*.json         管理标签的文案字典
-test/                 node:test：<feature>/ 八个目录 + manifest / patch / client 三个契约测试
+test/                 node:test：<feature>/ 六个目录 + manifest / patch / client 三个契约测试
 ```
 
-`lib/project-mcp/config.js`、`lib/gitbash/resolve.js`、`lib/ponytail/mode.js`、`lib/init/prompt.js` 与 `lib/fix/prompt.js` 刻意不导入任何宿主包，所以这些纯逻辑分支可以在没有 dsh 安装的环境里完整跑测试；宿主接缝由各功能的 `index.js` 承担。浏览器半用 fake `window.__ModuleLoader__` + fake `ctx` 测注册与远程调用，不启动浏览器。测试全部离线，不联网、不依赖 `colgrep`/`codegraph` CLI。
+`lib/project-mcp/config.js`、`lib/gitbash/resolve.js`、`lib/ponytail/mode.js`、`lib/init/prompt.js` 与 `lib/fix/prompt.js` 刻意不导入任何宿主包，所以这些纯逻辑分支可以在没有 dsh 安装的环境里完整跑测试；宿主接缝由各功能的 `index.js` 承担。浏览器半用 fake `window.__ModuleLoader__` + fake `ctx` 测注册与远程调用，不启动浏览器。测试全部离线，不联网、不依赖外部 CLI。
 
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@2.0.1        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@2.0.1
+git tag dsh-hiss-plugins@3.0.0        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@3.0.0
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。
 
 ## 许可与来源
 
-MIT，见 [LICENSE](LICENSE)。本包只调用外部的 `colgrep` 与 `codegraph` CLI（未内置它们的源码），通过 MCP 连接 CodeGraph、通过宿主 MCP 桥读取 `.mcp.json`；上游项目与许可分别见 [lightonai/next-plaid](https://github.com/lightonai/next-plaid)、[colbymchenry/codegraph](https://github.com/colbymchenry/codegraph)。沙箱行为、拒绝方言与升级流程均来自 DSH 自身（`@deepseek-ai/dsh-shell` / `dsh-bash-sandbox` / `dsh-sandbox-*`），git-bash 功能只提供执行器接线与 Git Bash 解析。
+MIT，见 [LICENSE](LICENSE)。本包通过宿主 MCP 桥读取项目 `.mcp.json`，不内置任何外部工具。沙箱行为、拒绝方言与升级流程均来自 DSH 自身（`@deepseek-ai/dsh-shell` / `dsh-bash-sandbox` / `dsh-sandbox-*`），git-bash 功能只提供执行器接线与 Git Bash 解析。
 
-> `@deepseek-ai/dsh-tools`、`@deepseek-ai/dsh-mcp-client`、`@deepseek-ai/dsh-bash-sandbox`、`@deepseek-ai/dsh-tool-bash`、`@deepseek-ai/dsh-llm`、`@deepseek-ai/dsh-skill` 由**正在运行的 dsh 安装**提供，本包只在 `peerDependencies` 里声明（`devDependencies` 供本仓安装与测试）。**不要**把它们写进 `dependencies` —— 那会让 pnpm 往 profile 里塞一份自己的副本，遮蔽安装目录里的同名包，两代混装会让整棵插件树启动失败。升级 dsh 后先跑 `node ../scripts/smoke-profile.mjs` 再发版。
+> `@deepseek-ai/dsh-mcp-client`、`@deepseek-ai/dsh-bash-sandbox`、`@deepseek-ai/dsh-tool-bash`、`@deepseek-ai/dsh-llm`、`@deepseek-ai/dsh-skill` 由**正在运行的 dsh 安装**提供，本包只在 `peerDependencies` 里声明（`devDependencies` 供本仓安装与测试）。**不要**把它们写进 `dependencies` —— 那会让 pnpm 往 profile 里塞一份自己的副本，遮蔽安装目录里的同名包，两代混装会让整棵插件树启动失败。升级 dsh 后先跑 `node ../scripts/smoke-profile.mjs` 再发版。

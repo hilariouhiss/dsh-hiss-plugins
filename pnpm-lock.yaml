@@ -25,9 +25,6 @@ importers:
       '@deepseek-ai/dsh-tool-bash':
         specifier: 0.2.3-alpha.3
         version: 0.2.3-alpha.3(aee93ff4cb0f671d282affccf6c4c2a2)
-      '@deepseek-ai/dsh-tools':
-        specifier: 0.2.3-alpha.3
-        version: 0.2.3-alpha.3(48fd97b3f8a913749362e66ec712de99)
 
 packages:
 

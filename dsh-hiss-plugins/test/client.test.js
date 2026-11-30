@@ -15,7 +15,7 @@ const PACKAGE_ID = "dsh-hiss-plugins";
 /** Dictionary namespace the tab registers and binds. */
 const NS = "hissPlugins";
 /** The eight feature rows the tab manages, in the order it lists them. */
-const FEATURE_KEYS = ["colgrep", "codegraph", "project-mcp", "gitbash", "superpowers", "ponytail", "init", "fix"];
+const FEATURE_KEYS = ["project-mcp", "gitbash", "superpowers", "ponytail", "init", "fix"];
 /** Refusal codes the page explains in its own words. */
 const READ_ONLY_CODES = ["management-required", "unaddressable"];
 
@@ -57,18 +57,14 @@ const ROWS = [
 	{ entryId: "hiss-plugins", moduleName: PACKAGE_ID, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins" },
 	{ entryId: "hiss-gitbash", moduleName: `${PACKAGE_ID}/gitbash`, enabled: false, fiberPhase: null, patchId: "dsh-hiss-plugins-gitbash" },
 	{ entryId: "hiss-superpowers", moduleName: `${PACKAGE_ID}/superpowers`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-superpowers" },
-	{ entryId: "hiss-colgrep", moduleName: `${PACKAGE_ID}/colgrep`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-colgrep" },
 	{ entryId: "hiss-project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, enabled: true, fiberPhase: "active", readOnlyReason: "unaddressable" },
-	{ entryId: "hiss-codegraph", moduleName: `${PACKAGE_ID}/codegraph`, enabled: false, fiberPhase: "pending", patchId: "dsh-hiss-plugins-codegraph" },
 	{ entryId: "hiss-ponytail", moduleName: `${PACKAGE_ID}/ponytail`, enabled: false, fiberPhase: "pending", patchId: "dsh-hiss-plugins-ponytail" },
 	{ entryId: "hiss-init", moduleName: `${PACKAGE_ID}/init`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-init" },
 	{ entryId: "hiss-fix", moduleName: `${PACKAGE_ID}/fix`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-fix" },
 ];
 
-/** What those rows must become: this package's eight features, in the tab's fixed order. */
+/** What those rows must become: this package's six features, in the tab's fixed order. */
 const MAPPED = [
-	{ entryId: "hiss-colgrep", key: "colgrep", enabled: true, toggleable: true, reason: undefined },
-	{ entryId: "hiss-codegraph", key: "codegraph", enabled: false, toggleable: true, reason: undefined },
 	{ entryId: "hiss-project-mcp", key: "project-mcp", enabled: true, toggleable: false, reason: "unaddressable" },
 	{ entryId: "hiss-gitbash", key: "gitbash", enabled: false, toggleable: true, reason: undefined },
 	{ entryId: "hiss-superpowers", key: "superpowers", enabled: true, toggleable: true, reason: undefined },
@@ -86,7 +82,7 @@ function listOk(rows = ROWS) {
 function changeOk(application = "applied", error = undefined) {
 	return {
 		ok: true,
-		value: { changed: true, application, stage: "enable", target: "hiss-colgrep", ...(error === undefined ? {} : { error }) },
+		value: { changed: true, application, stage: "enable", target: "hiss-gitbash", ...(error === undefined ? {} : { error }) },
 	};
 }
 
@@ -403,7 +399,7 @@ test("the projection renders nothing: the generic command card keeps the report"
 	assert.equal(entry.component(), null);
 });
 
-test("the inject face exposes the eight feature keys in the tab's order", () => {
+test("the inject face exposes the six feature keys in the tab's order", () => {
 	const { calls } = applyBundle();
 	const face = faceOf(calls);
 	assert.deepEqual(face.features, FEATURE_KEYS);
@@ -424,12 +420,12 @@ test("list drops every foreign module name", async () => {
 		list: () => listOk([
 			{ entryId: "core-tools", moduleName: "@deepseek-ai/dsh-tools", enabled: true, fiberPhase: "active", patchId: "core-tools" },
 			{ entryId: "hiss-plugins", moduleName: PACKAGE_ID, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins" },
-			{ entryId: "other", moduleName: `${PACKAGE_ID}/colgrep-extra`, enabled: true, fiberPhase: "active", patchId: "other" },
-			{ entryId: "hiss-colgrep", moduleName: `${PACKAGE_ID}/colgrep`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-colgrep" },
+			{ entryId: "other", moduleName: `${PACKAGE_ID}/project-mcp-extra`, enabled: true, fiberPhase: "active", patchId: "other" },
+			{ entryId: "hiss-project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-project-mcp" },
 		]),
 	});
 	const rows = await faceOf(calls).list();
-	assert.deepEqual(rows.map((row) => row.key), ["colgrep"]);
+	assert.deepEqual(rows.map((row) => row.key), ["project-mcp"]);
 });
 
 test("list throws a readable error when the manager refuses to answer", async () => {
@@ -441,7 +437,7 @@ for (const code of READ_ONLY_CODES) {
 	test(`setEnabled explains a ${code} refusal carried by the answer`, async () => {
 		const { calls } = applyBundle({ setEnabled: () => ({ ok: false, error: { code, message: code } }) });
 		const face = faceOf(calls);
-		await assert.rejects(face.setEnabled("hiss-colgrep", false), (error) => {
+		await assert.rejects(face.setEnabled("hiss-gitbash", false), (error) => {
 			assert.equal(error.code, code);
 			assert.equal(error.message, face.t(code === "management-required" ? "reasonManagementRequired" : "reasonUnaddressable"));
 			assert.ok(!error.message.includes(code), "readable copy must not leak the raw code");
@@ -464,9 +460,9 @@ for (const code of READ_ONLY_CODES) {
 test("setEnabled forwards both arguments and returns the application", async () => {
 	const { calls } = applyBundle({ setEnabled: (entryId, enabled) => changeOk(enabled ? "applied" : "restart-required") });
 	const face = faceOf(calls);
-	assert.equal(await face.setEnabled("hiss-colgrep", false), "restart-required");
-	assert.equal(await face.setEnabled("hiss-codegraph", true), "applied");
-	assert.deepEqual(calls.toggled, [["hiss-colgrep", false], ["hiss-codegraph", true]]);
+	assert.equal(await face.setEnabled("hiss-gitbash", false), "restart-required");
+	assert.equal(await face.setEnabled("hiss-fix", true), "applied");
+	assert.deepEqual(calls.toggled, [["hiss-gitbash", false], ["hiss-fix", true]]);
 });
 
 test("the tab renders one labelled switch per feature once the list arrives", async () => {
@@ -479,7 +475,7 @@ test("the tab renders one labelled switch per feature once the list arrives", as
 	assert.deepEqual(inputs.map((node) => node.props.checked), MAPPED.map((row) => row.enabled));
 	assert.deepEqual(inputs.map((node) => node.props.disabled), MAPPED.map((row) => !row.toggleable));
 	const text = textOf(tree);
-	for (const copy of ["semantic code search tool", "CodeGraph MCP tools", "mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "generates or updates the project's AGENTS.md (/init)", "diagnoses the root cause and waits for confirmation before fixing (/fix)"]) {
+	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "generates or updates the project's AGENTS.md (/init)", "diagnoses the root cause and waits for confirmation before fixing (/fix)"]) {
 		assert.ok(text.includes(copy), `the card copy ${copy} is missing`);
 	}
 	assert.ok(text.includes("Enabled"));
@@ -492,8 +488,6 @@ test("the Chinese dictionary resolves the tab copy too", async () => {
 	const tab = mount(calls);
 	const tree = await tab.settle();
 	const text = textOf(tree);
-	assert.ok(text.includes("语义代码检索工具"));
-	assert.ok(text.includes("代码图 MCP 工具"));
 	assert.ok(text.includes("按会话挂载项目 .mcp.json"));
 	assert.ok(text.includes("Windows 上的 Git Bash shell"));
 	assert.ok(text.includes("superpowers 技能常驻引导（任何回复前先检查并加载技能）"));
@@ -525,9 +519,9 @@ test("toggling a switch persists through the manager and re-reads the host", asy
 	const { calls } = applyBundle();
 	const tab = mount(calls);
 	const inputs = flatten(await tab.settle()).filter((node) => node.type === "input");
-	await inputs[0].props.onChange({ currentTarget: { checked: false } });
+	await inputs[1].props.onChange({ currentTarget: { checked: false } });
 	await tab.settle();
-	assert.deepEqual(calls.toggled, [["hiss-colgrep", false]]);
+	assert.deepEqual(calls.toggled, [["hiss-gitbash", false]]);
 	assert.equal(calls.listed, 2, "the page re-reads the host after a toggle");
 });
 
@@ -537,7 +531,7 @@ test("a change that waits for a restart is reported to the reader", async () => 
 	const inputs = flatten(await tab.settle()).filter((node) => node.type === "input");
 	await inputs[1].props.onChange({ currentTarget: { checked: true } });
 	const text = textOf(await tab.settle());
-	assert.ok(text.includes("codegraph"));
+	assert.ok(text.includes("gitbash"));
 	assert.ok(text.includes("after DSH restarts"));
 });
 
@@ -564,7 +558,7 @@ test("a failed read shows the diagnostic and a retry that re-reads", async () =>
 	await retry.props.onClick();
 	const recovered = await tab.settle();
 	assert.equal(calls.listed, 2);
-	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 8);
+	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 6);
 });
 
 

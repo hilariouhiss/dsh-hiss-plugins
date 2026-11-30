@@ -28,8 +28,6 @@ window.__ModuleLoader__.load({
 		 * Each row is a top-level Loader row, which is what makes its switch addressable at all.
 		 */
 		const FEATURES = [
-			{ key: "colgrep", moduleName: `${PACKAGE_ID}/colgrep`, description: "featureColgrepDescription" },
-			{ key: "codegraph", moduleName: `${PACKAGE_ID}/codegraph`, description: "featureCodegraphDescription" },
 			{ key: "project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, description: "featureProjectMcpDescription" },
 			{ key: "gitbash", moduleName: `${PACKAGE_ID}/gitbash`, description: "featureGitbashDescription" },
 			{ key: "superpowers", moduleName: `${PACKAGE_ID}/superpowers`, description: "featureSuperpowersDescription" },
@@ -88,8 +86,6 @@ window.__ModuleLoader__.load({
 			reasonManagementRequired: "该插件由 DSH 自身管理，无法在这个页面切换。",
 			reasonUnaddressable: "无法在 profile 中定位该插件的行，请手动修改 cordis.patch.yml。",
 			reasonUnknown: "该插件无法在这个页面切换（{code}）。",
-			featureColgrepDescription: "语义代码检索工具",
-			featureCodegraphDescription: "代码图 MCP 工具",
 			featureProjectMcpDescription: "按会话挂载项目 .mcp.json",
 			featureGitbashDescription: "Windows 上的 Git Bash shell",
 			featureSuperpowersDescription: "superpowers 技能常驻引导（任何回复前先检查并加载技能）",
@@ -143,8 +139,6 @@ window.__ModuleLoader__.load({
 			reasonManagementRequired: "DSH manages this plugin itself, so it cannot be switched from this page.",
 			reasonUnaddressable: "This plugin's row cannot be addressed in the profile; edit cordis.patch.yml by hand.",
 			reasonUnknown: "This plugin cannot be switched from this page ({code}).",
-			featureColgrepDescription: "semantic code search tool",
-			featureCodegraphDescription: "CodeGraph MCP tools",
 			featureProjectMcpDescription: "mounts the project's .mcp.json per session",
 			featureGitbashDescription: "Git Bash shell on Windows",
 			featureSuperpowersDescription: "always-on superpowers skill mandate",

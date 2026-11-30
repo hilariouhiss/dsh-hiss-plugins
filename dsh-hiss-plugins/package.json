@@ -1,16 +1,13 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "2.0.1",
-	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying eight independently switchable plugins (colgrep, codegraph, project-mcp, git-bash, superpowers, ponytail, init, fix) plus a management tab in the Plugins page.",
+	"version": "3.0.0",
+	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, init, fix) plus a management tab in the Plugins page.",
 	"keywords": [
 		"dsh",
 		"deepseek-harness",
 		"dsh-plugin",
-		"colgrep",
-		"codegraph",
 		"mcp",
 		"git-bash",
-		"semantic-search",
 		"superpowers",
 		"ponytail",
 		"agents-md",
@@ -34,8 +31,6 @@
 	"main": "./lib/index.js",
 	"exports": {
 		".": "./lib/index.js",
-		"./colgrep": "./lib/colgrep/index.js",
-		"./codegraph": "./lib/codegraph/index.js",
 		"./project-mcp": "./lib/project-mcp/index.js",
 		"./gitbash": "./lib/gitbash/index.js",
 		"./superpowers": "./lib/superpowers/index.js",
@@ -58,16 +53,14 @@
 		"@deepseek-ai/dsh-llm": "^0.2.3-alpha.3",
 		"@deepseek-ai/dsh-mcp-client": "^0.2.3-alpha.3",
 		"@deepseek-ai/dsh-skill": "^0.2.3-alpha.3",
-		"@deepseek-ai/dsh-tool-bash": "^0.2.3-alpha.3",
-		"@deepseek-ai/dsh-tools": "^0.2.3-alpha.3"
+		"@deepseek-ai/dsh-tool-bash": "^0.2.3-alpha.3"
 	},
 	"devDependencies": {
 		"@deepseek-ai/dsh-bash-sandbox": "0.2.3-alpha.3",
 		"@deepseek-ai/dsh-llm": "0.2.3-alpha.3",
 		"@deepseek-ai/dsh-mcp-client": "0.2.3-alpha.3",
 		"@deepseek-ai/dsh-skill": "0.2.3-alpha.3",
-		"@deepseek-ai/dsh-tool-bash": "0.2.3-alpha.3",
-		"@deepseek-ai/dsh-tools": "0.2.3-alpha.3"
+		"@deepseek-ai/dsh-tool-bash": "0.2.3-alpha.3"
 	},
 	"dsh": {
 		"bundle": {

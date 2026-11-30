@@ -310,7 +310,7 @@ test("/mcp reports a project config that declares no servers", async () => {
 test("/mcp reports a missing project config and the session's other MCP tools", async () => {
 	const root = mkdtempSync(join(tmpdir(), "project-mcp-"));
 	mkdirSync(join(root, ".git"), { recursive: true });
-	const { command } = loadCommand({ toolNames: ["mcp__matlab__run", "mcp__codegraph__explore", "read"] });
+	const { command } = loadCommand({ toolNames: ["mcp__matlab__run", "mcp__ghost__explore", "read"] });
 
 	const result = await command.handler(commandInvocation(root));
 
@@ -522,7 +522,7 @@ test("a switch on an unmanaged global server is refused", async () => {
 	const cwd = dialogProject({});
 	const dir = mkdtempSync(join(tmpdir(), "project-mcp-state-"));
 	const { ctx, calls } = workspaceHost(cwd);
-	await assert.rejects(() => depsFor(ctx, { path: join(dir, "state.json") }).setGlobalServer("s1", "codegraph", false), /not a server this profile manages/u);
+	await assert.rejects(() => depsFor(ctx, { path: join(dir, "state.json") }).setGlobalServer("s1", "ghost", false), /not a server this profile manages/u);
 	assert.deepEqual(calls.settings, []);
 });
 

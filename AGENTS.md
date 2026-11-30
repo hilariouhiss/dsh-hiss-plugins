@@ -1,13 +1,13 @@
 # AGENTS.md
 
-> pnpm workspace 单仓：只发布一个包 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`），把八个功能打成一个 **DSH（DeepSeek Harness）bundle 插件**。
-> 最高优先级：**不要破坏已发布的插件契约** —— `package.json` 的 `dsh`/`exports`/`files`、`cordis.patch.yml` 的九行、`lib/*/index.js` 与 `lib/client.js` 的导出形状。
+> pnpm workspace 单仓：只发布一个包 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`），把六个功能打成一个 **DSH（DeepSeek Harness）bundle 插件**。
+> 最高优先级：**不要破坏已发布的插件契约** —— `package.json` 的 `dsh`/`exports`/`files`、`cordis.patch.yml` 的七行、`lib/*/index.js` 与 `lib/client.js` 的导出形状。
 
 ## 安装与检查（先看这里）
 
 - 工具链：Node ≥ 20（CI 用 24）、pnpm 12.3.4（`pnpm-lock.yaml` 的生成版本，CI 同版本）。
 - 安装：在仓库根目录跑 `pnpm install`（普通终端；沙箱内的 reparse-point 限制见 §6）。
-- 全量检查：`pnpm test`（根脚本 = `pnpm -r test && node --test scripts/resolve-tag.test.mjs`，即包内全部 `node:test` 文件 + tag 解析器测试）。测试离线，不联网、不依赖 `colgrep` / `codegraph` CLI；本仓没有 lint / format / typecheck 脚本，别臆造。
+- 全量检查：`pnpm test`（根脚本 = `pnpm -r test && node --test scripts/resolve-tag.test.mjs`，即包内全部 `node:test` 文件 + tag 解析器测试）。测试离线，不联网、不依赖外部 CLI；本仓没有 lint / format / typecheck 脚本，别臆造。
 - 单包 / 单文件：`cd dsh-hiss-plugins && node --test`；单个文件如 `node --test test/gitbash/resolve.test.js`。
 - 沙箱内 `pnpm test` 若报 `spawn EPERM`：改在包目录跑 `node --test-isolation=none --test`（环境限制，不是测试失败；见 §6）。
 - 真实安装 + 真启动冒烟（需联网、`pnpm`、PATH 上的 `dsh`）：`pnpm smoke`（即 `node scripts/smoke-profile.mjs`），不属于 `pnpm test`。
@@ -16,10 +16,8 @@
 
 | 路径 | 提供 |
 |---|---|
-| `dsh-hiss-plugins/` | 唯一的包（v2.0.1）：八个功能 + Plugins 页里的管理标签 |
+| `dsh-hiss-plugins/` | 唯一的包（v3.0.0）：六个功能 + Plugins 页里的管理标签 |
 | `dsh-hiss-plugins/lib/index.js` | 载体行：空的 host 半，只为让浏览器半被送出 |
-| `dsh-hiss-plugins/lib/colgrep/` | `colgrep` 模型工具（语义检索，`root` 可指定项目；`agent:true` 走本地 sub-agent） |
-| `dsh-hiss-plugins/lib/codegraph/` | 经 MCP 注册 `mcp__codegraph__*` 工具 + 无索引时的建图引导 |
 | `dsh-hiss-plugins/lib/project-mcp/` | 读会话项目根的 `.mcp.json`，挂进该 agent 自己的 scope（按会话隔离、子 agent 继承）；`config.js` 定位/解析/映射/原子写、`state.js` 按工作区的开关状态、`view.js` 弹窗数据（工具归属）、`actions.js` 弹窗动作分发、`status.js` 是 `/mcp` 文本报告；`index.js` 注册宿主 `/mcp` 命令、按工作区用 `tools.restrict` 屏蔽工具、并提供 `/hiss-mcp/action` 同源 POST 路由给浏览器半的弹窗 |
 | `dsh-hiss-plugins/lib/gitbash/` | Windows 上接入 Git Bash：行自带 realm 隔离，同一 realm 内提供 `ctx.shell` 与宿主 `bash` 工具 |
 | `dsh-hiss-plugins/lib/superpowers/` | superpowers 常驻引导：只注册全局提示词段 `superpowers:adoption`（技能仍由 DSH 原生发现，不安装、不内置技能） |
@@ -28,9 +26,9 @@
 | `dsh-hiss-plugins/lib/fix/` | 宿主 `/fix` 命令：`lib/fix/prompt.js` 是先诊断后修复的指令正文（纯逻辑），`lib/fix/index.js` 把指令经 `agent.followup` 交给模型；本轮只报告根因，用户确认后才修复 |
 | `dsh-hiss-plugins/lib/client.js` | 浏览器半（手写 lazy-CJS）：Plugins 页管理标签、`/mcp` 的 chat 节点投影、裸 `/mcp` 的 MCP 管理弹窗（`commandUi.decorate` + `shell.overlay` 的 `mcp.dialog`） |
 | `dsh-hiss-plugins/locale/` | 管理标签的中 / 英文字典；`meta` 是 Plugins 页显示的包信息 |
-| `dsh-hiss-plugins/test/` | node:test 单测：八个 `<feature>/` 目录 + `manifest.test.js` + `patch.test.js` + `client.test.js` |
+| `dsh-hiss-plugins/test/` | node:test 单测：六个 `<feature>/` 目录 + `manifest.test.js` + `patch.test.js` + `client.test.js` |
 
-功能与宿主 peer 的对应：`colgrep` → `dsh-tools`；`codegraph`、`project-mcp` → `dsh-mcp-client`（`/mcp` 另用 `commands` / `tools` 两个 ctx 服务，经 `ctx.inject` 注册：缺服务只丢命令，不影响挂载）；`gitbash` → `dsh-bash-sandbox` + `dsh-tool-bash`；注意 project-mcp 另用**可选**的 `webServer`（经 `ctx.inject`；缺它只丢 `/mcp` 弹窗，MCP 挂载与文本命令照常）；`ponytail` → `dsh-llm` + `dsh-skill`（`createUserMessage` 与 `renderSkillContent`）；`init` → `dsh-llm`（`createUserMessage`），另用 `commands` / `workingDirectory` 两个 ctx 服务；`fix` → `dsh-llm`（`createUserMessage`），另用 `commands` 服务；`superpowers` 只用 ctx 服务、不导入宿主包。这六个 `@deepseek-ai/*` 都是**宿主提供的 peer**，见 §3.4。
+功能与宿主 peer 的对应：`project-mcp` → `dsh-mcp-client`（`/mcp` 另用 `commands` / `tools` 两个 ctx 服务，经 `ctx.inject` 注册：缺服务只丢命令，不影响挂载）；`gitbash` → `dsh-bash-sandbox` + `dsh-tool-bash`；注意 project-mcp 另用**可选**的 `webServer`（经 `ctx.inject`；缺它只丢 `/mcp` 弹窗，MCP 挂载与文本命令照常）；`ponytail` → `dsh-llm` + `dsh-skill`（`createUserMessage` 与 `renderSkillContent`）；`init` → `dsh-llm`（`createUserMessage`），另用 `commands` / `workingDirectory` 两个 ctx 服务；`fix` → `dsh-llm`（`createUserMessage`），另用 `commands` 服务；`superpowers` 只用 ctx 服务、不导入宿主包。这五个 `@deepseek-ai/*` 都是**宿主提供的 peer**，见 §3.4。
 
 > 历史：原有六块功能各自是一个独立发布的 bundle 包（superpowers 与 ponytail 那两个技能包在合并前先被删掉，现在以功能行的形式回到同一个包里；每个旧包各有自己的 `package.json`、`cordis.patch.yml`、`test/manifest.test.js` 和发布 tag）。现在只有上面的一个包、一条发布线；旧包名、旧目录名不要再出现在代码或文档里。
 
@@ -41,13 +39,11 @@
 
 ### 2.1 bundle patch 如何组行
 
-profile 的每个 bundle 各贡献一层 patch，本包的 `cordis.patch.yml` 只做一件事：`insert` 九条**顶层行**。profile 自己的 `cordis.patch.yml` 再按 `id` 叠加覆盖（开关就写在那里）：
+profile 的每个 bundle 各贡献一层 patch，本包的 `cordis.patch.yml` 只做一件事：`insert` 七条**顶层行**。profile 自己的 `cordis.patch.yml` 再按 `id` 叠加覆盖（开关就写在那里）：
 
 | 行 id | `name`（模块说明符） | 作用 |
 |---|---|---|
 | `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体行：空 host 半，占一条 Loader 行 |
-| `dsh-hiss-plugins-colgrep` | `dsh-hiss-plugins/colgrep` | colgrep 工具 |
-| `dsh-hiss-plugins-codegraph` | `dsh-hiss-plugins/codegraph` | codegraph MCP 桥 + 引导 |
 | `dsh-hiss-plugins-project-mcp` | `dsh-hiss-plugins/project-mcp` | 按会话挂载 `.mcp.json` |
 | `dsh-hiss-plugins-gitbash` | `dsh-hiss-plugins/gitbash` | Windows Git Bash（自带 realm 隔离） |
 | `dsh-hiss-plugins-superpowers` | `dsh-hiss-plugins/superpowers` | superpowers 常驻引导提示词段 |
@@ -55,7 +51,7 @@ profile 的每个 bundle 各贡献一层 patch，本包的 `cordis.patch.yml` �
 | `dsh-hiss-plugins-init` | `dsh-hiss-plugins/init` | 宿主 `/init` 命令：读项目、生成/更新 `AGENTS.md` |
 | `dsh-hiss-plugins-fix` | `dsh-hiss-plugins/fix` | 宿主 `/fix` 命令：先查根因并报告，确认后才修复 |
 
-**这九行必须是顶层行，永远不要改成 `cordis:group` + children。** 插件管理器只能给「组合后的 patch 里存在同 `id`、同 `name`，且该行挂载后父 entry 就是 profile 的 `include`」的行持久化开关 —— `dsh-plugin-manager` 的 `listPlugins()` 逐个检查 `candidate.name !== entry.moduleName || actual?.parent.tree.ctx.fiber.entry?.id !== "include"`，命中就标 `unaddressable`。组会把子行变成不可寻址：**包在 `cordis:group` 里的一组功能在 Plugins 页永远不会出现开关**。git-bash 行因此把 realm 隔离写在自己身上（`isolate: { shell: true, settings: true }`），而不是包在一个 realm 组里；同一行内的模块再把宿主 `bash` 工具挂进这个 realm（消费方离开 provider 的 realm 会解析到宿主的 pwsh 执行器）。
+**这七行必须是顶层行，永远不要改成 `cordis:group` + children。** 插件管理器只能给「组合后的 patch 里存在同 `id`、同 `name`，且该行挂载后父 entry 就是 profile 的 `include`」的行持久化开关 —— `dsh-plugin-manager` 的 `listPlugins()` 逐个检查 `candidate.name !== entry.moduleName || actual?.parent.tree.ctx.fiber.entry?.id !== "include"`，命中就标 `unaddressable`。组会把子行变成不可寻址：**包在 `cordis:group` 里的一组功能在 Plugins 页永远不会出现开关**。git-bash 行因此把 realm 隔离写在自己身上（`isolate: { shell: true, settings: true }`），而不是包在一个 realm 组里；同一行内的模块再把宿主 `bash` 工具挂进这个 realm（消费方离开 provider 的 realm 会解析到宿主的 pwsh 执行器）。
 
 两条地址规则：
 
@@ -82,18 +78,18 @@ profile 的每个 bundle 各贡献一层 patch，本包的 `cordis.patch.yml` �
 | `ctx.tools.register(defineTool({ ... }))` | 模型工具；`ctx.tools.getAll(agent)` 读该 agent 此刻可见的工具（`/mcp` 用它判断哪些 MCP server 真正连上；0.2.3 起旧的 `schemas()` 已移除） |
 | `ctx.commands.register(...)`、`ctx.workingDirectory.ensure(agent, signal)`、`agent.followup(...)` | 注册宿主斜杠命令；解析会话工作目录；把一条持久 user-role 消息交给模型（`/ponytail`、`/init`、`/fix`、`/mcp`）。来源 kind 不是 `user` 时，聊天把它折叠成上下文/turn-trigger 卡片，而不是用户气泡 |
 | `ctx.shell.resolve` → `ctx.shell.execute` → `result()` + `ctx.sandboxPolicy.resolve` | 在沙箱策略内调用外部 CLI（0.1.7 起 `execute()` 先给进程句柄，结算结果在 `result()` 上；旧的 `run()` 已移除） |
-| `ctx.plugin({ inject, apply }, config)` | 嵌套加载其它插件（codegraph 挂 MCP 桥；gitbash 在自己的 realm 里挂宿主 `bash` 工具） |
+| `ctx.plugin({ inject, apply }, config)` | 嵌套加载其它插件（project-mcp 把项目 `.mcp.json` 的 server 挂进 agent scope；gitbash 在自己的 realm 里挂宿主 `bash` 工具） |
 | `ctx.agents.list()` / `ctx.on("agent/created", …)` | 按会话接线：project-mcp 在 agent 建好前挂载（宿主 await 这个监听器），子 agent 自然继承 |
 | `ctx.remote.<ns>.<method>`（仅浏览器半） | 调 host 侧服务；本标签用 `pluginManager.listPlugins` / `setPluginEnabled` |
 
 ## 3. 硬性不变量（破坏即发布事故）
 
-1. `cordis.patch.yml` 的九行保持**顶层**、`id` 稳定、`name` 逐字等于本包 `exports` 的真实子路径（载体行 = 包名）。宿主用 `id` 持久化开关、用 `name` 解析模块；错一个，该功能在 Plugins 页就不可开关（`unaddressable`），包进 `cordis:group` 则永远没有开关。
+1. `cordis.patch.yml` 的七行保持**顶层**、`id` 稳定、`name` 逐字等于本包 `exports` 的真实子路径（载体行 = 包名）。宿主用 `id` 持久化开关、用 `name` 解析模块；错一个，该功能在 Plugins 页就不可开关（`unaddressable`），包进 `cordis:group` 则永远没有开关。
 2. `files` 白名单要含全部运行时文件（本包统一是 `lib/`、`locale/`、`cordis.patch.yml`、`README.md`、`LICENSE`），否则发出去的包里没有运行时文件，插件加载即失败。
 3. `inject` 漏列服务 → host 行静默不激活；浏览器半的 `exports.inject` 同理（少列 `remote.<ns>` 时远程命名空间不可用）。`inject` 里不需要宿主行的 git-bash 行是空的 `[]`，那是刻意的。
-4. **`@deepseek-ai/*` 只能进 `peerDependencies`，绝不进 `dependencies`。** 写成 `dependencies` 会让 pnpm 把这份副本 hoist 进 profile 的 `node_modules`，**遮蔽**安装目录里的同名包（`$DSH_HOME/profiles/node_modules` 的镜像）；两代混装会在 ESM 链接期炸掉整棵插件树 —— 连宿主自己的核心 `tools` 行一起，`dsh` 直接 exit 1。peer 范围写 `^<该包真正兼容的那一代>` 作为兼容下限声明，`devDependencies` 写**精确版本**供本仓安装与测试解析。当前运行时是 `0.2.3-alpha.3`，**本包统一声明 `^0.2.3-alpha.3` / `devDependencies` 精确 `0.2.3-alpha.3`**（六个 peer 一次改齐）。**注意 `^` 范围对预发布版本的语义**：`^0.1.5-rc.2`、`^0.1.7-alpha.1`、`^0.2.0-rc.2` 都**不**匹配 `0.2.3-alpha.3`（semver 只在元组相同时放行预发布），所以旧声明会让 **pnpm 的 peer 解析**失败（别指望宿主的兼容闸门替你发现：0.2.1-alpha.4 起 `dsh-app-boot` 的 `unmetRequirements` 用 `includePrerelease: true` 匹配 `@deepseek-ai/dsh*` peer，`^0.2.0-rc.2` 照样过闸）—— `peerDependencies` 的"兼容下限声明"不等于 pnpm 的兼容性保证，接缝得靠测试守（§4 的"打到真实基类"）。`dsh.client.inject` 里的包名是浏览器侧图依赖，不是 npm 依赖，别顺手写进 `dependencies`。
+4. **`@deepseek-ai/*` 只能进 `peerDependencies`，绝不进 `dependencies`。** 写成 `dependencies` 会让 pnpm 把这份副本 hoist 进 profile 的 `node_modules`，**遮蔽**安装目录里的同名包（`$DSH_HOME/profiles/node_modules` 的镜像）；两代混装会在 ESM 链接期炸掉整棵插件树 —— 连宿主自己的核心 `tools` 行一起，`dsh` 直接 exit 1。peer 范围写 `^<该包真正兼容的那一代>` 作为兼容下限声明，`devDependencies` 写**精确版本**供本仓安装与测试解析。当前运行时是 `0.2.3-alpha.3`，**本包统一声明 `^0.2.3-alpha.3` / `devDependencies` 精确 `0.2.3-alpha.3`**（五个 peer 一次改齐）。**注意 `^` 范围对预发布版本的语义**：`^0.1.5-rc.2`、`^0.1.7-alpha.1`、`^0.2.0-rc.2` 都**不**匹配 `0.2.3-alpha.3`（semver 只在元组相同时放行预发布），所以旧声明会让 **pnpm 的 peer 解析**失败（别指望宿主的兼容闸门替你发现：0.2.1-alpha.4 起 `dsh-app-boot` 的 `unmetRequirements` 用 `includePrerelease: true` 匹配 `@deepseek-ai/dsh*` peer，`^0.2.0-rc.2` 照样过闸）—— `peerDependencies` 的"兼容下限声明"不等于 pnpm 的兼容性保证，接缝得靠测试守（§4 的"打到真实基类"）。`dsh.client.inject` 里的包名是浏览器侧图依赖，不是 npm 依赖，别顺手写进 `dependencies`。
 5. `lib/*/index.js` 的 `name`/`inject`/`apply`、`lib/client.js` 的 `apply`/`inject` 导出形状与 `test/` 断言是对外契约。
-6. 行尾 **LF**（`.gitattributes` 已强制）；测试必须**离线可跑**（不联网，不依赖 `colgrep`/`codegraph` CLI）。
+6. 行尾 **LF**（`.gitattributes` 已强制）；测试必须**离线可跑**（不联网，不依赖外部 CLI）。
 
 ## 4. 代码与测试风格
 
@@ -128,13 +124,13 @@ profile 的每个 bundle 各贡献一层 patch，本包的 `cordis.patch.yml` �
 推一个 `dsh-hiss-plugins@<版本>` tag 即可（CI 见 [`.github/workflows/publish.yml`](.github/workflows/publish.yml)）：
 
 ```powershell
-git tag dsh-hiss-plugins@2.0.1        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@2.0.1
+git tag dsh-hiss-plugins@3.0.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@3.0.0
 ```
 
 - 工作流在 **Windows runner** 上跑（git-bash 只在 Windows 上解析得出来，测试固件也按 Windows 路径语义断言；ubuntu 上这些断言不可能通过），CI 固定 pnpm 12.3.4 / Node 24：解析 tag → `pnpm install --frozen-lockfile` → `pnpm test` → registry 上没有该版本时，在 tag 指向的目录里 `npm publish`（**npm trusted publishing / OIDC，无需任何 token/secret**；包内 `prepublishOnly` 还会再跑一次该包自己的测试）。已发布的版本会跳过发布（幂等）。
 - tag 已存在但需要重跑：`gh workflow run publish.yml --ref <tag>`（`workflow_dispatch`）。
-- tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@2.0.1`）。
+- tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@3.0.0`）。
 - **首次使用前**，在 npmjs.com 上为 `dsh-hiss-plugins` 配置一次 trusted publisher：Package → Settings → Trusted Publisher → GitHub Actions，填组织 `hilariouhiss`、仓库 `dsh-hiss-plugins`、workflow 文件名 `publish.yml`。配好之后 CI 不再需要 `NPM_TOKEN`。
 - 手工发布（不走 CI，需先 `npm login`）：`pnpm run publish:dsh-hiss-plugins`。
 

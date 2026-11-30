@@ -9,7 +9,7 @@ const shipped = (relative) => new URL(`../${relative}`, import.meta.url);
  * Harness packages the running installation supplies at runtime. Carrying our own copy
  * into a profile shadows the installation's collection with a different generation: the
  * plugin tree fails to link and the whole boot aborts (see AGENTS.md §3.4). Every feature
- * that imports a host package imports one of these, so all six are the bundle's peers.
+ * that imports a host package imports one of these, so all five are the bundle's peers.
  */
 const HOST_PROVIDED = [
 	"@deepseek-ai/dsh-bash-sandbox",
@@ -17,14 +17,13 @@ const HOST_PROVIDED = [
 	"@deepseek-ai/dsh-mcp-client",
 	"@deepseek-ai/dsh-skill",
 	"@deepseek-ai/dsh-tool-bash",
-	"@deepseek-ai/dsh-tools",
 ];
 
 /** The runtime generation this bundle is built and tested against. */
 const RUNTIME_GENERATION = "0.2.3-alpha.3";
 
-/** The eight features, each exported as a subpath and mounted by the bundle patch. */
-const FEATURES = ["colgrep", "codegraph", "project-mcp", "gitbash", "superpowers", "ponytail", "init", "fix"];
+/** The six features, each exported as a subpath and mounted by the bundle patch. */
+const FEATURES = ["project-mcp", "gitbash", "superpowers", "ponytail", "init", "fix"];
 
 test("harness packages are host-provided peers, never bundled dependencies", () => {
 	const dependencies = Object.keys(manifest.dependencies ?? {});

@@ -1,7 +1,7 @@
 {
 	"meta": {
 		"title": "dsh-hiss-plugins",
-		"description": "One DeepSeek Harness bundle carrying eight switchable plugins — colgrep, codegraph, project-mcp, git-bash, superpowers, ponytail, init and fix — managed from a tab in the Plugins page."
+		"description": "One DeepSeek Harness bundle carrying six switchable plugins — project-mcp, git-bash, superpowers, ponytail, init and fix — managed from a tab in the Plugins page."
 	},
 	"loading": "Reading plugins…",
 	"error": "Plugins are unavailable: {error}",
@@ -15,9 +15,7 @@
 	"reasonManagementRequired": "DSH manages this plugin itself, so it cannot be switched from this page.",
 	"reasonUnaddressable": "This plugin's row cannot be addressed in the profile; edit cordis.patch.yml by hand.",
 	"reasonUnknown": "This plugin cannot be switched from this page ({code}).",
-	"featureColgrepDescription": "semantic code search tool",
-	"featureCodegraphDescription": "CodeGraph MCP tools",
-	"featureProjectMcpDescription": "mounts the project's .mcp.json per session",
+		"featureProjectMcpDescription": "mounts the project's .mcp.json per session",
 	"featureGitbashDescription": "Git Bash shell on Windows",
 	"featureSuperpowersDescription": "always-on superpowers skill mandate",
 	"featurePonytailDescription": "ponytail adoption hint and /ponytail level switching",

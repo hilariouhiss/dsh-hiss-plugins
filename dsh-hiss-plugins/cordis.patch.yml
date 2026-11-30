@@ -1,10 +1,10 @@
-# dsh-hiss-plugins bundle patch: one package, nine top-level rows.
+# dsh-hiss-plugins bundle patch: one package, seven top-level rows.
 #
 # The carrier row (`dsh-hiss-plugins`) is an empty host half: it exists so the package
 # holds a Loader row, which is what the client module system serves the browser half
 # (`lib/client.js`, the Plugins-page management tab) for.
 #
-# The eight feature rows are deliberate TOP-LEVEL rows, never a `cordis:group` with
+# The six feature rows are deliberate TOP-LEVEL rows, never a `cordis:group` with
 # children: the plugin manager can only persist enablement for an entry whose parent
 # tree is the profile's include and that it can address by row id (see
 # `dsh-plugin-manager`'s `listPlugins()`), so a nested row can never be switched from
@@ -15,12 +15,6 @@
 - insert:
     - id: dsh-hiss-plugins
       name: 'dsh-hiss-plugins'
-
-    - id: dsh-hiss-plugins-colgrep
-      name: 'dsh-hiss-plugins/colgrep'
-
-    - id: dsh-hiss-plugins-codegraph
-      name: 'dsh-hiss-plugins/codegraph'
 
     - id: dsh-hiss-plugins-project-mcp
       name: 'dsh-hiss-plugins/project-mcp'
