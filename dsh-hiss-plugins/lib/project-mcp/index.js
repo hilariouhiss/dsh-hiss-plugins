@@ -56,7 +56,7 @@ function switchesOf(state, cwd) {
 
 /** The public tool names a scope sees, or the global view when no scope is given. */
 function toolNamesOf(ctx, scope) {
-	return ctx.tools.schemas(scope).map((schema) => schema.name);
+	return ctx.tools.getAll(scope).map((tool) => tool.name);
 }
 
 /**

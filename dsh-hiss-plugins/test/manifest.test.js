@@ -21,7 +21,7 @@ const HOST_PROVIDED = [
 ];
 
 /** The runtime generation this bundle is built and tested against. */
-const RUNTIME_GENERATION = "0.2.1-alpha.4";
+const RUNTIME_GENERATION = "0.2.3-alpha.3";
 
 /** The eight features, each exported as a subpath and mounted by the bundle patch. */
 const FEATURES = ["colgrep", "codegraph", "project-mcp", "gitbash", "superpowers", "ponytail", "init", "fix"];

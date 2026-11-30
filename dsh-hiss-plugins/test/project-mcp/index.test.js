@@ -52,20 +52,20 @@ function fakeAgent(cwd, options = {}) {
 function fakeContext(options = {}) {
 	const warnings = [];
 	const registered = [];
-	const schemas = [];
+	const toolScopes = [];
 	const toolNames = options.toolNames ?? [];
 	const ctx = {
 		warnings,
 		registered,
-		schemas,
+		toolScopes,
 		logger: {
 			warn(message) {
 				warnings.push(String(message));
 			},
 		},
 		tools: {
-			schemas(scope) {
-				schemas.push(scope);
+			getAll(scope) {
+				toolScopes.push(scope);
 				return toolNames.map((name) => ({ name }));
 			},
 		},
@@ -282,7 +282,7 @@ test("/mcp reports connected, skipped, unusable, and other servers", async () =>
 	assert.match(result.text, /^- broken: skipped - "broken": command/mu);
 	assert.match(result.text, /^- bad name: unusable - /mu);
 	assert.match(result.text, /^Other MCP tools in this session: 1 \(servers configured outside this project\)\.$/mu);
-	assert.deepEqual(ctx.schemas, [invocation.agent], "status is read from this agent's own tool view");
+	assert.deepEqual(ctx.toolScopes, [invocation.agent], "status is read from this agent's own tool view");
 });
 
 test("/mcp reports a declared server with no live tools", async () => {
@@ -338,7 +338,7 @@ test("/mcp rejects arguments", async () => {
 	const result = await command.handler(commandInvocation(cwd, " extra"));
 
 	assert.deepEqual(result, { kind: "error", text: "Usage: /mcp (no arguments)" });
-	assert.deepEqual(ctx.schemas, [], "a usage error must not touch the tool registry");
+	assert.deepEqual(ctx.toolScopes, [], "a usage error must not touch the tool registry");
 });
 
 test("/mcp reports a session without a working directory", async () => {
@@ -350,7 +350,7 @@ test("/mcp reports a session without a working directory", async () => {
 		kind: "error",
 		text: "No session working directory; no project MCP servers are mounted.",
 	});
-	assert.deepEqual(ctx.schemas, []);
+	assert.deepEqual(ctx.toolScopes, []);
 });
 /**
  * A host with two live agents in one workspace, enough to exercise the dialog
@@ -390,7 +390,7 @@ function workspaceHost(cwd, options = {}) {
 			list: () => agents,
 		},
 		tools: {
-			schemas: (scope) => (scope === undefined ? globalTools : agentTools).map((name) => ({ name })),
+			getAll: (scope) => (scope === undefined ? globalTools : agentTools).map((name) => ({ name })),
 		},
 		settings: {
 			update(ns, patch) {
@@ -472,7 +472,7 @@ test("the dialog route reads tools only through its own injection", async () => 
 		session: { header: { cwd } },
 		ctx: { plugin: async () => ({ dispose() {} }), tools: { restrict: () => () => {} } },
 	};
-	const tools = { schemas: () => [{ name: "mcp__cg__x" }] };
+	const tools = { getAll: () => [{ name: "mcp__cg__x" }] };
 	const webServer = { register(route) { handlers.push(route.handler); return () => {}; } };
 	const base = {
 		agents: { list: () => [agent], get: () => agent },

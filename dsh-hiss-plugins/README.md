@@ -161,7 +161,7 @@ colgrep command:"init" / command:"status" / command:"clear"
 - **首轮即生效**：挂载发生在 `agent/created`（宿主会 await 这个监听器）里，会话第一次对话就能看到工具；插件 reload 时也会给已经活着的 agent 补挂一次。
 - **${VAR} 展开**：`${TOKEN}` / `${TOKEN:-默认值}` 在挂载时用宿主进程环境求值，`.mcp.json` 里不必写明文密钥。
 - **失败不致命**：坏 JSON、不支持的 transport、起不来的 server 都只影响它自己，打一条 warn，会话照常开。
-- **`/mcp` 看状态（文本报告）**：在本项目的会话里执行 `/mcp`，逐条列出 `.mcp.json` 声明的 server 与其实时状态 —— `connected, N tools`（MCP 桥连上并同步工具后才注册工具）、`no tools`（没连上，或 server 本身不暴露工具）、`skipped`（条目映射不了）、`unusable`（宿主 MCP 桥的 schema 拒绝）；另外报告本会话里来自项目外配置的 MCP 工具总数。状态读的是当前 agent 自己的工具表，所以列的是**此刻真正可用**的工具；命令不接受参数。
+- **`/mcp` 看状态（文本报告）**：在本项目的会话里执行 `/mcp`，逐条列出 `.mcp.json` 声明的 server 与其实时状态 —— `connected, N tools`（MCP 桥连上并同步工具后才注册工具）、`no tools`（没连上，或 server 本身不暴露工具）、`skipped`（条目映射不了）、`unusable`（宿主 MCP 桥的 schema 拒绝）；另外报告本会话里来自项目外配置的 MCP 工具总数。状态读的是当前 agent 自己的工具表（0.2.3 起的 `ctx.tools.getAll(agent)`；旧的 `schemas()` 已移除），所以列的是**此刻真正可用**的工具；命令不接受参数。
 - **新会话里立即显示**：DSH 的 Web 客户端在会话还没有任何 turn 时把整段对话当 blank 隐藏（只有 `turn/start` 会清 `sessionListMetadata.blank`），而 `/mcp` 只写 `command/run`/`command/done`。浏览器半因此给 `/mcp` 注册了一个非 `command` 的**伴随节点**（`hiss-mcp-command`，零尺寸），chat 视图立即激活——不必再先发一条消息。
 - **`/mcp` 弹窗（Web GUI）**：输入框里敲 `/mcp`（不带参数）打开对话框，而不是发消息。布局是**左右两栏**：左边「全局 MCP」、右边「当前工作区 MCP」。每台服务器默认**折叠**，点「N 个工具」展开列表；展开后全局那栏每个工具一个开关（关掉后模型这一轮就看不到它），工作区那栏工具只读。两种服务器都带**整台开关**：全局那台写 mcp-manager 的 `enabled`（对所有会话生效），工作区那台即时挂载/卸载。工作区服务器旁的「注册到全局」把它的配置写进全局后，它**立刻同时出现在两栏**：全局那份对所有会话生效，工作区那份保持原样、继续给本会话用（想只留全局那份，就把工作区那栏的开关关掉）。右下「添加 MCP」按钮展开新增表单（选全局或工作区），标题栏「刷新」重新读取状态。开关状态按**工作区路径**记在 `~/.dsh/hiss-mcp.json`，换项目互不影响。带参数的 `/mcp` 仍走上面的文本报告（headless / ACP 也用它）。
 - **为什么工作区服务器不能逐工具关**：DSH 只允许在 agent scope 屏蔽**全局层**注册的工具（`tools.restrict`），项目 MCP 工具挂在 agent 自己的 scope 里，只能整台挂载/卸载。要逐工具控制，点该服务器的「注册到全局」把它写进全局配置（mcp-manager），它随后出现在全局区、可逐工具开关。
@@ -257,7 +257,7 @@ colgrep command:"init" / command:"status" / command:"clear"
 | `DSH_GIT_BASH` | 直接指定要执行的 `bash.exe`（最高优先级） |
 | `GIT_ROOT` / `GIT_INSTALL_ROOT` | 指定 Git for Windows 安装根目录 |
 
-**工作原理**（细节见 `cordis.patch.yml` 与该行的模块）：`lib/gitbash/index.js` 是一个组合根 —— 它把执行器（`createGitBashExecutor(SandboxBashExecutor)`，注册 `ctx.shell`）与宿主 `bash` 工具（`@deepseek-ai/dsh-tool-bash`，消费 `ctx.shell`）一起挂进这一行自己的 realm。执行器继承 `dsh-bash-sandbox` 的 `SandboxBashExecutor`（复用 DSH 自己的沙箱分类、后台进程事实、超时/溢出/清理机制），只覆写三处（接缝名自 0.1.7 起为 `execute` / `executeArgv`，`confine` 为异步三参；`test/gitbash/` 打到真实基类，把这三个接缝钉在当前运行时代次 `0.2.1-alpha.4` 上）：
+**工作原理**（细节见 `cordis.patch.yml` 与该行的模块）：`lib/gitbash/index.js` 是一个组合根 —— 它把执行器（`createGitBashExecutor(SandboxBashExecutor)`，注册 `ctx.shell`）与宿主 `bash` 工具（`@deepseek-ai/dsh-tool-bash`，消费 `ctx.shell`）一起挂进这一行自己的 realm。执行器继承 `dsh-bash-sandbox` 的 `SandboxBashExecutor`（复用 DSH 自己的沙箱分类、后台进程事实、超时/溢出/清理机制），只覆写三处（接缝名自 0.1.7 起为 `execute` / `executeArgv`，`confine` 为异步三参；`test/gitbash/` 打到真实基类，把这三个接缝钉在当前运行时代次 `0.2.3-alpha.3` 上）：
 
 - `confine()`：把继承来的 `bash` 换成解析出的绝对路径，并把 MSYS2 启动失败追加进 `denialSignatures`。提供方的 `ctx.sandbox.confine` 是**异步**的且接受取消信号，所以这里必须 `await` 并把信号透传（把 Promise 当对象展开会丢掉整个 argv）；前台与后台都经这条路径分类，判定一致。
 - `executeArgv()`：`danger-full-access` 下父类**不走** `confine()`，而是自己拼一个字面量 `bash -c` 的 argv —— Windows 上那正是 WSL 启动器，所以在这个 argv 接缝上把裸 `bash` 换成解析出的路径（只重写数组形状的 `["bash","-c",cmd]`；受限路径交给 `confine()` 的是准备回调，原样通过）。
@@ -384,8 +384,8 @@ test/                 node:test：<feature>/ 八个目录 + manifest / patch / c
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@2.0.0        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@2.0.0
+git tag dsh-hiss-plugins@2.0.1        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@2.0.1
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。

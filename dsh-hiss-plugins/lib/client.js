@@ -676,6 +676,9 @@ window.__ModuleLoader__.load({
 				? { id: String(event.data.commandId), role: "start" }
 				: null,
 			start: (_context, match) => ({ seq: match.event.seq, commandId: match.event.data.commandId }),
+			// The contract requires update; each run's commandId is its own context, so later
+			// matches never arrive — keep the state unchanged if the harness ever sends one.
+			update: (context) => context.state,
 			buildViewNode: (context) => ({
 				key: context.key,
 				kind: MCP_NODE_KIND,

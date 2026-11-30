@@ -382,7 +382,9 @@ test("a /mcp run projects a chat node, so a never-messaged session renders the t
 	assert.equal(definition.match({ type: "command/run", seq: 6, time: 1, data: { commandId: "cmd-2", name: "goal" } }), null);
 	assert.equal(definition.match({ type: "command/done", seq: 7, time: 1, data: { commandId: "cmd-1", kind: "success", text: "done" } }), null);
 	const match = { ...definition.match(run), event: run };
-	const context = { key: "hiss-mcp-command:cmd-1", id: "cmd-1", start: match, matches: [match], state: definition.start({}, match) };
+	const state = definition.start({}, match);
+	assert.equal(definition.update({ state }, {}), state, "the contract requires update; a second matching event never changes the state");
+	const context = { key: "hiss-mcp-command:cmd-1", id: "cmd-1", start: match, matches: [match], state };
 	const node = definition.buildViewNode(context);
 	assert.equal(node.key, context.key);
 	assert.equal(node.kind, "hiss-mcp-command");
