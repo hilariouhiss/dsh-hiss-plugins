@@ -1,0 +1,198 @@
+/**
+ * The extend row's contract: one host half registers `/init`, `/fix` and
+ * `/feat`; `/init`'s working-directory service is optional, and every command
+ * injects its prompt through `agent.followup` as non-user context.
+ *
+ * @module dsh-hiss-plugins/test/extend
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { apply, inject, name } from "../../lib/extend/index.js";
+import { buildInitPrompt } from "../../lib/extend/init-prompt.js";
+import { buildFixPrompt } from "../../lib/extend/fix-prompt.js";
+import { buildFeatPrompt } from "../../lib/extend/feat-prompt.js";
+
+/**
+ * A fake host context holding the command registry and, optionally, the
+ * working-directory service the `/init` command asks for.
+ * @param options - `workingDirectory: false` omits the service; `cwd` and `ensureError` script its answer.
+ * @returns the fake context and its call record.
+ */
+function makeContext(options = {}) {
+	const calls = { commands: [], ensured: [], injected: [] };
+	const workingDirectory = {
+		async ensure(agent, signal) {
+			calls.ensured.push({ agent, signal });
+			if (options.ensureError !== undefined) throw options.ensureError;
+			return options.cwd ?? "C:/ws";
+		},
+	};
+	/** @type {any} */
+	const ctx = {
+		commands: {
+			register(definition) {
+				calls.commands.push(definition);
+			},
+		},
+		inject(services, callback) {
+			calls.injected.push(services);
+			if (options.workingDirectory === false) return;
+			callback({ ...ctx, workingDirectory });
+		},
+	};
+	return { calls, ctx };
+}
+
+/**
+ * Register the row against a fake host.
+ * @param options - the fake host script.
+ * @returns the recorded calls, the sent messages, and lookup helpers.
+ */
+function setup(options = {}) {
+	const { calls, ctx } = makeContext(options);
+	apply(ctx);
+	const sent = [];
+	const agent = { followup(message) { sent.push(message); } };
+	/**
+	 * Find one registered command by its slash name.
+	 * @param commandName - the command name without the slash.
+	 * @returns the command definition.
+	 */
+	const command = (commandName) => {
+		const found = calls.commands.find((definition) => definition.name === commandName);
+		assert.ok(found, `the row must register /${commandName}`);
+		return found;
+	};
+	/**
+	 * Run one command invocation.
+	 * @param commandName - the command to invoke.
+	 * @param rawInput - the text following the command name.
+	 * @param invocationAgent - the agent to invoke for; the shared fake by default.
+	 * @param signal - the invocation signal.
+	 * @returns the command result.
+	 */
+	const run = (commandName, rawInput = "", invocationAgent = agent, signal = new AbortController().signal) =>
+		command(commandName).handler({ agent: invocationAgent, rawInput, signal });
+	return { calls, sent, agent, command, run };
+}
+
+test("the row declares only the commands service", () => {
+	assert.equal(name, "extend");
+	assert.deepEqual(inject, ["commands"]);
+});
+
+test("apply registers /init, /fix and /feat through one host half", () => {
+	const { calls, command } = setup();
+	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "init"]);
+	assert.deepEqual(calls.injected, [["workingDirectory"]], "the optional lookup is the one injected service");
+	const init = command("init");
+	const fix = command("fix");
+	const feat = command("feat");
+	assert.match(init.description, /AGENTS\.md/u);
+	assert.match(fix.description, /root cause/u);
+	assert.match(feat.description, /feature/u);
+	assert.equal(init.input, undefined, "/init stays argument-free");
+	assert.deepEqual(fix.input, { hint: "[<symptom>]" });
+	assert.deepEqual(feat.input, { hint: "[<feature>]" });
+});
+
+test("a missing workingDirectory keeps /fix and /feat and drops only /init", () => {
+	const { calls, sent, run } = setup({ workingDirectory: false });
+	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix"]);
+	assert.deepEqual(calls.injected, [["workingDirectory"]]);
+	assert.equal(run("fix", "").kind, "success");
+	assert.equal(run("feat", "").kind, "success");
+	assert.equal(sent.length, 2, "both commands still inject their prompts");
+});
+
+test("a bare /init sends the prompt as collapsed context and succeeds", async () => {
+	const { sent, agent, calls, command } = setup();
+	const signal = new AbortController().signal;
+	const result = await command("init").handler({ agent, rawInput: "", signal });
+	assert.deepEqual(result, { kind: "success", text: "Reading this project and writing AGENTS.md." });
+	assert.equal(calls.ensured.length, 1, "the workspace is resolved exactly once");
+	assert.equal(calls.ensured[0].agent, agent);
+	assert.equal(calls.ensured[0].signal, signal, "the invocation signal reaches the lookup");
+	assert.equal(sent.length, 1, "one durable context message carries the instruction");
+	const [message] = sent;
+	assert.equal(message.role, "user");
+	assert.deepEqual(message.source, { kind: "init", form: "notice", summary: "Generate or update AGENTS.md" });
+	assert.notEqual(message.source.kind, "user", "the instruction must not render as the user's own bubble");
+	assert.equal(message.content[0].type, "text");
+	assert.equal(message.content[0].text, buildInitPrompt("C:/ws"));
+});
+
+test("extra /init input is refused with usage and injects nothing", async () => {
+	const { command, sent, calls, agent } = setup();
+	const result = await command("init").handler({ agent, rawInput: "  only-the-root ", signal: new AbortController().signal });
+	assert.deepEqual(result, { kind: "error", text: "Usage: /init (no arguments)" });
+	assert.equal(calls.ensured.length, 0, "the grammar rejects before any host call");
+	assert.equal(sent.length, 0, "a refused invocation injects nothing");
+});
+
+test("a failed /init lookup still starts the run without a path", async () => {
+	const { command, sent, agent } = setup({ ensureError: new Error("workspace unavailable") });
+	const result = await command("init").handler({ agent, rawInput: "", signal: new AbortController().signal });
+	assert.equal(result.kind, "success");
+	assert.equal(sent.length, 1, "the command is not refused over a bookkeeping lookup");
+	assert.equal(sent[0].content[0].text, buildInitPrompt(undefined));
+});
+
+test("a cancellation during the /init lookup is not swallowed", async () => {
+	const { command, sent, agent } = setup({ ensureError: new Error("command aborted") });
+	const controller = new AbortController();
+	controller.abort();
+	await assert.rejects(
+		() => command("init").handler({ agent, rawInput: "", signal: controller.signal }),
+		/command aborted/u,
+	);
+	assert.equal(sent.length, 0, "a withdrawn command enqueues nothing");
+});
+
+test("a bare /fix sends the diagnosis prompt and succeeds", () => {
+	const { run, sent } = setup();
+	assert.deepEqual(run("fix"), {
+		kind: "success",
+		text: "Investigating the root cause. I'll report before changing anything; confirm the fix after the report.",
+	});
+	assert.equal(sent.length, 1);
+	assert.deepEqual(sent[0].source, { kind: "fix", form: "notice", summary: "Diagnose the root cause before fixing" });
+	assert.equal(sent[0].content[0].text, buildFixPrompt(""));
+});
+
+test("a /fix symptom is trimmed and passed into the prompt", () => {
+	const { run, sent } = setup();
+	run("fix", "  checkout fails after token refresh  ");
+	assert.equal(sent.length, 1);
+	assert.equal(sent[0].content[0].text, buildFixPrompt("checkout fails after token refresh"));
+});
+
+test("a bare /feat sends the planning prompt and succeeds", () => {
+	const { run, sent, calls } = setup();
+	assert.deepEqual(run("feat"), {
+		kind: "success",
+		text: "Planning the feature. I'll report the plan and wait for confirmation before changing anything.",
+	});
+	assert.equal(calls.ensured.length, 0, "/feat needs no working directory");
+	assert.equal(sent.length, 1);
+	assert.deepEqual(sent[0].source, { kind: "feat", form: "notice", summary: "Plan the feature before implementing" });
+	assert.equal(sent[0].content[0].text, buildFeatPrompt(""));
+});
+
+test("a /feat request is trimmed and passed into the prompt", () => {
+	const { run, sent } = setup();
+	run("feat", "  add CSV export to the report page  ");
+	assert.equal(sent.length, 1);
+	assert.equal(sent[0].content[0].text, buildFeatPrompt("add CSV export to the report page"));
+});
+
+test("a missing followup seam fails loudly for /fix and /feat", () => {
+	const { command } = setup();
+	for (const commandName of ["fix", "feat"]) {
+		assert.throws(() => command(commandName).handler({ agent: {}, rawInput: "", signal: new AbortController().signal }), (error) => {
+			assert.equal(error.constructor, TypeError, "a missing seam fails loudly");
+			assert.match(error.message, /followup/u, "the seam is the method the row calls by name");
+			return true;
+		});
+	}
+});
