@@ -20,7 +20,7 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 
 > **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；要用 CodeGraph 的 MCP server，在 profile 的 `mcp-manager` 里声明 `codegraph serve --mcp`（`/mcp` 全局栏和 Connectors 都会管理它）。
 
-> **4.0.0 起** init 与 fix 合并为 `extend`（`/init`、`/fix`、`/feat` 共用一个开关）；旧的 `dsh-hiss-plugins-init` / `-fix` 行、`./init` / `./fix` 导出子路径已移除。
+> **4.0.0 起** init 与 fix 合并为 `extend`（`/init`、`/fix`、`/feat` 共用一个开关）；旧的 `dsh-hiss-plugins-init` / `-fix` 行、`./init` / `./fix` 导出子路径已移除。如果曾在 Plugins 页关过 init 或 fix，profile 的 `cordis.patch.yml` 里会留下指向旧行的 `{ id: dsh-hiss-plugins-init|dsh-hiss-plugins-fix, disabled: … }` 覆盖：删掉它（否则启动时有一条 `patch: entry … not found` 警告），这些命令会随 `dsh-hiss-plugins-extend` 一起回到开启；若仍要保持关闭，改为关掉 `dsh-hiss-plugins-extend`。
 
 细节（每个功能的前置要求、参数、限制）见 [dsh-hiss-plugins/README.md](dsh-hiss-plugins/README.md)。
 

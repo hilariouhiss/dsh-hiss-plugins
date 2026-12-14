@@ -147,6 +147,11 @@ dsh plugin --profile web add    dsh-hiss-plugins@latest
 `- id: dsh-hiss-plugins-<feature>` + `disabled: ...` 覆盖；删掉那条覆盖即回到 patch 里的默认值
 （git-bash 行的默认值由平台决定：非 win32 默认 `disabled`）。
 
+4.0.0 把 init/fix 合并成 extend 后，profile 的 `cordis.patch.yml` 可能还留着
+`dsh-hiss-plugins-init` / `-fix` 的旧覆盖：它们指向不存在的行，启动时会出现一条
+`patch: entry ... not found` 警告。删掉旧覆盖；三条命令会随 `dsh-hiss-plugins-extend` 回到开启，
+若仍要保持关闭就关掉 `dsh-hiss-plugins-extend`。
+
 ## 9. "完成"的定义
 
 - 测试全绿（看得见输出）＋ 对应断言同步更新 ＋ 逐条对照 §3 不变量 ＋ README/版本号一并更新。没做到就**如实说没做到**，不要用模糊措辞掩盖。
