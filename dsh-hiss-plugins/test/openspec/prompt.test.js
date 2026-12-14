@@ -9,6 +9,7 @@ test("the missing-CLI section names the install command and forbids doing it", (
 	assert.match(text, /not installed/u);
 	assert.ok(text.includes(INSTALL_COMMAND), "the exact install command is present");
 	assert.match(text, /Never install, upgrade, or vendor it yourself/u);
+	assert.doesNotMatch(text, /restart DSH/u, "detection refreshes without restarting DSH");
 	assert.doesNotMatch(text, /openspec instructions --json/u, "a missing CLI has no workflow to advertise");
 });
 

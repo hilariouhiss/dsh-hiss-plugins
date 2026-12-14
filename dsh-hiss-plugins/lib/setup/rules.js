@@ -248,7 +248,7 @@ function viewOf(scope, rules, storePath, workspace) {
  * Run one rules request. Dependencies are injected so the matrix is testable
  * without a host or a server.
  * @param {unknown} body - the parsed request body.
- * @param {object} deps - store access, save, workspace lookup and store path.
+ * @param {object} deps - fresh store read, save, workspace lookup and store path.
  * @returns {Promise<{ ok: true, value: object } | { ok: false, error: { code: string, message: string } }>} the answer.
  */
 export async function dispatchRules(body, deps) {
@@ -256,7 +256,10 @@ export async function dispatchRules(body, deps) {
 	if (action !== "read-rules" && action !== "write-rules") return refusal("invalid-action", `unknown action: ${String(action)}`);
 	const scope = body?.scope;
 	if (scope !== "global" && scope !== "project") return refusal("invalid-scope", `unknown rule scope: ${String(scope)}`);
-	const current = normalizeRules(deps.getRules?.());
+	// Prompt sections may use a per-process cache, but a save must merge the file
+	// on disk so a rule written by another DSH process is not overwritten.
+	const readCurrent = deps.readRules ?? deps.getRules;
+	const current = normalizeRules(readCurrent?.());
 	let workspace;
 	if (scope === "project") {
 		const workspaceId = body?.workspaceId;

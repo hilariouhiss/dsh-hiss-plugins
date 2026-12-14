@@ -42,7 +42,7 @@ function detectCached() {
 }
 
 /** The answer a missing CLI gets; it is the reminder, not a silent no-op. */
-const MISSING = `The openspec CLI was not found on PATH. Install it yourself with \`${INSTALL_COMMAND}\`, then restart DSH — this plugin never installs it.`;
+const MISSING = `The openspec CLI was not found on PATH. Install it yourself with \`${INSTALL_COMMAND}\`; detection refreshes automatically (cached for up to 30 seconds), so no DSH restart is needed — this plugin never installs it.`;
 
 /**
  * Register the adoption section and the `/openspec` command.
@@ -68,8 +68,8 @@ export function apply(ctx) {
  * @returns {{ kind: "success" | "error", text: string }} the command result.
  */
 function runOpenspec(invocation) {
-	// Detected per invocation, so a CLI installed after DSH started works without a
-	// restart even though the section text stays at its load-time snapshot.
+	// Detected per invocation, so a CLI installed after DSH started works without
+	// a restart; the section text re-detects too, with a short 30-second cache.
 	const cli = findOpenspec();
 	if (cli === undefined) return { kind: "error", text: MISSING };
 	const request = invocation.rawInput.trim();

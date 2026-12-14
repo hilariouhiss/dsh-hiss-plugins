@@ -93,6 +93,22 @@ test("a Git cmd directory on PATH resolves the installation it belongs to", () =
 	);
 });
 
+test("a PortableGit bin directory on PATH resolves the installation root", () => {
+	const root = join("D:", "PortableGit");
+	const bin = join(root, "bin");
+	const exists = probe(...installOf(root), join(bin, "git.exe"));
+	assert.deepEqual(rootsFromPath(onPath(bin), exists), [root]);
+	assert.equal(resolveGitBash({ env: { PATH: onPath(bin) }, exists }), bashPathIn(root));
+});
+
+test("a PortableGit usr/bin directory on PATH maps two levels up to the root", () => {
+	const root = join("D:", "PortableGit");
+	const bin = join(root, "usr", "bin");
+	const exists = probe(...installOf(root), join(bin, "git.exe"));
+	assert.deepEqual(rootsFromPath(onPath(bin), exists), [root]);
+	assert.equal(resolveGitBash({ env: { PATH: onPath(bin) }, exists }), bashPathIn(root));
+});
+
 test("WSL's System32 bash.exe is never accepted as Git Bash", () => {
 	const env = { PATH: onPath(WSL_DIR, APPS_DIR) };
 	const exists = probe(join(WSL_DIR, "bash.exe"), join(APPS_DIR, "bash.exe"));

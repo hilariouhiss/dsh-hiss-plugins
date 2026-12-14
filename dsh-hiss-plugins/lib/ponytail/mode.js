@@ -4,7 +4,7 @@
  *
  * Deliberately free of host imports, so every branch here runs under this repo's own
  * `node --test` without a DSH context (the same split `lib/gitbash/resolve.js` and
- * `lib/project-mcp/config.js` use).
+ * `lib/extend/init-prompt.js` use).
  *
  * @module dsh-hiss-plugins/ponytail/mode
  */

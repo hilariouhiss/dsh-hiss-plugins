@@ -1,12 +1,11 @@
 {
 	"name": "dsh-hiss-plugins",
 	"version": "5.0.0",
-	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, extension commands, OpenSpec), a management tab in the Plugins page, automatic-initialization settings and plugin-owned global/project rules in its Settings page, injected through the system prompt.",
+	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying five independently switchable plugins (git-bash, superpowers, ponytail, extension commands, OpenSpec), a management tab in the Plugins page, automatic-initialization settings and plugin-owned global/project rules in its Settings page, injected through the system prompt.",
 	"keywords": [
 		"dsh",
 		"deepseek-harness",
 		"dsh-plugin",
-		"mcp",
 		"git-bash",
 		"superpowers",
 		"ponytail",
@@ -34,14 +33,12 @@
 	"main": "./lib/index.js",
 	"exports": {
 		".": "./lib/index.js",
-		"./project-mcp": "./lib/project-mcp/index.js",
 		"./gitbash": "./lib/gitbash/index.js",
 		"./superpowers": "./lib/superpowers/index.js",
 		"./ponytail": "./lib/ponytail/index.js",
 		"./extend": "./lib/extend/index.js",
 		"./openspec": "./lib/openspec/index.js",
 		"./client": "./lib/client.js",
-		"./project-mcp/icon": "./icon.svg",
 		"./gitbash/icon": "./icon.svg",
 		"./superpowers/icon": "./icon.svg",
 		"./ponytail/icon": "./icon.svg",
@@ -62,14 +59,12 @@
 	"peerDependencies": {
 		"@deepseek-ai/dsh-bash-sandbox": "^0.3.0-rc.1",
 		"@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
-		"@deepseek-ai/dsh-mcp-client": "^0.3.0-rc.1",
 		"@deepseek-ai/dsh-skill": "^0.3.0-rc.1",
 		"@deepseek-ai/dsh-tool-bash": "^0.3.0-rc.1"
 	},
 	"devDependencies": {
 		"@deepseek-ai/dsh-bash-sandbox": "0.3.0-rc.1",
 		"@deepseek-ai/dsh-llm": "0.3.0-rc.1",
-		"@deepseek-ai/dsh-mcp-client": "0.3.0-rc.1",
 		"@deepseek-ai/dsh-skill": "0.3.0-rc.1",
 		"@deepseek-ai/dsh-tool-bash": "0.3.0-rc.1"
 	},
@@ -81,8 +76,7 @@
 			"platform": "web",
 			"inject": [
 				"@deepseek-ai/dsh-api-remotes",
-				"@deepseek-ai/dsh-client-modules",
-				"@deepseek-ai/dsh-client-ui-commands"
+				"@deepseek-ai/dsh-client-modules"
 			]
 		}
 	},

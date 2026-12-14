@@ -6,7 +6,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SETTINGS_ROUTE, applySetup, serveSettings } from "../../lib/setup/index.js";
@@ -59,7 +59,7 @@ async function until(predicate) {
 
 /** A fake host plus the calls it recorded. */
 function makeContext(options = {}) {
-	const calls = { routes: [], effects: [], listeners: [], specs: [], policies: [], logs: [], executed: 0, sections: [] };
+	const calls = { routes: [], effects: [], disposers: [], listeners: [], specs: [], policies: [], logs: [], executed: 0, sections: [] };
 	const ctx = {
 		logger: {
 			info: (text) => calls.logs.push(text),
@@ -68,7 +68,9 @@ function makeContext(options = {}) {
 		},
 		effect(callback, name) {
 			calls.effects.push(name);
-			return callback();
+			const dispose = callback();
+			if (typeof dispose === "function") calls.disposers.push({ name, dispose });
+			return dispose ?? (() => {});
 		},
 		on(event, listener) {
 			calls.listeners.push({ event, listener });
@@ -94,15 +96,16 @@ function makeContext(options = {}) {
 				calls.specs.push(spec);
 				return spec;
 			},
-			async execute() {
+			async execute(spec) {
 				calls.executed += 1;
+				if (options.execute !== undefined) return options.execute(spec, calls);
 				return { result: async () => options.result ?? { exitCode: 0, timedOut: false, aborted: false, stderr: { text: "" } } };
 			},
 		},
 		sandboxPolicy: {
 			resolve(request) {
 				calls.policies.push(request);
-				return options.policy ?? { mode: "workspace-write", workspaceRoot: "/workspace" };
+				return typeof options.policy === "function" ? options.policy(request) : options.policy ?? { mode: "workspace-write", workspaceRoot: "/workspace" };
 			},
 		},
 		systemPrompt: {
@@ -337,4 +340,129 @@ test("the settings route lists the registered workspaces", async () => {
 		ok: true,
 		value: { workspaces: [{ id: "w1", title: "Repo", path: root }] },
 	});
+});
+
+test("a rules save preserves a global rule another process wrote after this row loaded", async () => {
+	const rulesFile = join(workspace(), "rules.json");
+	const root = resolve("/repo");
+	await writeRules(rulesFile, { global: "old global", projects: { [root]: "old project" } });
+	const { calls, ctx } = makeContext({
+		workspaceRegistry: { get: (id) => (id === "w1" ? { id: "w1", title: "Repo", path: root } : undefined) },
+	});
+	applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json"), rulesPath: rulesFile });
+	// The other DSH process saves a global rule after this process cached the old store.
+	await writeRules(rulesFile, { global: "fresh global from Web", projects: { [root]: "old project" } });
+	const response = fakeResponse();
+	await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "project", workspaceId: "w1", content: "new project" })), response);
+	assert.equal(JSON.parse(response.out.body).ok, true);
+	const stored = readRulesSync(rulesFile);
+	assert.equal(stored.global, "fresh global from Web");
+	assert.equal(stored.projects[root], "new project");
+	assert.match(calls.sections[0].text(), /fresh global from Web/u);
+});
+
+test("the settings route's queue waits for an in-flight rules save before starting the next", async () => {
+	const rulesFile = join(workspace(), "rules.json");
+	const root = resolve("/repo");
+	let releaseFirst;
+	let firstStarted;
+	const started = new Promise((resolve) => { firstStarted = resolve; });
+	const events = [];
+	const { calls, ctx } = makeContext({
+		workspaceRegistry: { get: (id) => (id === "w1" ? { id: "w1", title: "Repo", path: root } : undefined) },
+	});
+	applyWithRules(ctx, {
+		settingsPath: join(workspace(), "settings.json"),
+		rulesPath: rulesFile,
+		writeRules: async (path, next) => {
+			events.push(["start", next.global ?? next.projects[root]]);
+			if (events.length === 1) {
+				firstStarted();
+				await new Promise((resolve) => { releaseFirst = resolve; });
+			}
+			await writeRules(path, next);
+			events.push(["end", next.global ?? next.projects[root]]);
+		},
+	});
+	const handler = calls.routes[0].handler;
+	const first = fakeResponse();
+	const pendingFirst = handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "global", content: "first" })), first);
+	await started;
+	const second = fakeResponse();
+	const pendingSecond = handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "project", workspaceId: "w1", content: "second" })), second);
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.deepEqual(events.map((entry) => entry[0]), ["start"], "the second save waits behind the first");
+	releaseFirst();
+	await Promise.all([pendingFirst, pendingSecond]);
+	assert.deepEqual(events.map((entry) => entry[0]), ["start", "end", "start", "end"]);
+	assert.deepEqual(readRulesSync(rulesFile), { global: "first", projects: { [root]: "second" } });
+});
+
+test("a read-only session does not consume the project's one initialization for a writable session", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	const { cwd } = project();
+	let mode = "read-only";
+	const { calls, ctx } = makeContext({ policy: () => ({ mode, workspaceRoot: "/workspace" }) });
+	applyWithRules(ctx, { settingsPath: path });
+	const created = calls.listeners.find((entry) => entry.event === "agent/created");
+	created.listener({ agent: agentAt(cwd) });
+	await until(() => calls.policies.length > 0);
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(calls.specs.length, 0);
+	mode = "workspace-write";
+	created.listener({ agent: agentAt(cwd) });
+	await until(() => calls.specs.length > 0);
+	assert.equal(calls.executed, 1);
+});
+
+test("unloading the row aborts an in-flight auto-initialization", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	const { cwd } = project();
+	const { calls, ctx } = makeContext({
+		execute(spec) {
+			return {
+				result: () => new Promise((resolve) => {
+					spec.signal.addEventListener("abort", () => resolve({ exitCode: null, timedOut: false, aborted: true, stderr: { text: "" } }), { once: true });
+				}),
+			};
+		},
+	});
+	applyWithRules(ctx, { settingsPath: path });
+	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
+	await until(() => calls.specs.length > 0);
+	const disposer = calls.disposers.find((entry) => entry.name === "hiss-plugins.auto-init");
+	assert.ok(disposer, "the auto-init row registers its cleanup effect");
+	disposer.dispose();
+	assert.equal(calls.specs[0].signal.aborted, true);
+});
+
+test("two DSH rows on one settings file do not initialize the same project concurrently", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	const { root, cwd } = project();
+	let releaseFirst;
+	const first = makeContext({
+		execute() {
+			return {
+				result: () => new Promise((resolve) => {
+					releaseFirst = () => resolve({ exitCode: 0, timedOut: false, aborted: false, stderr: { text: "" } });
+				}),
+			};
+		},
+	});
+	const second = makeContext();
+	applyWithRules(first.ctx, { settingsPath: path });
+	applyWithRules(second.ctx, { settingsPath: path });
+	first.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
+	await until(() => first.calls.specs.length > 0);
+	second.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
+	await new Promise((resolve) => setTimeout(resolve, 60));
+	assert.equal(second.calls.specs.length, 0, "the second row leaves the project to the live lock holder");
+	assert.ok(existsSync(join(root, ".git")));
+	releaseFirst?.();
+	await until(() => first.calls.executed === 1);
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.equal(readdirSync(join(path, "..", "hiss-init")).length, 0, "the init lock is removed after the command settles");
 });

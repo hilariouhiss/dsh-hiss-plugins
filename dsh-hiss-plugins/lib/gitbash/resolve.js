@@ -56,8 +56,9 @@ export function isGitRoot(root, exists = isFile) {
 
 /**
  * Installation roots implied by PATH, in PATH order. A directory holding `git.exe`
- * implies its parent (`<root>\cmd` in the standard install); a directory that is itself
- * a Git root is taken as is. Directories such as `System32` and `WindowsApps` hold a
+ * implies its parent for `<root>\cmd` and `<root>\bin`, and two levels up for
+ * `<root>\usr\bin` (PortableGit layouts); any other directory holding both files is
+ * taken as the root itself. Directories such as `System32` and `WindowsApps` hold a
  * `bash.exe` but no `git.exe`, so they never produce a candidate.
  * @param {string} pathValue - a raw PATH value.
  * @param {(path: string) => boolean} [exists] - file probe, injected for tests.
@@ -68,7 +69,12 @@ export function rootsFromPath(pathValue, exists = isFile) {
 	for (const raw of String(pathValue ?? "").split(delimiter)) {
 		const entry = unquote(raw);
 		if (entry.length === 0) continue;
-		if (exists(join(entry, "git.exe"))) roots.push(basename(entry).toLowerCase() === "cmd" ? dirname(entry) : entry);
+		if (!exists(join(entry, "git.exe"))) continue;
+		const name = basename(entry).toLowerCase();
+		const parent = dirname(entry);
+		if (name === "cmd") roots.push(parent);
+		else if (name === "bin") roots.push(basename(parent).toLowerCase() === "usr" ? dirname(parent) : parent);
+		else roots.push(entry);
 	}
 	return roots;
 }

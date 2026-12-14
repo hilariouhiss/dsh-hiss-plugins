@@ -1,10 +1,10 @@
 /**
  * The bundle's browser half: one management tab in the Plugins page with a switch per
- * feature, the plugin settings page (automatic initialization plus the global and project
- * rule editors), and the /mcp dialog.
+ * feature and the plugin settings page (automatic initialization plus the global and
+ * project rule editors).
  *
  * Hand-written lazy-CJS bundle, no build step: executing this file only registers a factory, and the
- * module body below runs when the client module system materializes the bundle. Only `react` and
+ * module body below runs when the client module system materializes the bundle. `react` and
  * `react/jsx-runtime` come from the client baseline, so every control is plain markup styled with
  * host theme tokens — a token rename degrades the look, it never blanks the tab.
  *
@@ -30,7 +30,6 @@ window.__ModuleLoader__.load({
 		 * Each row is a top-level Loader row, which is what makes its switch addressable at all.
 		 */
 		const FEATURES = [
-			{ key: "project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, title: "featureProjectMcpTitle", description: "featureProjectMcpDescription" },
 			{ key: "gitbash", moduleName: `${PACKAGE_ID}/gitbash`, title: "featureGitbashTitle", description: "featureGitbashDescription" },
 			{ key: "superpowers", moduleName: `${PACKAGE_ID}/superpowers`, title: "featureSuperpowersTitle", description: "featureSuperpowersDescription" },
 			{ key: "ponytail", moduleName: `${PACKAGE_ID}/ponytail`, title: "featurePonytailTitle", description: "featurePonytailDescription" },
@@ -75,23 +74,6 @@ window.__ModuleLoader__.load({
 		const SETTINGS_ERROR_STYLE = { margin: 0, fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-error)" };
 		const REASON_STYLE = { color: "var(--dsw-alias-label-tertiary)", fontSize: "12px", lineHeight: "18px", maxWidth: "220px" };
 		const BUTTON_STYLE = { border: "0.5px solid var(--dsw-alias-border-l3)", borderRadius: "6px", color: "var(--dsw-alias-label-primary)", font: "inherit", cursor: "pointer", background: "none", padding: "4px 10px" };
-		/** Frame-wide click-catcher for dialogs; the mask token follows the active theme. */
-		const OVERLAY_STYLE = { position: "fixed", inset: "0", zIndex: 2147483000, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.45))", pointerEvents: "auto" };
-		const DIALOG_HEADER_STYLE = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" };
-		/** The MCP dialog: overlay, header and one column of servers inside. */
-		const MCP_DIALOG_STYLE = { width: "880px", maxWidth: "calc(100vw - 32px)", maxHeight: "calc(100vh - 48px)", overflow: "auto", display: "flex", flexDirection: "column", gap: "14px", padding: "16px", borderRadius: "12px", background: "var(--dsw-alias-bg-layer-2, #1f1f1f)", border: "0.5px solid var(--dsw-alias-border-l3)", color: "var(--dsw-alias-label-primary)", boxShadow: "0 18px 48px rgba(0, 0, 0, 0.28)" };
-		/** Two columns: global on the left, the workspace on the right. */
-		const MCP_COLUMNS_STYLE = { display: "flex", gap: "16px", alignItems: "flex-start" };
-		const MCP_COLUMN_STYLE = { display: "flex", flexDirection: "column", gap: "8px", flex: "1 1 0", minWidth: 0 };
-		const MCP_ACTIONS_STYLE = { display: "inline-flex", gap: "8px" };
-		const MCP_SECTION_STYLE = { display: "flex", flexDirection: "column", gap: "6px" };
-		const MCP_SERVER_STYLE = { display: "flex", flexDirection: "column", gap: "4px", padding: "8px 10px", border: "0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3))", borderRadius: "10px" };
-		const MCP_SERVER_HEADER = { display: "flex", alignItems: "center", gap: "10px" };
-		const MCP_TOOL_STYLE = { display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", lineHeight: "20px" };
-		const MCP_TOOL_NAME_STYLE = { fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace", fontSize: "12px", color: "var(--dsw-alias-label-secondary, var(--dsw-alias-label-tertiary))" };
-		const MCP_FIELD_STYLE = { display: "flex", flexDirection: "column", gap: "2px" };
-		const MCP_INPUT_STYLE = { font: "inherit", fontSize: "13px", padding: "4px 6px", borderRadius: "6px", border: "0.5px solid var(--dsw-alias-border-l3)", background: "transparent", color: "var(--dsw-alias-label-primary)" };
-		const MCP_FORM_STYLE = { display: "flex", flexDirection: "column", gap: "8px", paddingTop: "8px", borderTop: "0.5px solid var(--dsw-alias-border-l3)" };
 		const RULES_PATH_STYLE = { margin: 0, fontFamily: "var(--dsw-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace)", fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-tertiary)", wordBreak: "break-all" };
 		const RULES_TEXTAREA_STYLE = { boxSizing: "border-box", width: "100%", minHeight: "140px", padding: "6px 12px", border: "0.5px solid var(--dsw-alias-border-l4)", borderRadius: "var(--dsw-radius-md, 8px)", background: "var(--dsw-alias-bg-layer-3)", color: "var(--dsw-alias-label-primary)", font: "inherit", fontSize: "13px", lineHeight: "1.6", resize: "vertical" };
 		/** The command echo rides DSH's own user bubble: same width cap, fill and type axis. */
@@ -117,8 +99,6 @@ window.__ModuleLoader__.load({
 			reasonManagementRequired: "该插件由 DSH 自身管理，无法在这个页面切换。",
 			reasonUnaddressable: "无法在 profile 中定位该插件的行，请手动修改 cordis.patch.yml。",
 			reasonUnknown: "该插件无法在这个页面切换（{code}）。",
-			featureProjectMcpTitle: "项目 MCP",
-			featureProjectMcpDescription: "按会话挂载项目 .mcp.json",
 			featureGitbashTitle: "Git Bash",
 			featureGitbashDescription: "Windows 上的 Git Bash shell",
 			featureSuperpowersTitle: "Superpowers",
@@ -131,7 +111,7 @@ window.__ModuleLoader__.load({
 			featureOpenspecDescription: "OpenSpec：检测宿主 openspec CLI，/openspec 交给模型执行（未安装则提醒）",
 			settingsLabel: "dsh-hiss-plugins",
 			settingsHeading: "自动初始化",
-			settingsIntro: "新会话打开一个还没有对应文件的项目时，在后台执行一次初始化；每个项目只运行一次，只读会话跳过。",
+			settingsIntro: "新会话打开一个还没有对应文件的项目时，在后台执行一次初始化；每个项目只运行一次（跨 DSH 进程用锁协调），只读会话跳过。",
 			settingsLoading: "正在读取设置…",
 			settingsError: "暂时无法读取设置：{error}",
 			settingOpenspecTitle: "自动初始化 OpenSpec",
@@ -159,37 +139,6 @@ window.__ModuleLoader__.load({
 			rulesWorkspaceEmpty: "没有已注册的工作区，项目规则不可用。",
 			rulesGlobalSaveAria: "保存全局规则",
 			rulesProjectSaveAria: "保存项目规则",
-			mcpTitle: "MCP 服务器",
-			mcpClose: "关闭",
-			mcpLoading: "正在读取 MCP 状态…",
-			mcpFailed: "操作失败：{error}",
-			mcpGlobal: "全局 MCP",
-			mcpLocal: "当前工作区 MCP",
-			mcpNoGlobal: "没有全局 MCP 服务器。",
-			mcpNoLocal: "这个工作区没有 .mcp.json 服务器。",
-			mcpNoTools: "没有工具（未连接，或服务器没有工具）。",
-			mcpConnected: "已连接",
-			mcpNotConnected: "未连接",
-			mcpToolToggle: "开关 {name}",
-			mcpServerToggle: "开关服务器 {name}",
-			mcpPromote: "注册到全局",
-			mcpAddName: "名称",
-			mcpAddScope: "作用域",
-			mcpAddGlobal: "全局（所有会话）",
-			mcpAddWorkspace: "当前工作区",
-			mcpAddType: "类型",
-			mcpAddStdio: "stdio（启动命令）",
-			mcpAddHttp: "http（URL）",
-			mcpAddCommand: "命令",
-			mcpAddArgs: "参数（空格分隔）",
-			mcpAddUrl: "URL",
-			mcpAddSubmit: "添加",
-			mcpRefresh: "刷新",
-			mcpAdd: "添加 MCP",
-			mcpExpand: "{count} 个工具",
-			mcpCollapse: "收起",
-			mcpExpandAria: "展开 {name} 的工具",
-			mcpCollapseAria: "收起 {name} 的工具",
 		};
 		/** English dictionary checked against the Chinese key set. */
 		const en = {
@@ -205,8 +154,6 @@ window.__ModuleLoader__.load({
 			reasonManagementRequired: "DSH manages this plugin itself, so it cannot be switched from this page.",
 			reasonUnaddressable: "This plugin's row cannot be addressed in the profile; edit cordis.patch.yml by hand.",
 			reasonUnknown: "This plugin cannot be switched from this page ({code}).",
-			featureProjectMcpTitle: "Project MCP",
-			featureProjectMcpDescription: "mounts the project's .mcp.json per session",
 			featureGitbashTitle: "Git Bash",
 			featureGitbashDescription: "Git Bash shell on Windows",
 			featureSuperpowersTitle: "Superpowers",
@@ -219,7 +166,7 @@ window.__ModuleLoader__.load({
 			featureOpenspecDescription: "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder",
 			settingsLabel: "dsh-hiss-plugins",
 			settingsHeading: "Automatic initialization",
-			settingsIntro: "Runs one initialization in the background when a new session opens a project without the corresponding files. Each project runs it once; read-only sessions are skipped.",
+			settingsIntro: "Runs one initialization in the background when a new session opens a project without the corresponding files. Each project runs it once (coordinated across DSH processes); read-only sessions are skipped.",
 			settingsLoading: "Reading settings…",
 			settingsError: "Settings are unavailable: {error}",
 			settingOpenspecTitle: "Initialize OpenSpec automatically",
@@ -247,37 +194,6 @@ window.__ModuleLoader__.load({
 			rulesWorkspaceEmpty: "No registered workspaces; project rules are unavailable.",
 			rulesGlobalSaveAria: "Save global rules",
 			rulesProjectSaveAria: "Save project rules",
-			mcpTitle: "MCP servers",
-			mcpClose: "Close",
-			mcpLoading: "Reading MCP state…",
-			mcpFailed: "The operation failed: {error}",
-			mcpGlobal: "Global MCP",
-			mcpLocal: "Workspace MCP",
-			mcpNoGlobal: "No global MCP servers.",
-			mcpNoLocal: "This workspace declares no .mcp.json servers.",
-			mcpNoTools: "No tools (not connected, or the server exposes none).",
-			mcpConnected: "Connected",
-			mcpNotConnected: "Not connected",
-			mcpToolToggle: "Toggle {name}",
-			mcpServerToggle: "Toggle server {name}",
-			mcpPromote: "Register globally",
-			mcpAddName: "Name",
-			mcpAddScope: "Scope",
-			mcpAddGlobal: "Global (every session)",
-			mcpAddWorkspace: "This workspace",
-			mcpAddType: "Type",
-			mcpAddStdio: "stdio (a command)",
-			mcpAddHttp: "http (a URL)",
-			mcpAddCommand: "Command",
-			mcpAddArgs: "Arguments (space separated)",
-			mcpAddUrl: "URL",
-			mcpAddSubmit: "Add",
-			mcpRefresh: "Refresh",
-			mcpAdd: "Add MCP",
-			mcpExpand: "{count} tools",
-			mcpCollapse: "Collapse",
-			mcpExpandAria: "Expand the tools of {name}",
-			mcpCollapseAria: "Collapse the tools of {name}",
 		};
 
 		/** Read one thrown value as text. */
@@ -401,7 +317,7 @@ window.__ModuleLoader__.load({
 			const t = typeof props.t === "function" ? props.t : (key) => key;
 			const [request, setRequest] = React.useState(0);
 			const [state, setState] = React.useState({ status: "loading" });
-			const [busy, setBusy] = React.useState(null);
+			const [busy, setBusy] = React.useState(new Set());
 			const [notice, setNotice] = React.useState(null);
 			React.useEffect(() => {
 				let current = true;
@@ -435,21 +351,25 @@ window.__ModuleLoader__.load({
 			 * @returns the settled request, for callers that await it.
 			 */
 			const toggle = (row, enabled) => {
-				setBusy(row.entryId);
+				setBusy((old) => new Set(old).add(row.entryId));
 				setNotice(null);
 				return Promise.resolve().then(() => setEnabled(row.entryId, enabled)).then((application) => {
 					if (application === "restart-required") setNotice({
 						kind: "restart",
-						key: row.key
+						name: t(FEATURE_BY_KEY.get(row.key).title)
 					});
 				}, (error) => {
 					setNotice({
 						kind: "failure",
-						key: row.key,
+						name: t(FEATURE_BY_KEY.get(row.key).title),
 						message: messageOf(error)
 					});
 				}).finally(() => {
-					setBusy(null);
+					setBusy((old) => {
+						const next = new Set(old);
+						next.delete(row.entryId);
+						return next;
+					});
 					refresh();
 				});
 			};
@@ -457,8 +377,8 @@ window.__ModuleLoader__.load({
 				t,
 				onToggle: toggle
 			};
-			const noticeText = notice === null ? undefined : notice.kind === "restart" ? t("restartRequired", { name: notice.key }) : t("toggleFailed", {
-				name: notice.key,
+			const noticeText = notice === null ? undefined : notice.kind === "restart" ? t("restartRequired", { name: notice.name }) : t("toggleFailed", {
+				name: notice.name,
 				error: notice.message
 			});
 			return jsxs("section", {
@@ -492,7 +412,7 @@ window.__ModuleLoader__.load({
 						style: LIST_STYLE,
 						children: state.rows.map((row) => featureCard(row, {
 							...view,
-							pending: busy === row.entryId
+							pending: busy.has(row.entryId)
 						}))
 					}) : null,
 					noticeText === undefined ? null : jsx("p", {
@@ -579,7 +499,6 @@ window.__ModuleLoader__.load({
 				setGlobalNotice(null);
 				Promise.resolve().then(() => saveGlobal(globalDraft)).then((value) => {
 					setGlobal({ kind: "ready", value });
-					setGlobalDraft(value.content);
 					setGlobalNotice(t("rulesSaved"));
 				}, (error) => {
 					setGlobalNotice(t("rulesSaveFailed", { error: messageOf(error) }));
@@ -591,7 +510,6 @@ window.__ModuleLoader__.load({
 				setProjectNotice(null);
 				Promise.resolve().then(() => saveProject(selected, projectDraft)).then((value) => {
 					setProject({ kind: "ready", value });
-					setProjectDraft(value.content);
 					setProjectNotice(t("rulesSaved"));
 				}, (error) => {
 					setProjectNotice(t("rulesSaveFailed", { error: messageOf(error) }));
@@ -758,268 +676,11 @@ window.__ModuleLoader__.load({
 			] });
 		}
 
-		/** Values the `/mcp` dialog needs from apply(): its store, the bound lookup and the host call. */
-		const mcpUi = {
-			store: null,
-			t: (key) => key,
-			post: async () => ({}),
-		};
-
-		/**
-		 * Dialog state shared by the decorator that opens it and the overlay that draws it.
-		 * @returns a tiny external store holding the open dialog's session.
-		 */
-		function createDialogStore() {
-			let current = { open: false, sessionId: "" };
-			const listeners = new Set();
-			const set = (next) => {
-				if (next.open === current.open && next.sessionId === current.sessionId) return;
-				current = next;
-				for (const listener of [...listeners]) listener();
-			};
-			const store = {
-				previousFocus: null,
-				get: () => current,
-				open(sessionId) {
-					store.previousFocus = globalThis.document?.activeElement ?? null;
-					set({ open: true, sessionId });
-				},
-				close() {
-					set({ open: false, sessionId: current.sessionId });
-				},
-				restoreFocus() {
-					const focus = store.previousFocus;
-					store.previousFocus = null;
-					if (focus !== null && typeof focus.focus === "function") focus.focus();
-				},
-				listen(listener) {
-					listeners.add(listener);
-					return () => {
-						listeners.delete(listener);
-					};
-				},
-			};
-			return store;
-		}
-
-		/** Subscribe a component to the dialog store. */
-		function useDialog(store) {
-			const [dialog, setDialog] = React.useState(store.get());
-			React.useEffect(() => store.listen(() => setDialog(store.get())), []);
-			return dialog;
-		}
-
-		/** The empty add-server form. */
-		function emptyForm() {
-			return { name: "", scope: "workspace", type: "stdio", command: "", args: "", url: "" };
-		}
-
-		/** One master switch, so both columns read the same. */
-		function switchControl(checked, label, onChange) {
-			return jsx("label", { style: SWITCH_STYLE, children: jsx("input", {
-				type: "checkbox",
-				checked,
-				"aria-label": label,
-				onChange: (event) => onChange(event.currentTarget.checked),
-			}) });
-		}
-
-		/**
-		 * One server card: master switch, connection line, the expand toggle, and — when
-		 * open — its tools. Collapsed is the default: a real MCP server exposes a dozen.
-		 * @param server - one entry of the dialog view.
-		 * @param side - "global" or "local".
-		 * @param view - the dialog's bound lookups and actions.
-		 * @returns the card element.
-		 */
-		function serverBlock(server, side, view) {
-			const { t, expanded, onExpand, onTool, onServer, onGlobalServer, onPromote } = view;
-			const key = `${side}:${server.name}`;
-			const open = expanded[key] === true;
-			const header = [jsx("strong", { key: "name", children: server.name })];
-			if (side === "local") {
-				header.push(switchControl(server.enabled, t("mcpServerToggle", { name: server.name }), (value) => onServer(server.name, value)));
-				header.push(jsx("button", {
-					key: "promote",
-					type: "button",
-					style: BUTTON_STYLE,
-					onClick: () => onPromote(server.name),
-					children: t("mcpPromote"),
-				}));
-			} else if (server.managed) {
-				header.push(switchControl(server.enabled, t("mcpServerToggle", { name: server.name }), (value) => onGlobalServer(server.name, value)));
-			}
-			header.push(jsx("span", { key: "status", style: DESCRIPTION_STYLE, children: server.tools.length === 0 ? t("mcpNoTools") : t("mcpConnected") }));
-			header.push(jsx("button", {
-				key: "expand",
-				type: "button",
-				style: BUTTON_STYLE,
-				"aria-label": open ? t("mcpCollapseAria", { name: server.name }) : t("mcpExpandAria", { name: server.name }),
-				onClick: () => onExpand(key),
-				children: open ? t("mcpCollapse") : t("mcpExpand", { count: server.tools.length }),
-			}));
-			const tools = open && server.tools.length > 0
-				? [jsx("ul", { key: "tools", style: LIST_STYLE, children: server.tools.map((tool) => jsxs("li", {
-					style: MCP_TOOL_STYLE,
-					children: [
-						side === "global" ? jsx("input", {
-							type: "checkbox",
-							checked: tool.enabled,
-							"aria-label": t("mcpToolToggle", { name: tool.name }),
-							onChange: (event) => onTool(tool.name, event.currentTarget.checked),
-						}) : null,
-						jsx("code", { style: MCP_TOOL_NAME_STYLE, children: tool.name }),
-					],
-				}, tool.name)) })]
-				: [];
-			return jsxs("li", { style: MCP_SERVER_STYLE, children: [jsx("div", { style: MCP_SERVER_HEADER, children: header }), ...tools] }, server.name);
-		}
-
-		/** The `/mcp` dialog: two columns, collapsed servers, and the add form behind a button. */
-		function McpDialog() {
-			const { store, t, post } = mcpUi;
-			const dialog = useDialog(store);
-			const [state, setState] = React.useState({ kind: "idle" });
-			const [notice, setNotice] = React.useState(null);
-			const [expanded, setExpanded] = React.useState({});
-			const [formOpen, setFormOpen] = React.useState(false);
-			const [form, setForm] = React.useState(emptyForm());
-			React.useEffect(() => {
-				if (!dialog.open) return undefined;
-				let current = true;
-				setState({ kind: "loading" });
-				Promise.resolve().then(() => post({ action: "status", sessionId: dialog.sessionId })).then((value) => {
-					if (current) setState({ kind: "ready", view: value });
-				}, (error) => {
-					if (current) setState({ kind: "error", message: messageOf(error) });
-				});
-				return () => {
-					current = false;
-				};
-			}, [dialog.open, dialog.sessionId]);
-			React.useEffect(() => {
-				if (!dialog.open) return undefined;
-				const onKey = (event) => {
-					if (event.key === "Escape") store.close();
-				};
-				globalThis.window?.addEventListener?.("keydown", onKey);
-				return () => globalThis.window?.removeEventListener?.("keydown", onKey);
-			}, [dialog.open, store]);
-			React.useEffect(() => {
-				if (!dialog.open) return undefined;
-				return () => store.restoreFocus();
-			}, [dialog.open, store]);
-			if (!dialog.open) return null;
-			/** Run one request and re-render from the answer; resolves to whether it worked. */
-			const run = (body) => {
-				setNotice(null);
-				return Promise.resolve().then(() => post({ ...body, sessionId: dialog.sessionId })).then((value) => {
-					setState({ kind: "ready", view: value });
-					return true;
-				}, (error) => {
-					setNotice(messageOf(error));
-					return false;
-				});
-			};
-			const handlers = {
-				t,
-				expanded,
-				onExpand: (key) => setExpanded((old) => ({ ...old, [key]: old[key] !== true })),
-				onTool: (tool, enabled) => run({ action: "set-tool", tool, enabled }),
-				onServer: (server, enabled) => run({ action: "set-server", server, enabled }),
-				onGlobalServer: (server, enabled) => run({ action: "set-global-server", server, enabled }),
-				onPromote: (server) => run({ action: "promote", server }),
-			};
-			const field = (label, key, placeholder) => jsxs("label", { style: MCP_FIELD_STYLE, children: [
-				jsx("span", { style: DESCRIPTION_STYLE, children: label }),
-				jsx("input", {
-					type: "text",
-					value: form[key],
-					placeholder,
-					style: MCP_INPUT_STYLE,
-					onChange: (event) => {
-						const value = event.currentTarget.value;
-						setForm((old) => ({ ...old, [key]: value }));
-					},
-				}),
-			] });
-			const view = state.kind === "ready" ? state.view : undefined;
-			const submit = () => {
-				run({
-					action: "add-server",
-					server: { name: form.name, scope: form.scope, type: form.type, command: form.command, args: form.args, url: form.url },
-				}).then((accepted) => {
-					if (accepted) {
-						setForm(emptyForm());
-						setFormOpen(false);
-					}
-				});
-			};
-			const column = (side, title, empty, entries) => jsxs("section", { style: MCP_COLUMN_STYLE, children: [
-				jsx("strong", { children: title }),
-				entries.length === 0 ? jsx("p", { style: DESCRIPTION_STYLE, children: empty }) : jsx("ul", { style: LIST_STYLE, children: entries.map((server) => serverBlock(server, side, handlers)) }),
-			] });
-			return jsx("div", {
-				role: "presentation",
-				style: OVERLAY_STYLE,
-				onClick: () => store.close(),
-				children: jsxs("div", {
-					role: "dialog",
-					"aria-modal": "true",
-					"aria-label": t("mcpTitle"),
-					style: MCP_DIALOG_STYLE,
-					onClick: (event) => event.stopPropagation(),
-					children: [
-						jsxs("div", { style: DIALOG_HEADER_STYLE, children: [
-							jsx("strong", { children: t("mcpTitle") }),
-							jsxs("span", { style: MCP_ACTIONS_STYLE, children: [
-								jsx("button", { type: "button", style: BUTTON_STYLE, "aria-label": t("mcpRefresh"), onClick: () => run({ action: "status" }), children: t("mcpRefresh") }),
-								jsx("button", { type: "button", style: BUTTON_STYLE, autoFocus: true, onClick: () => store.close(), children: t("mcpClose") }),
-							] }),
-						] }),
-						state.kind === "loading" ? jsx("p", { role: "status", style: DESCRIPTION_STYLE, children: t("mcpLoading") }) : null,
-						state.kind === "error" ? jsx("p", { role: "alert", style: DESCRIPTION_STYLE, children: t("mcpFailed", { error: state.message }) }) : null,
-						view !== undefined && view.workspaceError !== undefined ? jsx("p", { role: "alert", style: DESCRIPTION_STYLE, children: t("mcpFailed", { error: view.workspaceError }) }) : null,
-						view === undefined ? null : jsxs("div", { style: MCP_COLUMNS_STYLE, children: [
-							column("global", t("mcpGlobal"), t("mcpNoGlobal"), view.global),
-							jsxs("section", { style: MCP_COLUMN_STYLE, children: [
-								jsx("strong", { children: t("mcpLocal") }),
-								view.local.length === 0 ? jsx("p", { style: DESCRIPTION_STYLE, children: t("mcpNoLocal") }) : jsx("ul", { style: LIST_STYLE, children: view.local.map((server) => serverBlock(server, "local", handlers)) }),
-								jsx("button", { type: "button", style: BUTTON_STYLE, "aria-label": t("mcpAdd"), onClick: () => setFormOpen((old) => !old), children: t("mcpAdd") }),
-								formOpen ? jsxs("div", { style: MCP_FORM_STYLE, children: [
-									field(t("mcpAddName"), "name", "my-server"),
-									jsxs("label", { style: MCP_FIELD_STYLE, children: [
-										jsx("span", { style: DESCRIPTION_STYLE, children: t("mcpAddScope") }),
-										jsxs("select", { value: form.scope, style: MCP_INPUT_STYLE, onChange: (event) => { const value = event.currentTarget.value; setForm((old) => ({ ...old, scope: value })); }, children: [
-											jsx("option", { value: "workspace", children: t("mcpAddWorkspace") }),
-											jsx("option", { value: "global", children: t("mcpAddGlobal") }),
-										] }),
-									] }),
-									jsxs("label", { style: MCP_FIELD_STYLE, children: [
-										jsx("span", { style: DESCRIPTION_STYLE, children: t("mcpAddType") }),
-										jsxs("select", { value: form.type, style: MCP_INPUT_STYLE, onChange: (event) => { const value = event.currentTarget.value; setForm((old) => ({ ...old, type: value })); }, children: [
-											jsx("option", { value: "stdio", children: t("mcpAddStdio") }),
-											jsx("option", { value: "http", children: t("mcpAddHttp") }),
-										] }),
-									] }),
-									form.type === "http" ? field(t("mcpAddUrl"), "url", "https://example.com/mcp") : null,
-									form.type === "http" ? null : field(t("mcpAddCommand"), "command", "npx"),
-									form.type === "http" ? null : field(t("mcpAddArgs"), "args", "-y @modelcontextprotocol/server-filesystem ."),
-									jsx("button", { type: "button", style: BUTTON_STYLE, onClick: submit, children: t("mcpAddSubmit") }),
-								] }) : null,
-							] }),
-						] }),
-						notice === null ? null : jsx("p", { role: "alert", style: DESCRIPTION_STYLE, children: t("mcpFailed", { error: notice }) }),
-					],
-				}),
-			});
-		}
-
 		/**
 		 * Host commands this bundle registers. A run of one echoes the line the user typed;
 		 * a command added to one of the rows joins this list.
 		 */
-		const ECHOED_COMMANDS = ["init", "fix", "feat", "review", "openspec", "ponytail", "mcp"];
+		const ECHOED_COMMANDS = ["init", "fix", "feat", "review", "openspec", "ponytail"];
 		/** Chat node kind of the command echo. */
 		const COMMAND_ECHO_KIND = "hiss-command";
 
@@ -1195,33 +856,6 @@ window.__ModuleLoader__.load({
 					saveProjectRules,
 				})
 			}, HissSettingsPage));
-			mcpUi.store = createDialogStore();
-			mcpUi.t = t;
-			/**
-			 * Call the host's dialog route: same origin, one JSON answer, failures as text.
-			 * @param body - the request without its session id.
-			 * @returns the answer's `value`.
-			 */
-			mcpUi.post = (body) => postJson("/hiss-mcp/action", body);
-			// The dialog replaces the chat text report a bare /mcp used to log; an argued
-			// /mcp still reaches the host command, which answers with its usage line.
-			// Optional: a host without the command surface keeps the tab.
-			if (typeof ctx.inject === "function") ctx.inject(["commandUi"], (uiCtx) => uiCtx.commandUi.decorate({
-				name: "mcp",
-				available: () => true,
-				ui: {
-					kind: "action",
-					run: (session) => {
-						mcpUi.store.open(session.sessionId);
-					},
-				},
-			}));
-			ctx.slots.inject("shell.overlay", () => ctx.slots.register({
-				name: "shell.overlay",
-				id: "mcp.dialog",
-				order: 901,
-				locale: NS,
-			}, McpDialog));
 		}
 
 		exports.apply = apply;

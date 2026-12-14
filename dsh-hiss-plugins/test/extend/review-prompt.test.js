@@ -67,6 +67,10 @@ test("nothing is edited before the user confirms", () => {
 	assert.match(PROMPT, /explicit confirmation/u);
 	assert.match(PROMPT, /A question or a comment is not confirmation/u);
 	assert.match(PROMPT, /Do not apply the fixes/u);
+	assert.match(PROMPT, /do not install or upgrade dependencies/iu);
+	assert.doesNotMatch(PROMPT, /requesting-code-review/u);
+	assert.match(PROMPT, /a skill that reviews, not one about requesting review/u);
+	assert.match(PROMPT, /tell it to change nothing/iu);
 });
 
 test("a large change is bounded and may use a review skill or a subagent", () => {
@@ -74,4 +78,8 @@ test("a large change is bounded and may use a review skill or a subagent", () =>
 	assert.match(PROMPT, /reviewer subagent/u);
 	assert.match(PROMPT, /too large to review reliably/u);
 	assert.match(PROMPT, /do not claim full coverage/u);
+});
+
+test("an existing file or directory is reviewed as code, not as a missing diff", () => {
+	assert.match(PROMPT, /If the target is existing code rather than a change, review that code as written; the diff and baseline steps do not apply\./u);
 });

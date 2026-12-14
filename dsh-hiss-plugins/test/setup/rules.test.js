@@ -114,6 +114,7 @@ function fakeDeps(initial = emptyRules()) {
 		state,
 		storePath: "C:/home/.dsh/hiss-rules.json",
 		getRules: () => state.rules,
+		readRules: () => state.rules,
 		async saveRules(next) {
 			state.saved.push(next);
 			state.rules = normalizeRules(next);
@@ -220,4 +221,15 @@ test("a missing workspace registry is a readable refusal", async () => {
 	const answer = await dispatchRules({ action: "read-rules", scope: "project", workspaceId: "w1" }, deps);
 	assert.equal(answer.ok, false);
 	assert.equal(answer.error.code, "workspace-unavailable");
+});
+
+test("a write merges the fresh store, not a stale prompt-cache getRules", async () => {
+	const deps = fakeDeps({ projects: { [resolve("/repo")]: "project" } });
+	const fresh = { global: "saved by the other DSH process", projects: { [resolve("/repo")]: "project" } };
+	deps.getRules = () => ({ global: "", projects: { [resolve("/repo")]: "project" } });
+	deps.readRules = () => fresh;
+	const answer = await dispatchRules({ action: "write-rules", scope: "project", workspaceId: "w1", content: "new project" }, deps);
+	assert.equal(answer.ok, true);
+	assert.equal(deps.state.rules.global, "saved by the other DSH process");
+	assert.equal(deps.state.rules.projects[resolve("/repo")], "new project");
 });

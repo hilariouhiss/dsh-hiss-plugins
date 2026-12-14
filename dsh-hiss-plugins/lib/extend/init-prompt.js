@@ -4,7 +4,7 @@
  *
  * Kept free of host imports so the text is testable under this repo's own
  * `node --test` (the same split `lib/ponytail/mode.js` and
- * `lib/project-mcp/config.js` use).
+ * `lib/gitbash/resolve.js` use).
  *
  * @module dsh-hiss-plugins/extend/init-prompt
  */

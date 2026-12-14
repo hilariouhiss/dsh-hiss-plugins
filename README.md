@@ -1,25 +1,24 @@
 # dsh-hiss-plugins
 
-DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，得到六个可以单独开关的功能，外加 Plugins 页里的一个管理标签，以及 Settings 页里的两个自动初始化设置与插件自持的全局/项目规则编辑器。
+DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，得到五个可以单独开关的功能，外加 Plugins 页里的一个管理标签，以及 Settings 页里的两个自动初始化设置与插件自持的全局/项目规则编辑器。
 
 ## 插件
 
 | 包 | 说明 |
 |---|---|
-| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v5.0.0） | 一个 bundle，七条顶层行：一条载体行 + 六条功能行；六个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置与插件自持的全局/项目规则（都在 Settings 页，system prompt） |
+| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v5.0.0） | 一个 bundle，六条顶层行：一条载体行 + 五条功能行；五个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置与插件自持的全局/项目规则（都在 Settings 页，system prompt） |
 
-六个功能（行 id 就是开关的持久化地址）：
+五个功能（行 id 就是开关的持久化地址）：
 
 | 功能 | 行 id | 需要什么 | 说明 |
 |---|---|---|---|
-| project-mcp | `dsh-hiss-plugins-project-mcp` | 项目根有 `.mcp.json` | 自动加载项目目录下 `.mcp.json` 声明的 MCP server，按会话挂载、按项目隔离（Claude Code 的 `.mcp.json` 格式）；宿主 `/mcp` 命令逐条报告各 server 的实时工具状态 |
 | git-bash | `dsh-hiss-plugins-gitbash` | Windows + Git for Windows | 把 Git Bash 接入为一级 shell（`bash` 工具，解析真正的 Git for Windows `bash.exe` 而非 PATH 上的 WSL 启动器；三档权限模式语义不变，受限模式下按标准升级路径使用）；非 Windows 默认禁用 |
 | superpowers | `dsh-hiss-plugins-superpowers` | superpowers 技能集在被扫描的技能根里 | 常驻引导提示词段：任何回复前先检查有没有适用的 superpowers 技能，有就先加载（技能集本身由 DSH 原生发现，本包不安装技能） |
 | ponytail | `dsh-hiss-plugins-ponytail` | `ponytail` 技能在被扫描的技能根里 | 采纳提示段（随等级变化）+ 宿主 `/ponytail` 等级命令（`lite`/`full`/`ultra`/`off`；默认 `full`，进程内按 agent 保存，不落盘） |
 | extend | `dsh-hiss-plugins-extend` | 无（纯宿主命令） | 一个开关管四条宿主命令：`/init` 读项目并生成/更新 `AGENTS.md`；`/fix [<symptom>]` 先查根因、确认后修；`/feat [<feature>]` 先出最小方案与验收标准、确认后实现；`/review [<target>]` 只读审查改动、按严重级别报告发现 |
 | openspec | `dsh-hiss-plugins-openspec` | 宿主 PATH 上有 `openspec` CLI；项目跑过 `openspec init` 时技能由 DSH 原生发现 | 常驻引导 + `/openspec [<request>]`：用已安装的 CLI 驱动规格驱动流程；没装就在提示段和命令里提醒用户自己安装，本包不安装、不内置 |
 
-> **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；要用 CodeGraph 的 MCP server，在 profile 的 `mcp-manager` 里声明 `codegraph serve --mcp`（`/mcp` 全局栏和 Connectors 都会管理它）。
+> **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；要用 CodeGraph 的 MCP server，在 profile 的 `mcp-manager` 里声明 `codegraph serve --mcp`（由 DSH 官方连接器 Connectors 管理）。
 >
 > **4.0.0 起** init 与 fix 合并为 `extend`（`/init`、`/fix`、`/feat` 共用一个开关）；旧的 `dsh-hiss-plugins-init` / `-fix` 行、`./init` / `./fix` 导出子路径已移除。如果曾在 Plugins 页关过 init 或 fix，profile 的 `cordis.patch.yml` 里会留下指向旧行的 `{ id: dsh-hiss-plugins-init|dsh-hiss-plugins-fix, disabled: … }` 覆盖：删掉它（否则启动时有一条 `patch: entry … not found` 警告），这些命令会随 `dsh-hiss-plugins-extend` 一起回到开启；若仍要保持关闭，改为关掉 `dsh-hiss-plugins-extend`。
 >
@@ -27,7 +26,7 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 >
 > **4.2.0 起** 全局/项目规则编辑入口合并进 **Settings** 页的 `dsh-hiss-plugins` 一节（项目规则先用下拉框选择已注册 workspace）；左侧边栏“全局设定”与 workspace 菜单“项目设定”已移除，规则存储与注入不变。
 >
-> **5.0.0 起** 面向 DSH `0.3.0-rc.1`（`engines.dsh`；Node 24.22.3+ / 26.13.1+）；`.mcp.json` 不再展开 `${VAR}`，改用宿主的 `${credential:REF}`；`locale/*.json` 只保留 Plugins 页的 `meta`，界面字典内联在浏览器半；包带 Plugins 页图标。
+> **5.0.0 起** 面向 DSH `0.3.0-rc.1`（`engines.dsh`；Node 24.22.3+ / 26.13.1+）；**project-mcp 功能行、宿主 `/mcp` 命令、浏览器 `/mcp` 弹窗与 `/hiss-mcp/action` 路由已完全移除，MCP 连接改由 DSH 官方连接器（Connectors）插件提供**；旧 profile 里若留有 `dsh-hiss-plugins-project-mcp` 覆盖，请删掉该条以免启动时出现 `patch: entry ... not found` 警告；`locale/*.json` 只保留 Plugins 页的 `meta`，界面字典内联在浏览器半；包带 Plugins 页图标。
 
 细节（每个功能的前置要求、参数、限制）见 [dsh-hiss-plugins/README.md](dsh-hiss-plugins/README.md)。
 
@@ -49,11 +48,11 @@ dsh plugin --profile web add link:./dsh-hiss-plugins
 
 ## 管理标签（Plugins 页）
 
-侧边栏 **Plugins**（插件）页里多出一个 `dsh-hiss-plugins` 标签，列出六条功能行和它们的开关；**Settings** 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置与全局/项目规则（项目规则用 workspace 下拉选择）：
+侧边栏 **Plugins**（插件）页里多出一个 `dsh-hiss-plugins` 标签，列出五条功能行和它们的开关；**Settings** 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置与全局/项目规则（项目规则用 workspace 下拉选择）：
 
 - 开关经 host 的 `pluginManager` 远程写入 **profile 自己的** `cordis.patch.yml`（一条 `{ id, disabled }` 覆盖），只影响这个 profile；
 - profile 带 HMR 时立即生效；没有 HMR 时接口返回 `restart-required`，重启 dsh 生效；
-- 标签只列六条功能行 —— 载体行（`dsh-hiss-plugins`）让浏览器半被送出来并执行自动初始化设置，它要存在，管理标签和设置页才在，所以别关它。
+- 标签只列五条功能行 —— 载体行（`dsh-hiss-plugins`）让浏览器半被送出来并执行自动初始化设置，它要存在，管理标签和设置页才在，所以别关它。
 
 ## 全局与项目规则
 
@@ -64,9 +63,9 @@ dsh plugin --profile web add link:./dsh-hiss-plugins
 - **项目设定**：下拉选择一个已注册 workspace（默认第一个），编辑该 workspace 的项目规则；只对工作目录在该 workspace 下的会话生效，嵌套 workspace 取最长路径；没有已注册 workspace 时显示空状态。
 - 路由：同一 `POST /hiss-plugins/settings` 路由的 `read-rules` / `write-rules` / `list-workspaces`；`list-workspaces` 从宿主的 `workspaceRegistry.list()` 返回 `{ id, title, path }`。
 - 存储：`~/.dsh/hiss-rules.json`，形如 `{ "global": "...", "projects": { "<workspace path>": "..." } }`；原子写，单条规则上限 1 MiB。
-- 注入：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`，每次 assembly 重新读取内存 store；保存后下一次 assembly 生效。
+- 注入：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`，每次 assembly 读取进程内缓存；保存后更新缓存并在下一次 assembly 生效。每次规则读/写分发会先从磁盘重新读取最新文档再合并，因此另一个 DSH 进程之前保存的规则不会被本进程的旧缓存覆盖。
 - 原生 `AGENTS.md` 仍由 DSH 自己加载，和插件规则并存；插件规则是 system prompt，不是 `AGENTS.md` 的替代。
-- 限制：项目规则只覆盖已注册 workspace；store 在用户 home，不随仓库走；手动改 store 不热重载；同一进程内的保存已串行化，两个 DSH 进程同时写仍是后写为准。
+- 限制：项目规则只覆盖已注册 workspace；store 在用户 home，不随仓库走；手动改 store 不热重载，另一进程保存的规则也不会主动刷新本进程 prompt 缓存（本进程下一次保存或重启时读到）；同一进程内的保存已串行化，两个 DSH 进程同时发起的保存仍可能以后写为准（规则 store 没有跨进程锁）。
 
 ## 开发
 
@@ -90,7 +89,7 @@ pnpm smoke     # 真实安装 + 真启动冒烟检查（需联网 + pnpm + PATH 
 版本的语义：`^0.1.5-rc.2`、`^0.1.7-alpha.1`、`^0.2.0-rc.2` 都**不**匹配 `0.3.0-rc.1`（semver 只在元组相同时
 放行预发布），所以换代次时**必须**同步改 `peerDependencies` 与 `devDependencies` —— 只留旧范围
 会让 peer 解析失败。代码接缝（`ctx.shell.execute()`→`result()`、`ctx.sandbox.confine(argv,
-policy, signal)`、`ctx.sandboxPolicy.resolve`、`ctx.tools.register`/`defineTool`、`ctx.plugin`）由守卫测试守住形状（已知变动：0.1.7 的接缝改名；0.2.3 把工具清单从 `ctx.tools.schemas(scope)` 改成 `ctx.tools.getAll(scope)`，`/mcp` 已随迁——见 `AGENTS.md` §4）。
+policy, signal)`、`ctx.sandboxPolicy.resolve`、`ctx.tools.register`/`defineTool`、`ctx.plugin`）由守卫测试守住形状（已知变动：0.1.7 的接缝改名；0.2.3 把工具清单从 `ctx.tools.schemas(scope)` 改成 `ctx.tools.getAll(scope)`——见 `AGENTS.md` §4）。
 
 ## 发布
 

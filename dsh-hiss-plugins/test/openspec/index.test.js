@@ -136,10 +136,11 @@ test("a missing CLI answers with the install reminder and injects nothing", () =
 		const { calls, ctx } = makeContext();
 		apply(ctx);
 		const { sent, agent } = makeAgent();
-		const result = calls.commands[0].handler({ agent, rawInput: "add a thing", signal: new AbortController().signal });
-		assert.equal(result.kind, "error");
-		assert.ok(result.text.includes(INSTALL_COMMAND));
-		assert.equal(sent.length, 0, "nothing reaches the model");
+			const result = calls.commands[0].handler({ agent, rawInput: "add a thing", signal: new AbortController().signal });
+			assert.equal(result.kind, "error");
+			assert.ok(result.text.includes(INSTALL_COMMAND));
+			assert.doesNotMatch(result.text, /then restart|restart DSH/iu, "detection refreshes on the next call without a restart");
+			assert.equal(sent.length, 0, "nothing reaches the model");
 	});
 });
 

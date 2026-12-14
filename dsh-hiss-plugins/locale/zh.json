@@ -1,6 +1,6 @@
 {
 	"meta": {
 		"title": "dsh-hiss-plugins",
-		"description": "一个 DeepSeek Harness 组合包，携带 project-mcp、git-bash、superpowers、ponytail、扩展命令、OpenSpec 六个可独立开关的插件，并在插件页提供管理标签、在设置页提供两个自动初始化开关与插件自持的全局/项目规则编辑入口。"
+		"description": "一个 DeepSeek Harness 组合包，携带 git-bash、superpowers、ponytail、扩展命令、OpenSpec 五个可独立开关的插件，并在插件页提供管理标签、在设置页提供两个自动初始化开关与插件自持的全局/项目规则编辑入口。"
 	}
 }

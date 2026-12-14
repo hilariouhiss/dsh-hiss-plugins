@@ -1,9 +1,9 @@
 /**
  * Model-facing copy for the OpenSpec row.
  *
- * The section is assembled once when the row loads (the CLI lookup is a PATH
- * scan, not a process spawn); the command prompt is built per invocation so a
- * request and the freshly detected executable travel together.
+ * The section text re-detects on prompt assembly with a short PATH-scan cache;
+ * the command prompt is built per invocation so a request and the freshly
+ * detected executable travel together.
  *
  * @module dsh-hiss-plugins/openspec/prompt
  */
@@ -20,7 +20,7 @@ export function adoptionText(cli) {
 	if (cli === undefined) {
 		return [
 			"The `openspec` CLI is not installed on this machine (not found on PATH), so OpenSpec's spec-driven workflow is unavailable.",
-			"Never install, upgrade, or vendor it yourself: if the user asks for OpenSpec or spec-driven planning, tell them to run `" + INSTALL_COMMAND + "` and restart DSH.",
+			"Never install, upgrade, or vendor it yourself: if the user asks for OpenSpec or spec-driven planning, tell them to run `" + INSTALL_COMMAND + "`; detection refreshes automatically (cached for up to 30 seconds), so no DSH restart is needed.",
 		].join(" ");
 	}
 	return [

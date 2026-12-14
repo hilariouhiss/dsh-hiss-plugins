@@ -1,11 +1,11 @@
-# dsh-hiss-plugins bundle patch: one package, seven top-level rows.
+# dsh-hiss-plugins bundle patch: one package, six top-level rows.
 #
 # The carrier row (`dsh-hiss-plugins`) exists so the package holds a Loader row, which is
 # what the client module system serves the browser half (`lib/client.js`, the Plugins-page
 # management tab and the Settings-page automatic-initialization section) for. The same row
 # mounts `setup`: the settings route and the two opt-in project initializations.
 #
-# The six feature rows are deliberate TOP-LEVEL rows, never a `cordis:group` with
+# The five feature rows are deliberate TOP-LEVEL rows, never a `cordis:group` with
 # children: the plugin manager can only persist enablement for an entry whose parent
 # tree is the profile's include and that it can address by row id (see
 # `dsh-plugin-manager`'s `listPlugins()`), so a nested row can never be switched from
@@ -16,9 +16,6 @@
 - insert:
     - id: dsh-hiss-plugins
       name: 'dsh-hiss-plugins'
-
-    - id: dsh-hiss-plugins-project-mcp
-      name: 'dsh-hiss-plugins/project-mcp'
 
     - id: dsh-hiss-plugins-gitbash
       name: 'dsh-hiss-plugins/gitbash'

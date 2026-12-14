@@ -1,4 +1,7 @@
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
+import { dirname, join } from "node:path";
+import { acquireFileLock } from "../file-lock.js";
 import { dispatch } from "./actions.js";
 import { planInits } from "./plan.js";
 import { createQueue } from "./queue.js";
@@ -10,11 +13,11 @@ import { applyRulesPrompt, dispatchRules, messageOf, readRulesSync, rulesPath, w
  * the settings route the settings page and rules editors call, and the optional
  * automatic project initialization it enables.
  *
- * Initialization is opt-in per switch, runs once per project per process, and
- * never blocks a session: the `agent/created` listener only plans and starts a
- * background command. The init commands use the project directory as their
- * workdir and inherit the session's sandbox policy, so a read-only session
- * never writes; the plugin itself installs nothing.
+ * Initialization is opt-in per switch, coordinated across DSH processes by a
+ * per-project lock, and never blocks a session: the `agent/created` listener
+ * only plans and starts a background command. The init commands use the project
+ * directory as their workdir and inherit the session's sandbox policy, so a
+ * read-only session never writes; the plugin itself installs nothing.
  *
  * @module dsh-hiss-plugins/setup
  */
@@ -35,17 +38,19 @@ const INIT_TIMEOUT_MS = 10 * 60 * 1000;
  * @param {object} [options] - test seams.
  * @param {string} [options.settingsPath] - the settings document to read and write.
  * @param {string} [options.rulesPath] - the rules store to read and write.
+ * @param {Function} [options.writeRules] - the rules writer, replaced by tests to hold a save in flight.
  */
 export function applySetup(ctx, options = {}) {
 	const path = options.settingsPath ?? settingsPath(homedir());
 	const rulesFile = options.rulesPath ?? rulesPath(homedir());
+	const saveRulesFile = options.writeRules ?? writeRules;
 	const rules = { current: readRulesSync(rulesFile) };
 	applyRulesPrompt(ctx, () => rules.current);
 	registerSettingsRoute(ctx, path, {
 		storePath: rulesFile,
-		getRules: () => rules.current,
+		readRules: () => readRulesSync(rulesFile),
 		saveRules: async (next) => {
-			await writeRules(rulesFile, next);
+			await saveRulesFile(rulesFile, next);
 			rules.current = next;
 		},
 		workspaceRegistry: () => serviceOf(ctx, "workspaceRegistry"),
@@ -139,16 +144,13 @@ function registerSettingsRoute(ctx, path, rules, serial) {
  * @param {object} autoCtx - context carrying `shell`, `sandboxPolicy` and `logger`.
  * @param {object} agent - the live agent whose session directory is initialized.
  * @param {{ key: string, root: string, command: string }} plan - one planned run.
+ * @param {object} policy - the session sandbox policy resolved before claiming the run.
  * @param {Set<AbortController>} controllers - live runs, aborted when the row unloads.
+ * @param {() => Promise<void>} release - releases the cross-process project lock.
  * @returns {Promise<void>}
  */
-async function runInit(autoCtx, agent, plan, controllers) {
+async function runInit(autoCtx, agent, plan, controllers, policy, release) {
 	try {
-		const policy = autoCtx.sandboxPolicy.resolve({ session: agent.session });
-		if (policy?.mode === "read-only") {
-			autoCtx.logger?.info?.("dsh-hiss-plugins: skipped " + plan.key + " initialization in a read-only session");
-			return;
-		}
 		const controller = new AbortController();
 		controllers.add(controller);
 		try {
@@ -169,6 +171,8 @@ async function runInit(autoCtx, agent, plan, controllers) {
 		}
 	} catch (error) {
 		autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization failed in " + plan.root + ": " + messageOf(error));
+	} finally {
+		await release?.().catch(() => {});
 	}
 }
 
@@ -178,6 +182,8 @@ function registerAutoInit(ctx, path) {
 	ctx.inject(["agents", "shell", "sandboxPolicy"], (autoCtx) => {
 		const started = new Set();
 		const controllers = new Set();
+		const lockRoot = join(dirname(path), "hiss-init");
+		const lockTarget = (plan) => join(lockRoot, createHash("sha256").update(plan.root + "\u0000" + plan.key).digest("hex"));
 		const onCreated = ({ agent }) => {
 			const cwd = agent?.session?.header?.cwd;
 			if (typeof cwd !== "string" || cwd.length === 0) return;
@@ -187,11 +193,35 @@ function registerAutoInit(ctx, path) {
 				try {
 					const settings = await readSettings(path);
 					for (const plan of planInits({ cwd, settings })) {
+						let policy;
+						try {
+							policy = autoCtx.sandboxPolicy.resolve({ session: agent.session });
+						} catch (error) {
+							autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization policy failed: " + messageOf(error));
+							continue;
+						}
+						if (policy?.mode === "read-only") {
+							autoCtx.logger?.info?.("dsh-hiss-plugins: skipped " + plan.key + " initialization in a read-only session");
+							continue;
+						}
 						const key = plan.root + "\u0000" + plan.key;
 						if (started.has(key)) continue;
+						let release;
+						try {
+							release = await acquireFileLock(lockTarget(plan), { wait: false, staleMs: INIT_TIMEOUT_MS + 60_000 });
+						} catch (error) {
+							autoCtx.logger?.warn?.("dsh-hiss-plugins: could not lock " + plan.key + " initialization in " + plan.root + ": " + messageOf(error));
+							continue;
+						}
+						if (release === undefined) continue;
+						// The other process may have finished between planning and lock acquisition.
+						if (!planInits({ cwd, settings }).some((candidate) => candidate.root === plan.root && candidate.key === plan.key)) {
+							await release();
+							continue;
+						}
 						started.add(key);
-						void runInit(autoCtx, agent, plan, controllers);
-					}
+						void runInit(autoCtx, agent, plan, controllers, policy, release);
+				}
 				} catch (error) {
 					autoCtx.logger?.warn?.("dsh-hiss-plugins: automatic initialization planning failed: " + messageOf(error));
 				}

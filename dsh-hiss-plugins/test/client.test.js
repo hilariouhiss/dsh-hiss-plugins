@@ -14,8 +14,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ID = "dsh-hiss-plugins";
 /** Dictionary namespace the tab registers and binds. */
 const NS = "hissPlugins";
-/** The six feature rows the tab manages, in the order it lists them. */
-const FEATURE_KEYS = ["project-mcp", "gitbash", "superpowers", "ponytail", "extend", "openspec"];
+/** The five feature rows the tab manages, in the order it lists them. */
+const FEATURE_KEYS = ["gitbash", "superpowers", "ponytail", "extend", "openspec"];
 /** Refusal codes the page explains in its own words. */
 const READ_ONLY_CODES = ["management-required", "unaddressable"];
 
@@ -57,20 +57,18 @@ const ROWS = [
 	{ entryId: "hiss-plugins", moduleName: PACKAGE_ID, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins" },
 	{ entryId: "hiss-gitbash", moduleName: `${PACKAGE_ID}/gitbash`, enabled: false, fiberPhase: null, patchId: "dsh-hiss-plugins-gitbash" },
 	{ entryId: "hiss-superpowers", moduleName: `${PACKAGE_ID}/superpowers`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-superpowers" },
-	{ entryId: "hiss-project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, enabled: true, fiberPhase: "active", readOnlyReason: "unaddressable" },
 	{ entryId: "hiss-ponytail", moduleName: `${PACKAGE_ID}/ponytail`, enabled: false, fiberPhase: "pending", patchId: "dsh-hiss-plugins-ponytail" },
 	{ entryId: "hiss-extend", moduleName: `${PACKAGE_ID}/extend`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-extend" },
-	{ entryId: "hiss-openspec", moduleName: `${PACKAGE_ID}/openspec`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-openspec" },
+	{ entryId: "hiss-openspec", moduleName: `${PACKAGE_ID}/openspec`, enabled: true, fiberPhase: "active", readOnlyReason: "unaddressable" },
 ];
 
 /** What those rows must become: this package's five features, in the tab's fixed order. */
 const MAPPED = [
-	{ entryId: "hiss-project-mcp", key: "project-mcp", enabled: true, toggleable: false, reason: "unaddressable" },
 	{ entryId: "hiss-gitbash", key: "gitbash", enabled: false, toggleable: true, reason: undefined },
 	{ entryId: "hiss-superpowers", key: "superpowers", enabled: true, toggleable: true, reason: undefined },
 	{ entryId: "hiss-ponytail", key: "ponytail", enabled: false, toggleable: true, reason: undefined },
 	{ entryId: "hiss-extend", key: "extend", enabled: true, toggleable: true, reason: undefined },
-	{ entryId: "hiss-openspec", key: "openspec", enabled: true, toggleable: true, reason: undefined },
+	{ entryId: "hiss-openspec", key: "openspec", enabled: true, toggleable: false, reason: "unaddressable" },
 ];
 
 /** A successful read answer. */
@@ -94,7 +92,7 @@ function changeOk(application = "applied", error = undefined) {
 function applyBundle(options = {}) {
 	const list = options.list ?? (() => listOk());
 	const setEnabled = options.setEnabled ?? (() => changeOk());
-	const calls = { effects: [], injected: [], slotReturns: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null, decorations: [] };
+	const calls = { effects: [], injected: [], slotReturns: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null };
 	const manager = {
 		async listPlugins() {
 			calls.listed += 1;
@@ -153,13 +151,6 @@ function applyBundle(options = {}) {
 			calls.optionalInjected.push(services.join(","));
 			return callback(ctx);
 		},
-		commandUi: {
-			decorate(decoration) {
-				calls.decorations.push(decoration);
-				return () => {};
-			},
-		},
-		contextMenus: { register() { return () => {}; } },
 		logger: { error() {}, warn() {}, info() {} },
 	};
 	const exported = loadBundle();
@@ -298,13 +289,15 @@ test("the bundle exports apply and the client services it uses", () => {
 	assert.deepEqual(exported.inject, ["slots", "locale", "remote", "remote.pluginManager", "uiConversation"]);
 });
 
-test("apply registers the dictionaries, the chat projection, the tab, the settings page and the MCP overlay", () => {
+test("apply registers the dictionaries, the chat projection, the tab and the settings page", () => {
 	const { calls } = applyBundle();
 	assert.deepEqual(calls.effects, ["hiss-plugins: dictionaries"]);
 	assert.equal(calls.dictionaries.namespace, NS);
-	assert.deepEqual(calls.injected, ["conversation.chat.node", "plugins.tab", "settings.section", "shell.overlay"]);
+	assert.deepEqual(calls.injected, ["conversation.chat.node", "plugins.tab", "settings.section"]);
+	assert.deepEqual(calls.optionalInjected, [], "no removed /mcp command surface is injected");
 	assert.ok(calls.slotReturns.every((value) => typeof value === "function"), "each slot injection returns the disposer that owns it");
-	assert.equal(calls.registered.length, 4);
+	assert.equal(calls.registered.length, 3);
+	assert.equal(calls.registered.some((entry) => entry.registration.name === "shell.overlay"), false);
 	assert.equal(calls.definitions.length, 1);
 	const { registration, component } = tabOf(calls);
 	assert.equal(registration.name, "plugins.tab");
@@ -317,108 +310,16 @@ test("apply registers the dictionaries, the chat projection, the tab, the settin
 	assert.equal(typeof component, "function");
 });
 
-test("a bare /mcp is decorated into a client dialog", () => {
-	const { calls } = applyBundle();
-	assert.deepEqual(calls.optionalInjected, ["commandUi"], "only the command surface is optional now");
-	assert.equal(calls.decorations.length, 1);
-	const [decoration] = calls.decorations;
-	assert.equal(decoration.name, "mcp");
-	assert.equal(decoration.ui.kind, "action");
-	assert.equal(typeof decoration.ui.run, "function");
-	assert.equal(decoration.available({ sessionId: "s1" }), true);
-	assert.equal(typeof decoration.ui.run({ sessionId: "s1" }), "undefined", "opening the dialog submits nothing");
-});
-
-test("the dialog draws two columns, collapsed per server, with the add form behind a button", async () => {
-	const realFetch = globalThis.fetch;
-	globalThis.fetch = async () => ({
-		ok: true,
-		async json() {
-			return { ok: true, value: {
-				cwd: "proj",
-				global: [
-					{ name: "cg", managed: true, enabled: true, tools: [] },
-					{ name: "matlab", managed: true, enabled: true, tools: [{ name: "mcp__matlab__a", enabled: true }, { name: "mcp__matlab__b", enabled: true }] },
-				],
-				local: [{ name: "fs", enabled: true, tools: [{ name: "mcp__fs__read", enabled: true }] }],
-			} };
-		},
-	});
-	try {
-		const { calls } = applyBundle({ language: "zh" });
-		calls.decorations[0].ui.run({ sessionId: "s1" });
-		const dialog = calls.registered.find((entry) => entry.registration.id === "mcp.dialog");
-		const pump = mountComponent(dialog.component, {});
-		let tree = await pump.settle();
-		const text0 = textOf(tree);
-		assert.ok(text0.includes("全局 MCP"), "the left column is the global one");
-		assert.ok(text0.includes("当前工作区 MCP"), "the right column is the workspace one");
-		assert.ok(text0.includes("mcp__matlab__a") === false, "tool rows start collapsed");
-		const labels = () => flatten(tree).filter((node) => node.type === "input" && node.props["aria-label"] !== undefined).map((node) => node.props["aria-label"]);
-		assert.deepEqual(labels().sort(), ["开关服务器 cg", "开关服务器 fs", "开关服务器 matlab"].sort(), "each server has a master switch");
-		assert.equal(flatten(tree).some((node) => node.props?.placeholder === "my-server"), false, "the add form is behind a button");
-		const buttons = flatten(tree).filter((node) => node.type === "button");
-		const refresh = buttons.find((node) => node.props["aria-label"] === "刷新");
-		assert.ok(refresh, "the header carries a refresh button");
-		const expand = buttons.find((node) => node.props["aria-label"] === "展开 matlab 的工具");
-		assert.ok(expand, "each server can be expanded");
-		const add = buttons.find((node) => node.props["aria-label"] === "添加 MCP");
-		assert.ok(add, "the add form is opened by a button");
-		expand.props.onClick();
-		await pump.settle();
-		tree = await pump.settle();
-		assert.ok(textOf(tree).includes("mcp__matlab__a"), "expanding shows the tools");
-		add.props.onClick();
-		await pump.settle();
-		assert.ok(flatten(await pump.settle()).some((node) => node.props?.placeholder === "my-server"), "the button opens the form");
-	} finally {
-		globalThis.fetch = realFetch;
-	}
-});
-
-test("a broken project file is reported without blanking the dialog", async () => {
-	const realFetch = globalThis.fetch;
-	globalThis.fetch = async () => ({
-		ok: true,
-		async json() {
-			return { ok: true, value: {
-				cwd: "proj",
-				global: [{ name: "cg", enabled: true, tools: [] }],
-				local: [],
-				workspaceError: ".mcp.json is not valid JSON",
-			} };
-		},
-	});
-	try {
-		const { calls } = applyBundle();
-		calls.decorations[0].ui.run({ sessionId: "s1" });
-		const dialog = calls.registered.find((entry) => entry.registration.id === "mcp.dialog");
-		const text = textOf(await mountComponent(dialog.component, {}).settle());
-		assert.ok(text.includes("Global MCP"), "the global section still draws");
-		assert.match(text, /not valid JSON/u);
-	} finally {
-		globalThis.fetch = realFetch;
-	}
-});
-
-test("the /mcp dialog is the only shell overlay", () => {
-	const { calls } = applyBundle();
-	const ids = calls.registered.filter((entry) => entry.registration.name === "shell.overlay").map((entry) => entry.registration.id).sort();
-	assert.deepEqual(ids, ["mcp.dialog"]);
-	assert.equal(calls.registered.some((entry) => entry.registration.name === "main"), false, "the sidebar panel is gone");
-	assert.equal(calls.registered.some((entry) => entry.registration.name === "sidebar.panellist"), false, "the sidebar row is gone");
-	assert.equal(calls.registered.some((entry) => entry.registration.name === "contextMenu.icon"), false, "the workspace icon is gone");
-});
-
 test("a plugin command run is echoed as a chat node, so a never-messaged session renders the transcript", () => {
 	const { calls } = applyBundle();
 	const [definition] = calls.definitions;
 	assert.equal(definition.kind, "hiss-command");
 	assert.equal(definition.target, "chat");
-	for (const name of ["init", "fix", "feat", "review", "openspec", "ponytail", "mcp"]) {
+	for (const name of ["init", "fix", "feat", "review", "openspec", "ponytail"]) {
 		const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name, args: name === "review" ? " 整个插件" : "" } };
 		assert.deepEqual(definition.match(run), { id: "cmd-1", role: "start" }, `/${name} is echoed`);
 	}
+	assert.equal(definition.match({ type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name: "mcp", args: "" } }), null, "the removed /mcp command is not echoed");
 	const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name: "review", args: " 整个插件" } };
 	assert.equal(definition.match({ type: "command/run", seq: 8, time: 1, data: { commandId: "cmd-3", name: "lan", args: "" } }), null, "the removed /lan command is not echoed");
 	assert.equal(definition.match({ type: "command/run", seq: 6, time: 1, data: { commandId: "cmd-2", name: "goal" } }), null, "another plugin's command is not echoed");
@@ -487,12 +388,12 @@ test("list drops every foreign module name", async () => {
 		list: () => listOk([
 			{ entryId: "core-tools", moduleName: "@deepseek-ai/dsh-tools", enabled: true, fiberPhase: "active", patchId: "core-tools" },
 			{ entryId: "hiss-plugins", moduleName: PACKAGE_ID, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins" },
-			{ entryId: "other", moduleName: `${PACKAGE_ID}/project-mcp-extra`, enabled: true, fiberPhase: "active", patchId: "other" },
+			{ entryId: "other", moduleName: `${PACKAGE_ID}/gitbash-extra`, enabled: true, fiberPhase: "active", patchId: "other" },
 			{ entryId: "hiss-project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-project-mcp" },
 		]),
 	});
 	const rows = await faceOf(calls).list();
-	assert.deepEqual(rows.map((row) => row.key), ["project-mcp"]);
+	assert.deepEqual(rows.map((row) => row.key), [], "the removed project-mcp row and foreign rows are dropped");
 });
 
 test("list throws a readable error when the manager refuses to answer", async () => {
@@ -542,12 +443,12 @@ test("the tab renders one labelled switch per feature once the list arrives", as
 	assert.deepEqual(inputs.map((node) => node.props.checked), MAPPED.map((row) => row.enabled));
 	assert.deepEqual(inputs.map((node) => node.props.disabled), MAPPED.map((row) => !row.toggleable));
 	const text = textOf(tree);
-	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix, /feat and /review", "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder"]) {
+	for (const copy of ["Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix, /feat and /review", "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder"]) {
 		assert.ok(text.includes(copy), `the card copy ${copy} is missing`);
 	}
 	assert.ok(text.includes("Enabled"));
 	assert.ok(text.includes("Disabled"));
-	assert.ok(text.includes("cannot be addressed"), "a read-only row states why it cannot move");
+	assert.ok(text.includes("cannot be addressed"), "a read-only row states why the remaining OpenSpec row cannot move");
 });
 
 test("the Chinese dictionary resolves the tab copy too", async () => {
@@ -555,7 +456,6 @@ test("the Chinese dictionary resolves the tab copy too", async () => {
 	const tab = mount(calls);
 	const tree = await tab.settle();
 	const text = textOf(tree);
-	assert.ok(text.includes("按会话挂载项目 .mcp.json"));
 	assert.ok(text.includes("Windows 上的 Git Bash shell"));
 	assert.ok(text.includes("superpowers 技能常驻引导（任何回复前先检查并加载技能）"));
 	assert.ok(text.includes("ponytail 采纳提示与 /ponytail 等级切换"));
@@ -586,7 +486,7 @@ test("toggling a switch persists through the manager and re-reads the host", asy
 	const { calls } = applyBundle();
 	const tab = mount(calls);
 	const inputs = flatten(await tab.settle()).filter((node) => node.type === "input");
-	await inputs[1].props.onChange({ currentTarget: { checked: false } });
+	await inputs[0].props.onChange({ currentTarget: { checked: false } });
 	await tab.settle();
 	assert.deepEqual(calls.toggled, [["hiss-gitbash", false]]);
 	assert.equal(calls.listed, 2, "the page re-reads the host after a toggle");
@@ -596,9 +496,10 @@ test("a change that waits for a restart is reported to the reader", async () => 
 	const { calls } = applyBundle({ setEnabled: () => changeOk("restart-required") });
 	const tab = mount(calls);
 	const inputs = flatten(await tab.settle()).filter((node) => node.type === "input");
-	await inputs[1].props.onChange({ currentTarget: { checked: true } });
+	await inputs[0].props.onChange({ currentTarget: { checked: true } });
 	const text = textOf(await tab.settle());
-	assert.ok(text.includes("gitbash"));
+	assert.ok(text.includes("Git Bash"), "the notice uses the localized card title");
+	assert.ok(!text.includes("gitbash"), "the internal feature key does not leak into the notice");
 	assert.ok(text.includes("after DSH restarts"));
 });
 
@@ -610,6 +511,7 @@ test("a refused toggle reports why and still re-reads the host", async () => {
 	const text = textOf(await tab.settle());
 	assert.ok(text.includes("DSH manages this plugin itself"));
 	assert.ok(!text.includes("management-required"));
+	assert.ok(!text.includes("gitbash"), "a failed toggle notice uses the localized title too");
 	assert.equal(calls.listed, 2);
 });
 
@@ -625,7 +527,7 @@ test("a failed read shows the diagnostic and a retry that re-reads", async () =>
 	await retry.props.onClick();
 	const recovered = await tab.settle();
 	assert.equal(calls.listed, 2);
-	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 6, "six feature switches render after the retry");
+	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 5, "five feature switches render after the retry");
 });
 
 
@@ -896,43 +798,101 @@ test("a 200 answer that is not JSON is an error, not empty data", async () => {
 test("feature cards show a localized title instead of the raw key", async () => {
 	const { calls } = applyBundle({ language: "zh" });
 	const text = textOf(await mount(calls).settle());
-	assert.ok(text.includes("项目 MCP"), text);
+	assert.ok(text.includes("Git Bash"), text);
 	assert.ok(text.includes("扩展命令"), text);
 });
 
-test("a server without tools is not called disconnected", async () => {
-	const realFetch = globalThis.fetch;
-	globalThis.fetch = async () => ({ ok: true, async json() { return { ok: true, value: { cwd: "proj", global: [{ name: "cg", managed: true, enabled: true, tools: [] }], local: [] } }; } });
-	try {
-		const { calls } = applyBundle();
-		calls.decorations[0].ui.run({ sessionId: "s1" });
-		const dialog = calls.registered.find((entry) => entry.registration.id === "mcp.dialog");
-		const text = textOf(await mountComponent(dialog.component, {}).settle());
-		assert.ok(text.includes("No tools (not connected, or the server exposes none)"), text);
-		assert.ok(!text.includes("Not connected"), "a zero-tool server is a neutral state, not a disconnected one");
-	} finally {
-		globalThis.fetch = realFetch;
-	}
+/** One manually settled promise. */
+function deferred() {
+	let resolve;
+	let reject;
+	const promise = new Promise((res, rej) => {
+		resolve = res;
+		reject = rej;
+	});
+	return { promise, resolve, reject };
+}
+
+test("typing during a slow global rule save is not overwritten by the saved text", async () => {
+	const { calls } = applyBundle();
+	const gate = deferred();
+	let submitted;
+	const pump = mountSettings(calls, {
+		saveGlobalRules: (content) => {
+			submitted = content;
+			return gate.promise;
+		},
+	});
+	let tree = await pump.settle();
+	let area = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Global rules");
+	area.props.onChange({ currentTarget: { value: "first" } });
+	tree = await pump.settle();
+	flatten(tree).find((node) => node.type === "button" && node.props["aria-label"] === "Save global rules").props.onClick();
+	tree = await pump.settle();
+	area = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Global rules");
+	area.props.onChange({ currentTarget: { value: "second" } });
+	tree = await pump.settle();
+	assert.equal(submitted, "first");
+	gate.resolve({ content: "first", storePath: "C:/home/.dsh/hiss-rules.json" });
+	tree = await pump.settle();
+	area = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Global rules");
+	assert.equal(area.props.value, "second");
 });
 
-test("closing the /mcp dialog returns focus to where it was", async () => {
-	const realFetch = globalThis.fetch;
-	const realDocument = globalThis.document;
-	const focused = [];
-	globalThis.document = { activeElement: { focus() { focused.push("previous"); } } };
-	globalThis.fetch = async () => ({ ok: true, async json() { return { ok: true, value: { cwd: "proj", global: [], local: [] } }; } });
-	try {
-		const { calls } = applyBundle();
-		calls.decorations[0].ui.run({ sessionId: "s1" });
-		const dialog = calls.registered.find((entry) => entry.registration.id === "mcp.dialog");
-		const pump = mountComponent(dialog.component, {});
-		const close = flatten(await pump.settle()).find((node) => node.type === "button" && node.props.children === "Close");
-		assert.ok(close, "the dialog has a close button");
-		close.props.onClick();
-		await pump.settle();
-		assert.deepEqual(focused, ["previous"]);
-	} finally {
-		globalThis.document = realDocument;
-		globalThis.fetch = realFetch;
-	}
+test("typing during a slow project rule save is not overwritten by the saved text", async () => {
+	const { calls } = applyBundle();
+	const gate = deferred();
+	let submitted;
+	const pump = mountSettings(calls, {
+		saveProjectRules: (workspaceId, content) => {
+			submitted = content;
+			return gate.promise;
+		},
+	});
+	let tree = await pump.settle();
+	let area = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Project rules");
+	area.props.onChange({ currentTarget: { value: "project one" } });
+	tree = await pump.settle();
+	flatten(tree).find((node) => node.type === "button" && node.props["aria-label"] === "Save project rules").props.onClick();
+	tree = await pump.settle();
+	area = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Project rules");
+	area.props.onChange({ currentTarget: { value: "project two" } });
+	tree = await pump.settle();
+	assert.equal(submitted, "project one");
+	gate.resolve({ content: "project one", storePath: "C:/home/.dsh/hiss-rules.json", workspace: { id: "w1", title: "Repo", path: "C:/repo" } });
+	tree = await pump.settle();
+	area = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Project rules");
+	assert.equal(area.props.value, "project two");
+});
+
+test("finishing one feature toggle does not re-enable another row's in-flight toggle", async () => {
+	const requests = [];
+	const { calls } = applyBundle({
+		setEnabled: (entryId, enabled) => {
+			const gate = deferred();
+			requests.push({ entryId, enabled, gate });
+			return gate.promise;
+		},
+	});
+	const tab = mount(calls);
+	let tree = await tab.settle();
+	let inputs = flatten(tree).filter((node) => node.type === "input");
+	inputs[1].props.onChange({ currentTarget: { checked: true } });
+	tree = await tab.settle();
+	inputs = flatten(tree).filter((node) => node.type === "input");
+	inputs[2].props.onChange({ currentTarget: { checked: true } });
+	tree = await tab.settle();
+	assert.equal(requests.length, 2);
+	inputs = flatten(tree).filter((node) => node.type === "input");
+	assert.equal(inputs[1].props.disabled, true);
+	assert.equal(inputs[2].props.disabled, true);
+	requests[0].gate.resolve(changeOk());
+	tree = await tab.settle();
+	inputs = flatten(tree).filter((node) => node.type === "input");
+	assert.equal(inputs[1].props.disabled, false);
+	assert.equal(inputs[2].props.disabled, true, "the second row stays disabled while its write is still running");
+	requests[1].gate.resolve(changeOk());
+	tree = await tab.settle();
+	inputs = flatten(tree).filter((node) => node.type === "input");
+	assert.equal(inputs[2].props.disabled, false);
 });
