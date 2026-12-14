@@ -1,6 +1,6 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "3.0.1",
+	"version": "3.0.2",
 	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, init, fix) plus a management tab in the Plugins page.",
 	"keywords": [
 		"dsh",
@@ -49,18 +49,18 @@
 		"LICENSE"
 	],
 	"peerDependencies": {
-		"@deepseek-ai/dsh-bash-sandbox": "^0.2.3-alpha.3",
-		"@deepseek-ai/dsh-llm": "^0.2.3-alpha.3",
-		"@deepseek-ai/dsh-mcp-client": "^0.2.3-alpha.3",
-		"@deepseek-ai/dsh-skill": "^0.2.3-alpha.3",
-		"@deepseek-ai/dsh-tool-bash": "^0.2.3-alpha.3"
+		"@deepseek-ai/dsh-bash-sandbox": "^0.3.0-alpha.1",
+		"@deepseek-ai/dsh-llm": "^0.3.0-alpha.1",
+		"@deepseek-ai/dsh-mcp-client": "^0.3.0-alpha.1",
+		"@deepseek-ai/dsh-skill": "^0.3.0-alpha.1",
+		"@deepseek-ai/dsh-tool-bash": "^0.3.0-alpha.1"
 	},
 	"devDependencies": {
-		"@deepseek-ai/dsh-bash-sandbox": "0.2.3-alpha.3",
-		"@deepseek-ai/dsh-llm": "0.2.3-alpha.3",
-		"@deepseek-ai/dsh-mcp-client": "0.2.3-alpha.3",
-		"@deepseek-ai/dsh-skill": "0.2.3-alpha.3",
-		"@deepseek-ai/dsh-tool-bash": "0.2.3-alpha.3"
+		"@deepseek-ai/dsh-bash-sandbox": "0.3.0-alpha.1",
+		"@deepseek-ai/dsh-llm": "0.3.0-alpha.1",
+		"@deepseek-ai/dsh-mcp-client": "0.3.0-alpha.1",
+		"@deepseek-ai/dsh-skill": "0.3.0-alpha.1",
+		"@deepseek-ai/dsh-tool-bash": "0.3.0-alpha.1"
 	},
 	"dsh": {
 		"bundle": {

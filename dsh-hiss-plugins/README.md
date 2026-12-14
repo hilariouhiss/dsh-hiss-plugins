@@ -185,7 +185,7 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 | `DSH_GIT_BASH` | 直接指定要执行的 `bash.exe`（最高优先级） |
 | `GIT_ROOT` / `GIT_INSTALL_ROOT` | 指定 Git for Windows 安装根目录 |
 
-**工作原理**（细节见 `cordis.patch.yml` 与该行的模块）：`lib/gitbash/index.js` 是一个组合根 —— 它把执行器（`createGitBashExecutor(SandboxBashExecutor)`，注册 `ctx.shell`）与宿主 `bash` 工具（`@deepseek-ai/dsh-tool-bash`，消费 `ctx.shell`）一起挂进这一行自己的 realm。执行器继承 `dsh-bash-sandbox` 的 `SandboxBashExecutor`（复用 DSH 自己的沙箱分类、后台进程事实、超时/溢出/清理机制），只覆写三处（接缝名自 0.1.7 起为 `execute` / `executeArgv`，`confine` 为异步三参；`test/gitbash/` 打到真实基类，把这三个接缝钉在当前运行时代次 `0.2.3-alpha.3` 上）：
+**工作原理**（细节见 `cordis.patch.yml` 与该行的模块）：`lib/gitbash/index.js` 是一个组合根 —— 它把执行器（`createGitBashExecutor(SandboxBashExecutor)`，注册 `ctx.shell`）与宿主 `bash` 工具（`@deepseek-ai/dsh-tool-bash`，消费 `ctx.shell`）一起挂进这一行自己的 realm。执行器继承 `dsh-bash-sandbox` 的 `SandboxBashExecutor`（复用 DSH 自己的沙箱分类、后台进程事实、超时/溢出/清理机制），只覆写三处（接缝名自 0.1.7 起为 `execute` / `executeArgv`，`confine` 为异步三参；`test/gitbash/` 打到真实基类，把这三个接缝钉在当前运行时代次 `0.3.0-alpha.1` 上）：
 
 - `confine()`：把继承来的 `bash` 换成解析出的绝对路径，并把 MSYS2 启动失败追加进 `denialSignatures`。提供方的 `ctx.sandbox.confine` 是**异步**的且接受取消信号，所以这里必须 `await` 并把信号透传（把 Promise 当对象展开会丢掉整个 argv）；前台与后台都经这条路径分类，判定一致。
 - `executeArgv()`：`danger-full-access` 下父类**不走** `confine()`，而是自己拼一个字面量 `bash -c` 的 argv —— Windows 上那正是 WSL 启动器，所以在这个 argv 接缝上把裸 `bash` 换成解析出的路径（只重写数组形状的 `["bash","-c",cmd]`；受限路径交给 `confine()` 的是准备回调，原样通过）。
@@ -310,8 +310,8 @@ test/                 node:test：<feature>/ 六个目录 + manifest / patch / c
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@3.0.1        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@3.0.1
+git tag dsh-hiss-plugins@3.0.2        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@3.0.2
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。
