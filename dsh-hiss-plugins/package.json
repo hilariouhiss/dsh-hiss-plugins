@@ -1,6 +1,6 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "5.0.0",
+	"version": "5.0.1",
 	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying five independently switchable plugins (git-bash, superpowers, ponytail, extension commands, OpenSpec), a management tab in the Plugins page, automatic-initialization settings and plugin-owned global/project rules in its Settings page, injected through the system prompt.",
 	"keywords": [
 		"dsh",

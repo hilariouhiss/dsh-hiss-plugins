@@ -27,6 +27,8 @@
 
 **5.0.0 起** 面向 DSH `0.3.0-rc.1`（`engines.dsh`，Node 24.22.3+）；**project-mcp 功能行、宿主 `/mcp` 命令、浏览器 `/mcp` 弹窗与 `/hiss-mcp/action` 路由已全部移除**，MCP 连接统一由 DSH 官方连接器（Connectors）插件提供；旧 profile 的 `cordis.patch.yml` 里若留有 `dsh-hiss-plugins-project-mcp` 覆盖，请删掉该条以免启动时出现 `patch: entry ... not found` 警告；`locale/*.json` 只保留 Plugins 页的 `meta`，界面字典内联在浏览器半；补了包图标。
 
+**5.0.1 起** 宿主命令交给模型的提示消息不再渲染成 Chat 的“收到执行请求”turn-trigger 行；回声气泡、通用 command 卡片与命令回复不变，其他来源的 turn-trigger 不受影响。
+
 **4.2.0 起** 全局/项目规则编辑入口合并到 **Settings 页**的 `dsh-hiss-plugins` 一节：项目规则先用下拉框选择一个已注册 workspace（默认第一个），再编辑；左侧边栏“全局设定”与 workspace 菜单“项目设定”已移除。规则存储、workspace 路径匹配与 system prompt 注入的行为不变。
 
 **4.0.0 起** init 与 fix 合并为 `extend`（`/init`、`/fix`、`/feat` 共用一个开关）；旧的 `dsh-hiss-plugins-init` / `-fix` 行与 `./init` / `./fix` 导出子路径已移除。升级前若在 Plugins 页关过 init 或 fix，profile 的 `cordis.patch.yml` 里会留下指向旧行的 `{ id: dsh-hiss-plugins-init|dsh-hiss-plugins-fix, disabled: … }` 覆盖：删掉它（否则启动时有一条 `patch: entry … not found` 警告），三条命令会随 `dsh-hiss-plugins-extend` 回到开启；若仍要保持关闭，改为关掉 `dsh-hiss-plugins-extend`。
@@ -305,8 +307,8 @@ test/                 node:test：<feature>/ 五个目录 + setup/（含 rules�
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@5.0.0        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@5.0.0
+git tag dsh-hiss-plugins@5.0.1        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@5.0.1
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。

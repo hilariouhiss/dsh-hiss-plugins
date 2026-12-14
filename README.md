@@ -6,7 +6,7 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 
 | 包 | 说明 |
 |---|---|
-| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v5.0.0） | 一个 bundle，六条顶层行：一条载体行 + 五条功能行；五个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置与插件自持的全局/项目规则（都在 Settings 页，system prompt） |
+| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v5.0.1） | 一个 bundle，六条顶层行：一条载体行 + 五条功能行；五个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置与插件自持的全局/项目规则（都在 Settings 页，system prompt） |
 
 五个功能（行 id 就是开关的持久化地址）：
 
@@ -27,6 +27,9 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 > **4.2.0 起** 全局/项目规则编辑入口合并进 **Settings** 页的 `dsh-hiss-plugins` 一节（项目规则先用下拉框选择已注册 workspace）；左侧边栏“全局设定”与 workspace 菜单“项目设定”已移除，规则存储与注入不变。
 >
 > **5.0.0 起** 面向 DSH `0.3.0-rc.1`（`engines.dsh`；Node 24.22.3+ / 26.13.1+）；**project-mcp 功能行、宿主 `/mcp` 命令、浏览器 `/mcp` 弹窗与 `/hiss-mcp/action` 路由已完全移除，MCP 连接改由 DSH 官方连接器（Connectors）插件提供**；旧 profile 里若留有 `dsh-hiss-plugins-project-mcp` 覆盖，请删掉该条以免启动时出现 `patch: entry ... not found` 警告；`locale/*.json` 只保留 Plugins 页的 `meta`，界面字典内联在浏览器半；包带 Plugins 页图标。
+>
+> **5.0.1 起** 宿主命令交给模型的提示消息不再渲染成 Chat 的“收到执行请求”turn-trigger 行；回声气泡、通用 command 卡片与命令回复不变，其他来源的 turn-trigger 不受影响。
+>
 
 细节（每个功能的前置要求、参数、限制）见 [dsh-hiss-plugins/README.md](dsh-hiss-plugins/README.md)。
 
@@ -42,7 +45,7 @@ dsh plugin --profile web add dsh-hiss-plugins
 dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
-装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@5.0.0`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
+装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@5.0.1`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
 
 卸载用 `dsh plugin --profile web remove dsh-hiss-plugins`，然后重启。装坏的 profile 怎么救见 [AGENTS.md](AGENTS.md) §8。
 
@@ -97,12 +100,12 @@ policy, signal)`、`ctx.sandboxPolicy.resolve`、`ctx.tools.register`/`defineToo
 跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token/secret）** 发布这一个包。
 
 ```powershell
-git tag dsh-hiss-plugins@5.0.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@5.0.0
+git tag dsh-hiss-plugins@5.0.1        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@5.0.1
 ```
 
 tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败
-（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@5.0.0`）。
+（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@5.0.1`）。
 
 **首次使用前**，在 npmjs.com 上为 `dsh-hiss-plugins` 配置 trusted publisher：
 Package → Settings → Trusted Publisher → GitHub Actions，填组织 `hilariouhiss`、仓库 `dsh-hiss-plugins`、
