@@ -94,6 +94,9 @@ test("apply registers /init, /fix and /feat through one host half", () => {
 	assert.equal(init.input, undefined, "/init stays argument-free");
 	assert.deepEqual(fix.input, { hint: "[<symptom>]" });
 	assert.deepEqual(feat.input, { hint: "[<feature>]" });
+	assert.deepEqual(Object.keys(init).sort(), ["description", "handler", "name"]);
+	assert.deepEqual(Object.keys(fix).sort(), ["description", "handler", "input", "name"]);
+	assert.deepEqual(Object.keys(feat).sort(), ["description", "handler", "input", "name"]);
 });
 
 test("a missing workingDirectory keeps /fix and /feat and drops only /init", () => {
@@ -118,6 +121,7 @@ test("a bare /init sends the prompt as collapsed context and succeeds", async ()
 	assert.equal(message.role, "user");
 	assert.deepEqual(message.source, { kind: "init", form: "notice", summary: "Generate or update AGENTS.md" });
 	assert.notEqual(message.source.kind, "user", "the instruction must not render as the user's own bubble");
+	assert.equal(typeof message.id, "string", "the message is constructed by the host helper");
 	assert.equal(message.content[0].type, "text");
 	assert.equal(message.content[0].text, buildInitPrompt("C:/ws"));
 });
@@ -186,13 +190,22 @@ test("a /feat request is trimmed and passed into the prompt", () => {
 	assert.equal(sent[0].content[0].text, buildFeatPrompt("add CSV export to the report page"));
 });
 
-test("a missing followup seam fails loudly for /fix and /feat", () => {
+test("a missing followup seam fails loudly for every command", async () => {
 	const { command } = setup();
+	const signal = new AbortController().signal;
 	for (const commandName of ["fix", "feat"]) {
-		assert.throws(() => command(commandName).handler({ agent: {}, rawInput: "", signal: new AbortController().signal }), (error) => {
+		assert.throws(() => command(commandName).handler({ agent: {}, rawInput: "", signal }), (error) => {
 			assert.equal(error.constructor, TypeError, "a missing seam fails loudly");
 			assert.match(error.message, /followup/u, "the seam is the method the row calls by name");
 			return true;
 		});
 	}
+	await assert.rejects(
+		() => command("init").handler({ agent: {}, rawInput: "", signal }),
+		(error) => {
+			assert.equal(error.constructor, TypeError, "a missing seam fails loudly");
+			assert.match(error.message, /followup/u, "the seam is the method the row calls by name");
+			return true;
+		},
+	);
 });

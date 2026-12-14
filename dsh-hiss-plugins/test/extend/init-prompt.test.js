@@ -2,7 +2,7 @@
  * The `/init` instruction's contract: the target, the evidence rules, every
  * section the prompt promises, and the working directory it names.
  *
- * `prompt.js` imports no host package, so this file runs wherever `node --test` does.
+ * `init-prompt.js` imports no host package, so this file runs wherever `node --test` does.
  *
  * @module dsh-hiss-plugins/test/extend/init-prompt
  */

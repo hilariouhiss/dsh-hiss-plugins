@@ -2,7 +2,7 @@
  * The `/fix` instruction's contract: the symptom, the diagnosis-only rule, the
  * evidence and report it demands, and the explicit confirmation gate.
  *
- * `prompt.js` imports no host package, so this file runs wherever `node --test` does.
+ * `fix-prompt.js` imports no host package, so this file runs wherever `node --test` does.
  *
  * @module dsh-hiss-plugins/test/extend/fix-prompt
  */

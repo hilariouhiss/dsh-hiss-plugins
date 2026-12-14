@@ -78,3 +78,8 @@ test("every feature subpath is exported and resolves to an existing file", () =>
 		assert.ok(existsSync(shipped(target)), `${subpath} must resolve to an existing file`);
 	}
 });
+
+test("the retired init and fix subpaths stay removed", () => {
+	assert.equal(manifest.exports?.["./init"], undefined, "the init feature was merged into ./extend");
+	assert.equal(manifest.exports?.["./fix"], undefined, "the fix feature was merged into ./extend");
+});
