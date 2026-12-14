@@ -298,7 +298,8 @@ test("apply registers the dictionaries, the chat projection, the tab and the set
 	assert.ok(calls.slotReturns.every((value) => typeof value === "function"), "each slot injection returns the disposer that owns it");
 	assert.equal(calls.registered.length, 3);
 	assert.equal(calls.registered.some((entry) => entry.registration.name === "shell.overlay"), false);
-	assert.equal(calls.definitions.length, 1);
+	assert.equal(calls.definitions.length, 2);
+	assert.deepEqual(calls.definitions.map((definition) => definition.kind), ["hiss-command", "hiss-command-prompt"]);
 	const { registration, component } = tabOf(calls);
 	assert.equal(registration.name, "plugins.tab");
 	assert.equal(registration.id, "dsh-hiss-plugins");
@@ -339,6 +340,28 @@ test("a plugin command run is echoed as a chat node, so a never-messaged session
 	assert.deepEqual(node.data, { name: "review", text: "/review 整个插件" });
 	const bare = { type: "command/run", seq: 9, time: 1, data: { commandId: "cmd-9", name: "openspec" } };
 	assert.equal(definition.start({}, { ...definition.match(bare), event: bare }).text, "/openspec", "a bare command echoes its name alone");
+});
+
+test("a command prompt handed to the model is hidden instead of becoming a turn-trigger row", () => {
+	const { calls } = applyBundle();
+	const definition = calls.definitions.find((entry) => entry.kind === "hiss-command-prompt");
+	assert.ok(definition, "the bundle registers the prompt suppression projection");
+	assert.equal(definition.target, "chat");
+	for (const kind of ["init", "fix", "feat", "review", "openspec"]) {
+		const event = { type: "user/message", seq: 10, time: 1, data: { id: `msg-${kind}`, content: [{ type: "text", text: "instructions" }], source: { kind, form: "notice", summary: "summary" } } };
+		assert.deepEqual(definition.match(event), { id: `msg-${kind}`, role: "start", exclusive: true }, `the /${kind} prompt claims chat`);
+	}
+	const ponytail = { type: "user/message", seq: 11, time: 1, data: { id: "msg-ponytail", content: [{ type: "text", text: "instructions" }], source: { kind: "skill-invocation", name: "ponytail", form: "instructions" } } };
+	assert.deepEqual(definition.match(ponytail), { id: "msg-ponytail", role: "start", exclusive: true }, "the /ponytail prompt claims chat");
+	assert.equal(definition.match({ type: "user/message", seq: 12, time: 1, data: { id: "msg-user", content: [], source: { kind: "user" } } }), null, "a human message is never hidden");
+	assert.equal(definition.match({ type: "user/message", seq: 13, time: 1, data: { id: "msg-schedule", content: [], source: { kind: "schedule" } } }), null, "another producer's trigger stays visible");
+	assert.equal(definition.match({ type: "command/run", seq: 14, time: 1, data: { commandId: "cmd-1", name: "review" } }), null, "only the prompt message is hidden, not the command run");
+	const event = { type: "user/message", seq: 10, time: 1, data: { id: "msg-review", content: [], source: { kind: "review", form: "notice" } } };
+	const match = { ...definition.match(event), event };
+	const state = definition.start({}, match);
+	assert.deepEqual(state, { seq: 10 });
+	assert.equal(definition.update({ state }, {}), state, "the contract requires update; one prompt is one context");
+	assert.equal(definition.buildViewNode({ key: "hiss-command-prompt:msg-review", id: "msg-review", start: match, state }), null, "the prompt leaves no chat node behind");
 });
 
 test("the echo view draws the typed line as a user bubble through the user-text slot", () => {

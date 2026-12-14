@@ -683,6 +683,10 @@ window.__ModuleLoader__.load({
 		const ECHOED_COMMANDS = ["init", "fix", "feat", "review", "openspec", "ponytail"];
 		/** Chat node kind of the command echo. */
 		const COMMAND_ECHO_KIND = "hiss-command";
+		/** Non-user prompt sources this bundle's host commands follow up with. */
+		const COMMAND_PROMPT_SOURCES = ["init", "fix", "feat", "review", "openspec"];
+		/** Chat node kind of the hidden command prompt. */
+		const COMMAND_PROMPT_KIND = "hiss-command-prompt";
 
 		/**
 		 * Project a run of one of this bundle's commands as the user's own command message.
@@ -718,6 +722,36 @@ window.__ModuleLoader__.load({
 				visibility: "visible",
 				data: { name: context.state.name, text: context.state.text },
 			}),
+		};
+
+		/**
+		 * Whether one durable user message is the prompt a bundle command queued for the model.
+		 * `/ponytail` sends its prompt as a skill invocation, so it also carries the skill name.
+		 */
+		function isCommandPromptSource(source) {
+			return typeof source === "object" && source !== null
+				&& (COMMAND_PROMPT_SOURCES.includes(source.kind)
+					|| source.kind === "skill-invocation" && source.name === "ponytail");
+		}
+
+		/**
+		 * Hide the prompt message a bundle command queues for the model.
+		 *
+		 * Chat draws every non-user message that wakes a turn as a turn-trigger row, so the
+		 * prompt would show as a second, unexplained "收到执行请求" notice below the command
+		 * echo. The exclusive claim keeps that message away from Chat's input-message
+		 * projection and this definition publishes no node, while the generic command card
+		 * and the command's own reply still render.
+		 */
+		const commandPromptDefinition = {
+			kind: COMMAND_PROMPT_KIND,
+			target: "chat",
+			match: (event) => event.type === "user/message" && isCommandPromptSource(event.data?.source)
+				? { id: String(event.data.id), role: "start", exclusive: true }
+				: null,
+			start: (_context, match) => ({ seq: match.event.seq }),
+			update: (context) => context.state,
+			buildViewNode: () => null,
 		};
 
 		/**
@@ -763,6 +797,7 @@ window.__ModuleLoader__.load({
 			}), "hiss-plugins: dictionaries");
 			const t = ctx.locale.bind(NS);
 			ctx.uiConversation.events.register(commandEchoDefinition);
+			ctx.uiConversation.events.register(commandPromptDefinition);
 			ctx.slots.inject("conversation.chat.node", () => ctx.slots.register({
 				name: "conversation.chat.node",
 				key: COMMAND_ECHO_KIND,

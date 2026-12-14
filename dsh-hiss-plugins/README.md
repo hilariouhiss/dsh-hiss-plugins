@@ -66,7 +66,7 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 - `package.json` 里 `dsh.client.platform = "web"`、`exports["./client"]` 指向 `lib/client.js`；客户端模块系统按 Loader 行扫描，**只有本包有行挂载，这个文件才会被送进浏览器**。
 - 标签注册进 Plugins 页声明的 `plugins.tab` list slot（`ctx.slots.inject("plugins.tab", …)`），排在页面自己的「已安装」标签之后；文案来自包内的 `locale/*.json`。
 - `exports.inject` 是浏览器侧**服务名**（`slots`、`locale`、`remote`、`remote.pluginManager`、`uiConversation`）；远程调用形如 `ctx.remote.<命名空间>.<方法>`，命名空间就是 host 侧服务名。
-- 浏览器半还注册**本包宿主命令的回显**（`ctx.uiConversation.events.register` + `conversation.chat.node` 的 `hiss-command` 渲染器）：把 `/init`、`/fix`、`/feat`、`/review`、`/openspec`、`/ponytail` 的 `command/run` 画成一条右对齐的用户气泡——`/命令` 是宿主命令 chip，后面的参数是普通文本，和 DSH 自己为 `/goal` 做的输入回显同一招。宿主命令本身只留下通用 command 卡片（命令名 + 结果），没有用户气泡；回显节点不是 `command` 节点，所以会话还没有 `turn/start` 时整段对话不会被当 blank 隐藏（`isActive` 只认非 `command` 节点）。结果仍由通用 command 卡片和命令原有的折叠通知渲染。
+- 浏览器半还注册**本包宿主命令的回显**（`ctx.uiConversation.events.register` + `conversation.chat.node` 的 `hiss-command` 渲染器）：把 `/init`、`/fix`、`/feat`、`/review`、`/openspec`、`/ponytail` 的 `command/run` 画成一条右对齐的用户气泡——`/命令` 是宿主命令 chip，后面的参数是普通文本，和 DSH 自己为 `/goal` 做的输入回显同一招。宿主命令本身只留下通用 command 卡片（命令名 + 结果），没有用户气泡；回显节点不是 `command` 节点，所以会话还没有 `turn/start` 时整段对话不会被当 blank 隐藏（`isActive` 只认非 `command` 节点）。结果仍由通用 command 卡片和命令回复渲染。 宿主命令交给模型的提示消息作为非 user 消息会另起一条“收到执行请求”的 turn-trigger 行；浏览器半用一个 `exclusive` 的 `hiss-command-prompt` 投影把它从 chat 目标里隐去（回声气泡、通用 command 卡片和命令回复照常显示），其他来源的 turn-trigger 不受影响。
 - `dsh.client.inject` 列的是**其它浏览器半的包名**（`@deepseek-ai/dsh-api-remotes`、`@deepseek-ai/dsh-client-modules`）—— 浏览器侧的图依赖，不是 npm 依赖。
 
 ## git-bash 行为什么自带 realm 隔离
