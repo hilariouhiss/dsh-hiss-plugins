@@ -410,36 +410,60 @@ test("the /mcp dialog is the only shell overlay", () => {
 	assert.equal(calls.registered.some((entry) => entry.registration.name === "contextMenu.icon"), false, "the workspace icon is gone");
 });
 
-test("a /mcp run projects a chat node, so a never-messaged session renders the transcript", () => {
+test("a plugin command run is echoed as a chat node, so a never-messaged session renders the transcript", () => {
 	const { calls } = applyBundle();
 	const [definition] = calls.definitions;
-	assert.equal(definition.kind, "hiss-mcp-command");
+	assert.equal(definition.kind, "hiss-command");
 	assert.equal(definition.target, "chat");
-	const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name: "mcp", args: "" } };
-	assert.deepEqual(definition.match(run), { id: "cmd-1", role: "start" });
-	assert.equal(definition.match({ type: "command/run", seq: 8, time: 1, data: { commandId: "cmd-3", name: "lan", args: "" } }), null, "the removed /lan command is not projected");
-	assert.equal(definition.match({ type: "command/run", seq: 6, time: 1, data: { commandId: "cmd-2", name: "goal" } }), null);
+	for (const name of ["init", "fix", "feat", "review", "openspec", "ponytail", "mcp"]) {
+		const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name, args: name === "review" ? " 整个插件" : "" } };
+		assert.deepEqual(definition.match(run), { id: "cmd-1", role: "start" }, `/${name} is echoed`);
+	}
+	const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name: "review", args: " 整个插件" } };
+	assert.equal(definition.match({ type: "command/run", seq: 8, time: 1, data: { commandId: "cmd-3", name: "lan", args: "" } }), null, "the removed /lan command is not echoed");
+	assert.equal(definition.match({ type: "command/run", seq: 6, time: 1, data: { commandId: "cmd-2", name: "goal" } }), null, "another plugin's command is not echoed");
 	assert.equal(definition.match({ type: "command/done", seq: 7, time: 1, data: { commandId: "cmd-1", kind: "success", text: "done" } }), null);
 	const match = { ...definition.match(run), event: run };
 	const state = definition.start({}, match);
+	assert.deepEqual(state, { seq: 5, commandId: "cmd-1", name: "review", text: "/review 整个插件" });
 	assert.equal(definition.update({ state }, {}), state, "the contract requires update; a second matching event never changes the state");
-	const context = { key: "hiss-mcp-command:cmd-1", id: "cmd-1", start: match, matches: [match], state };
+	const context = { key: "hiss-command:cmd-1", id: "cmd-1", start: match, matches: [match], state };
 	const node = definition.buildViewNode(context);
 	assert.equal(node.key, context.key);
-	assert.equal(node.kind, "hiss-mcp-command");
+	assert.equal(node.kind, "hiss-command");
 	assert.notEqual(node.kind, "command", "command nodes alone leave the chat view inactive, which is the bug");
 	assert.equal(node.target, "chat");
 	assert.equal(node.visibility, "visible");
 	assert.ok(node.anchorSeq < run.seq);
-	assert.equal(node.data.commandId, "cmd-1");
+	assert.deepEqual(node.data, { name: "review", text: "/review 整个插件" });
+	const bare = { type: "command/run", seq: 9, time: 1, data: { commandId: "cmd-9", name: "openspec" } };
+	assert.equal(definition.start({}, { ...definition.match(bare), event: bare }).text, "/openspec", "a bare command echoes its name alone");
 });
 
-test("the projection renders nothing: the generic command card keeps the report", () => {
+test("the echo view draws the typed line as a user bubble through the user-text slot", () => {
 	const { calls } = applyBundle();
 	const entry = calls.registered.find((item) => item.registration.name === "conversation.chat.node");
-	assert.equal(entry.registration.key, "hiss-mcp-command");
+	assert.equal(entry.registration.key, "hiss-command");
 	assert.equal(entry.registration.locale, NS);
-	assert.equal(entry.component(), null);
+	const rendered = [];
+	const tree = entry.component({
+		node: { data: { name: "review", text: "/review 整个插件" } },
+		renderFactorySlot(name, props) {
+			rendered.push([name, props]);
+			return { type: "user-text", props };
+		},
+	});
+	assert.deepEqual(rendered, [["conversation.user.text", {
+		text: "/review 整个插件",
+		facts: { commands: [{ start: 0, end: 7, name: "review" }] },
+		interactive: false,
+	}]], "the command token is the confirmed command, the arguments stay plain text");
+	const nodes = flatten(tree);
+	assert.ok(nodes.some((node) => node.type === "user-text"), "the line is drawn by the shared user-text renderer");
+	const row = nodes.find((node) => node.props?.style?.alignItems === "flex-end");
+	assert.ok(row, "the bubble is right-aligned like a user message");
+	const bubble = nodes.find((node) => node.props?.style?.background === "var(--dsw-specific-bubble)");
+	assert.ok(bubble, "the bubble uses the host user-bubble token");
 });
 
 test("the inject face exposes the list, the toggle and the bound lookup", () => {

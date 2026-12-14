@@ -67,7 +67,7 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 - `package.json` 里 `dsh.client.platform = "web"`、`exports["./client"]` 指向 `lib/client.js`；客户端模块系统按 Loader 行扫描，**只有本包有行挂载，这个文件才会被送进浏览器**。
 - 标签注册进 Plugins 页声明的 `plugins.tab` list slot（`ctx.slots.inject("plugins.tab", …)`），排在页面自己的「已安装」标签之后；文案来自包内的 `locale/*.json`。
 - `exports.inject` 是浏览器侧**服务名**（`slots`、`locale`、`remote`、`remote.pluginManager`、`uiConversation`）；远程调用形如 `ctx.remote.<命名空间>.<方法>`，命名空间就是 host 侧服务名。
-- 浏览器半还注册 **`/mcp` 的 chat 节点投影**（`ctx.uiConversation.events.register` + `conversation.chat.node` 的零尺寸渲染器）。原因：DSH 在会话还没有 `turn/start` 时把整段对话当 blank 隐藏（chat 视图的 `isActive` 只认非 `command` 节点），只写 command 事件的 `/mcp` 在新会话里会“看不见”；报告的文本仍由 DSH 的通用 command 卡片渲染。
+- 浏览器半还注册**本包宿主命令的回显**（`ctx.uiConversation.events.register` + `conversation.chat.node` 的 `hiss-command` 渲染器）：把 `/init`、`/fix`、`/feat`、`/review`、`/openspec`、`/ponytail`、`/mcp` 的 `command/run` 画成一条右对齐的用户气泡——`/命令` 是宿主命令 chip，后面的参数是普通文本，和 DSH 自己为 `/goal` 做的输入回显同一招。宿主命令本身只留下通用 command 卡片（命令名 + 结果），没有用户气泡；回显节点不是 `command` 节点，所以会话还没有 `turn/start` 时整段对话不会被当 blank 隐藏（`isActive` 只认非 `command` 节点）。结果仍由通用 command 卡片和命令原有的折叠通知渲染。
 - `dsh.client.inject` 列的是**其它浏览器半的包名**（`@deepseek-ai/dsh-api-remotes`、`@deepseek-ai/dsh-client-modules`）—— 浏览器侧的图依赖，不是 npm 依赖。
 
 ## git-bash 行为什么自带 realm 隔离
@@ -100,7 +100,7 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 - **凭据走宿主模板**：条目里可用宿主的 `${credential:REF}`（凭据由 DSH 凭据服务保存、按需替换），`toSpec` 会打开 `expandTemplates`；插件**不再**展开 `${VAR}`（那会把宿主环境变量无提示地塞进不可信仓库文件），写了 `${VAR}` 的条目会被宿主 schema 拒绝并按 `unusable` 报告。
 - **失败不致命**：坏 JSON、不支持的 transport、起不来的 server 都只影响它自己，打一条 warn，会话照常开。
 - **`/mcp` 看状态（文本报告）**：在本项目的会话里执行 `/mcp`，逐条列出 `.mcp.json` 声明的 server 与其实时状态 —— `connected, N tools`（MCP 桥连上并同步工具后才注册工具）、`no tools`（没连上，或 server 本身不暴露工具）、`skipped`（条目映射不了）、`unusable`（宿主 MCP 桥的 schema 拒绝）；另外报告本会话里来自项目外配置的 MCP 工具总数。状态读的是当前 agent 自己的工具表（0.2.3 起的 `ctx.tools.getAll(agent)`；旧的 `schemas()` 已移除），所以列的是**此刻真正可用**的工具；命令不接受参数。
-- **新会话里立即显示**：DSH 的 Web 客户端在会话还没有任何 turn 时把整段对话当 blank 隐藏（只有 `turn/start` 会清 `sessionListMetadata.blank`），而 `/mcp` 只写 `command/run`/`command/done`。浏览器半因此给 `/mcp` 注册了一个非 `command` 的**伴随节点**（`hiss-mcp-command`，零尺寸），chat 视图立即激活——不必再先发一条消息。
+- **新会话里立即显示**：DSH 的 Web 客户端在会话还没有任何 turn 时把整段对话当 blank 隐藏（只有 `turn/start` 会清 `sessionListMetadata.blank`），而宿主命令只写 `command/run`/`command/done`。浏览器半因此给本包命令注册了一个非 `command` 的**回显节点**（`hiss-command`，把发送的 `/命令 参数` 画成右对齐的用户气泡，见「管理标签（浏览器半）」），chat 视图立即激活——不必再先发一条消息。
 - **`/mcp` 弹窗（Web GUI）**：输入框里敲 `/mcp`（不带参数）打开对话框，而不是发消息。布局是**左右两栏**：左边「全局 MCP」、右边「当前工作区 MCP」。每台服务器默认**折叠**，点「N 个工具」展开列表；展开后全局那栏每个工具一个开关（关掉后模型这一轮就看不到它），工作区那栏工具只读。两种服务器都带**整台开关**：全局那台写 mcp-manager 的 `enabled`（对所有会话生效），工作区那台即时挂载/卸载。工作区服务器旁的「注册到全局」把它的配置写进全局后，它**立刻同时出现在两栏**：全局那份对所有会话生效，工作区那份保持原样、继续给本会话用（想只留全局那份，就把工作区那栏的开关关掉）。右下「添加 MCP」按钮展开新增表单（选全局或工作区），标题栏「刷新」重新读取状态。开关状态按**工作区路径**记在 `~/.dsh/hiss-mcp.json`，换项目互不影响。带参数的 `/mcp` 仍走上面的文本报告（headless / ACP 也用它）。
 - **为什么工作区服务器不能逐工具关**：DSH 只允许在 agent scope 屏蔽**全局层**注册的工具（`tools.restrict`），项目 MCP 工具挂在 agent 自己的 scope 里，只能整台挂载/卸载。要逐工具控制，点该服务器的「注册到全局」把它写进全局配置（mcp-manager），它随后出现在全局区、可逐工具开关。
 
@@ -261,7 +261,7 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 
 ## 功能：extend（扩展命令：/init、/fix、/feat、/review）
 
-一个功能行、一个开关注册四条宿主命令。四条命令都只把一段固定的、非 user 来源的指令经 `invocation.agent.followup(createUserMessage(...))` 交给模型（聊天里显示为折叠的 turn-trigger 卡片，展开可见完整指令）；插件本身不读文件、不改代码，阅读/检索/写入都走智能体已有的工具。指令留在会话历史里（resume/fork 可重读），但默认折叠，不会变成一大段用户气泡。`/init` 需要会话工作目录，用**可选**的 `ctx.inject(["workingDirectory"])` 注册：profile 缺这个服务时只丢 `/init`，`/fix`、`/feat` 与 `/review` 照常。
+一个功能行、一个开关注册四条宿主命令。四条命令都只把一段固定的、非 user 来源的指令经 `invocation.agent.followup(createUserMessage(...))` 交给模型（聊天里显示为折叠的 turn-trigger 卡片，展开可见完整指令；用户发出的 `/命令 参数` 本身由浏览器半回显成一条用户气泡，见「管理标签（浏览器半）」）；插件本身不读文件、不改代码，阅读/检索/写入都走智能体已有的工具。指令留在会话历史里（resume/fork 可重读），但默认折叠，指令本身不会变成一大段用户气泡。`/init` 需要会话工作目录，用**可选**的 `ctx.inject(["workingDirectory"])` 注册：profile 缺这个服务时只丢 `/init`，`/fix`、`/feat` 与 `/review` 照常。
 
 ### `/init`：读项目生成 AGENTS.md
 

@@ -94,6 +94,10 @@ window.__ModuleLoader__.load({
 		const MCP_FORM_STYLE = { display: "flex", flexDirection: "column", gap: "8px", paddingTop: "8px", borderTop: "0.5px solid var(--dsw-alias-border-l3)" };
 		const RULES_PATH_STYLE = { margin: 0, fontFamily: "var(--dsw-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace)", fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-tertiary)", wordBreak: "break-all" };
 		const RULES_TEXTAREA_STYLE = { boxSizing: "border-box", width: "100%", minHeight: "140px", padding: "6px 12px", border: "0.5px solid var(--dsw-alias-border-l4)", borderRadius: "var(--dsw-radius-md, 8px)", background: "var(--dsw-alias-bg-layer-3)", color: "var(--dsw-alias-label-primary)", font: "inherit", fontSize: "13px", lineHeight: "1.6", resize: "vertical" };
+		/** The command echo rides DSH's own user bubble: same width cap, fill and type axis. */
+		const COMMAND_ECHO_ROW_STYLE = { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "6px" };
+		const COMMAND_ECHO_STACK_STYLE = { display: "flex", flexDirection: "column", alignItems: "flex-end", minWidth: 0, maxWidth: "min(calc(var(--dsh-chat-content-width, 748px) * 0.702), 82%)" };
+		const COMMAND_ECHO_BUBBLE_STYLE = { maxWidth: "100%", padding: "10px 16px", overflowWrap: "anywhere", borderRadius: "var(--dsw-radius-xl)", background: "var(--dsw-specific-bubble)", color: "var(--dsw-alias-label-primary)", fontSize: "var(--dsh-content-font-size, 14px)", lineHeight: "calc(22px + var(--dsh-content-font-delta, 0px))", whiteSpace: "pre-wrap" };
 
 		/**
 		 * Copy for the management tab; the `locale/*.json` files carry the same entries, where the
@@ -1011,53 +1015,74 @@ window.__ModuleLoader__.load({
 			});
 		}
 
-		/** The host command whose run this browser half projects into the chat view. */
-		const PROJECTED_COMMAND = "mcp";
 		/**
-		 * Chat node kind of the `/mcp` projection.
-		 *
-		 * DSH hides the whole transcript while a session has no turn (the chat view counts only
-		 * non-command nodes as activity, and only a turn clears the session's blank flag), so in a
-		 * never-messaged session the report — logged as `command/run` + `command/done` — would
-		 * stay invisible until the first message starts a turn. Registering this non-command node is
-		 * how DSH's own `ui-goal` keeps `/goal` visible; the report itself stays in the generic
-		 * command card, which is why the renderer below draws nothing.
+		 * Host commands this bundle registers. A run of one echoes the line the user typed;
+		 * a command added to one of the rows joins this list.
 		 */
-		const MCP_NODE_KIND = "hiss-mcp-command";
+		const ECHOED_COMMANDS = ["init", "fix", "feat", "review", "openspec", "ponytail", "mcp"];
+		/** Chat node kind of the command echo. */
+		const COMMAND_ECHO_KIND = "hiss-command";
 
 		/**
-		 * Project one `/mcp` run as an empty chat node.
-		 * Only `command/run` is claimed: `command/done` still renders through the generic command card,
-		 * and every other command is untouched.
+		 * Project a run of one of this bundle's commands as the user's own command message.
+		 *
+		 * A host command renders only as the generic command card, so the typed line would
+		 * otherwise be missing from the chat. The echo anchors just before the run (as DSH's
+		 * `/goal` input node does); because it is not a `command` node, a session with no turn
+		 * is not treated as blank either. The generic card keeps the result.
+		 * Only `command/run` is claimed: `command/done` still renders through that card.
 		 */
-		const mcpCommandDefinition = {
-			kind: MCP_NODE_KIND,
+		const commandEchoDefinition = {
+			kind: COMMAND_ECHO_KIND,
 			target: "chat",
-			match: (event) => event.type === "command/run" && event.data.name === PROJECTED_COMMAND
+			match: (event) => event.type === "command/run" && ECHOED_COMMANDS.includes(event.data.name)
 				? { id: String(event.data.commandId), role: "start" }
 				: null,
-			start: (_context, match) => ({ seq: match.event.seq, commandId: match.event.data.commandId }),
+			start: (_context, match) => ({
+				seq: match.event.seq,
+				commandId: match.event.data.commandId,
+				name: match.event.data.name,
+				text: `/${match.event.data.name}${(match.event.data.args ?? "").trimEnd()}`,
+			}),
 			// The contract requires update; each run's commandId is its own context, so later
 			// matches never arrive — keep the state unchanged if the harness ever sends one.
 			update: (context) => context.state,
 			buildViewNode: (context) => ({
 				key: context.key,
-				kind: MCP_NODE_KIND,
+				kind: COMMAND_ECHO_KIND,
 				id: context.id,
 				target: "chat",
 				anchorSeq: context.state.seq - 0.1,
 				location: context.start?.location ?? { kind: "unresolved" },
 				visibility: "visible",
-				data: { commandId: context.state.commandId },
+				data: { name: context.state.name, text: context.state.text },
 			}),
 		};
 
-		/** Zero-size renderer: the node exists to keep the chat view active, not to draw the report. */
-		function McpCommandNodeView() {
-			return null;
+		/**
+		 * The echoed line as a right-aligned user bubble. The shared user-text factory draws
+		 * it; the command fact turns the leading token into the host command chip while the
+		 * arguments stay plain text.
+		 */
+		function CommandEchoNodeView({ node, renderFactorySlot }) {
+			const { name, text } = node.data;
+			return jsx("div", {
+				style: COMMAND_ECHO_ROW_STYLE,
+				children: jsx("div", {
+					style: COMMAND_ECHO_STACK_STYLE,
+					children: jsx("div", {
+						style: COMMAND_ECHO_BUBBLE_STYLE,
+						children: renderFactorySlot("conversation.user.text", {
+							text,
+							facts: { commands: [{ start: 0, end: name.length + 1, name }] },
+							interactive: false,
+						}),
+					}),
+				}),
+			});
 		}
 
-		/** Services required by the tab registration, its Remote answers, and the `/mcp` projection. */
+		/** Services required by the tab registration, its Remote answers, and the command echo. */
 		const inject = [
 			"slots",
 			"locale",
@@ -1076,12 +1101,12 @@ window.__ModuleLoader__.load({
 				en
 			}), "hiss-plugins: dictionaries");
 			const t = ctx.locale.bind(NS);
-			ctx.uiConversation.events.register(mcpCommandDefinition);
+			ctx.uiConversation.events.register(commandEchoDefinition);
 			ctx.slots.inject("conversation.chat.node", () => ctx.slots.register({
 				name: "conversation.chat.node",
-				key: MCP_NODE_KIND,
+				key: COMMAND_ECHO_KIND,
 				locale: NS,
-			}, McpCommandNodeView));
+			}, CommandEchoNodeView));
 			/**
 			 * Read the running profile's rows.
 			 * @returns one projected row per feature this package contributes.
