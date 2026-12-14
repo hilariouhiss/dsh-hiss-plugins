@@ -3,7 +3,7 @@
  * leave every file untouched until the user confirms the proposed fix.
  *
  * Kept free of host imports so the text is testable under this repo's own
- * `node --test` (the same split `lib/init/prompt.js` uses).
+ * `node --test` (the same split `lib/extend/init-prompt.js` uses).
  *
  * @module dsh-hiss-plugins/extend/fix-prompt
  */
