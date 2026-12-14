@@ -22,8 +22,8 @@ const HOST_PROVIDED = [
 /** The runtime generation this bundle is built and tested against. */
 const RUNTIME_GENERATION = "0.3.0-alpha.1";
 
-/** The five features, each exported as a subpath and mounted by the bundle patch. */
-const FEATURES = ["project-mcp", "gitbash", "superpowers", "ponytail", "extend"];
+/** The six features, each exported as a subpath and mounted by the bundle patch. */
+const FEATURES = ["project-mcp", "gitbash", "superpowers", "ponytail", "extend", "openspec"];
 
 test("harness packages are host-provided peers, never bundled dependencies", () => {
 	const dependencies = Object.keys(manifest.dependencies ?? {});

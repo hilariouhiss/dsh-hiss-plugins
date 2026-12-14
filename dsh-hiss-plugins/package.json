@@ -1,7 +1,7 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "4.0.0",
-	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying five independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, extension commands) plus a management tab in the Plugins page.",
+	"version": "4.1.0",
+	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, extension commands, OpenSpec), a management tab in the Plugins page, automatic-initialization settings, and plugin-owned global/project rules injected through the system prompt.",
 	"keywords": [
 		"dsh",
 		"deepseek-harness",
@@ -13,7 +13,8 @@
 		"agents-md",
 		"init",
 		"fix",
-		"feat"
+		"feat",
+		"openspec"
 	],
 	"license": "MIT",
 	"author": {
@@ -37,6 +38,7 @@
 		"./superpowers": "./lib/superpowers/index.js",
 		"./ponytail": "./lib/ponytail/index.js",
 		"./extend": "./lib/extend/index.js",
+		"./openspec": "./lib/openspec/index.js",
 		"./client": "./lib/client.js",
 		"./locale/*.json": "./locale/*.json",
 		"./package.json": "./package.json"

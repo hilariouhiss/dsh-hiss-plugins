@@ -1,14 +1,14 @@
 # dsh-hiss-plugins
 
-DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，得到五个可以单独开关的功能，外加 Plugins 页里的一个管理标签。
+DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，得到六个可以单独开关的功能，外加 Plugins 页里的一个管理标签、Settings 页里的两个自动初始化设置，以及左侧边栏“全局设定”与项目菜单“项目设定”里的插件自持规则。
 
 ## 插件
 
 | 包 | 说明 |
 |---|---|
-| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v4.0.0） | 一个 bundle，六条顶层行：一条载体行 + 五条功能行；五个功能各有一个开关，Plugins 页里逐行启停 |
+| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v4.1.0） | 一个 bundle，七条顶层行：一条载体行 + 六条功能行；六个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置（Settings 页）与插件自持的全局/项目规则（system prompt） |
 
-五个功能（行 id 就是开关的持久化地址）：
+六个功能（行 id 就是开关的持久化地址）：
 
 | 功能 | 行 id | 需要什么 | 说明 |
 |---|---|---|---|
@@ -17,10 +17,15 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 | superpowers | `dsh-hiss-plugins-superpowers` | superpowers 技能集在被扫描的技能根里 | 常驻引导提示词段：任何回复前先检查有没有适用的 superpowers 技能，有就先加载（技能集本身由 DSH 原生发现，本包不安装技能） |
 | ponytail | `dsh-hiss-plugins-ponytail` | `ponytail` 技能在被扫描的技能根里 | 采纳提示段（随等级变化）+ 宿主 `/ponytail` 等级命令（`lite`/`full`/`ultra`/`off`；默认 `full`，进程内按 agent 保存，不落盘） |
 | extend | `dsh-hiss-plugins-extend` | 无（纯宿主命令） | 一个开关管三条宿主命令：`/init` 读项目并生成/更新 `AGENTS.md`；`/fix [<symptom>]` 先查根因、确认后修；`/feat [<feature>]` 先出最小方案与验收标准、确认后实现 |
+| openspec | `dsh-hiss-plugins-openspec` | 宿主 PATH 上有 `openspec` CLI；项目跑过 `openspec init` 时技能由 DSH 原生发现 | 常驻引导 + `/openspec [<request>]`：用已安装的 CLI 驱动规格驱动流程；没装就在提示段和命令里提醒用户自己安装，本包不安装、不内置 |
 
 > **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；要用 CodeGraph 的 MCP server，在 profile 的 `mcp-manager` 里声明 `codegraph serve --mcp`（`/mcp` 全局栏和 Connectors 都会管理它）。
-
+>
 > **4.0.0 起** init 与 fix 合并为 `extend`（`/init`、`/fix`、`/feat` 共用一个开关）；旧的 `dsh-hiss-plugins-init` / `-fix` 行、`./init` / `./fix` 导出子路径已移除。如果曾在 Plugins 页关过 init 或 fix，profile 的 `cordis.patch.yml` 里会留下指向旧行的 `{ id: dsh-hiss-plugins-init|dsh-hiss-plugins-fix, disabled: … }` 覆盖：删掉它（否则启动时有一条 `patch: entry … not found` 警告），这些命令会随 `dsh-hiss-plugins-extend` 一起回到开启；若仍要保持关闭，改为关掉 `dsh-hiss-plugins-extend`。
+>
+> **4.1.0 起** 载体行带两个设置（自动执行 `openspec init` 与 `codegraph init`），在 **Settings** 页的 `dsh-hiss-plugins` 里编辑，默认都关；`openspec` 功能行不内置任何技能或 CLI。
+>
+> **规则**：载体行还提供插件自持的全局/项目规则（`~/.dsh/hiss-rules.json`），在左侧边栏“全局设定”和 workspace 菜单“项目设定”里编辑，作为 system prompt 段注入；不读写 `AGENTS.md`。
 
 细节（每个功能的前置要求、参数、限制）见 [dsh-hiss-plugins/README.md](dsh-hiss-plugins/README.md)。
 
@@ -36,17 +41,28 @@ dsh plugin --profile web add dsh-hiss-plugins
 dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
-装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@4.0.0`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
+装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@4.1.0`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
 
 卸载用 `dsh plugin --profile web remove dsh-hiss-plugins`，然后重启。装坏的 profile 怎么救见 [AGENTS.md](AGENTS.md) §8。
 
 ## 管理标签（Plugins 页）
 
-侧边栏 **Plugins**（插件）页里多出一个 `dsh-hiss-plugins` 标签，列出五条功能行和它们的开关：
+侧边栏 **Plugins**（插件）页里多出一个 `dsh-hiss-plugins` 标签，列出六条功能行和它们的开关；**Settings** 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置；左侧边栏还有 **“全局设定”** 面板，每个 workspace 的菜单里还有 **“项目设定”**：
 
 - 开关经 host 的 `pluginManager` 远程写入 **profile 自己的** `cordis.patch.yml`（一条 `{ id, disabled }` 覆盖），只影响这个 profile；
 - profile 带 HMR 时立即生效；没有 HMR 时接口返回 `restart-required`，重启 dsh 生效；
-- 标签只列五条功能行 —— 载体行（`dsh-hiss-plugins`）是空的 host 半，它要存在，浏览器半才送得出来，所以别关它。
+- 标签只列六条功能行 —— 载体行（`dsh-hiss-plugins`）让浏览器半被送出来并执行自动初始化设置，它要存在，管理标签和设置页才在，所以别关它。
+
+## 全局与项目规则
+
+规则由本插件自己保存并注入 system prompt，**不写 `AGENTS.md`**：
+
+- **全局设定**：左侧边栏的 global panel，编辑一条全局规则；对所有会话生效。
+- **项目设定**：workspace 右键/省略号菜单里的项，打开弹窗编辑该 workspace 的项目规则；只对工作目录在该 workspace 下的会话生效，嵌套 workspace 取最长路径。
+- 存储：`~/.dsh/hiss-rules.json`，形如 `{ "global": "...", "projects": { "<workspace path>": "..." } }`；原子写，单条规则上限 1 MiB。
+- 注入：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`，每次 assembly 重新读取内存 store；保存后下一次 assembly 生效。
+- 原生 `AGENTS.md` 仍由 DSH 自己加载，和插件规则并存；插件规则是 system prompt，不是 `AGENTS.md` 的替代。
+- 限制：项目规则只覆盖已注册 workspace；store 在用户 home，不随仓库走；手动改 store 不热重载；两窗口保存以后写为准。
 
 ## 开发
 
@@ -78,12 +94,12 @@ policy, signal)`、`ctx.sandboxPolicy.resolve`、`ctx.tools.register`/`defineToo
 跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token/secret）** 发布这一个包。
 
 ```powershell
-git tag dsh-hiss-plugins@4.0.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@4.0.0
+git tag dsh-hiss-plugins@4.1.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@4.1.0
 ```
 
 tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败
-（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@4.0.0`）。
+（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@4.1.0`）。
 
 **首次使用前**，在 npmjs.com 上为 `dsh-hiss-plugins` 配置 trusted publisher：
 Package → Settings → Trusted Publisher → GitHub Actions，填组织 `hilariouhiss`、仓库 `dsh-hiss-plugins`、

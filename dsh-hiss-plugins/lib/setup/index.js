@@ -1,0 +1,210 @@
+import { homedir } from "node:os";
+import { dispatch } from "./actions.js";
+import { planInits } from "./plan.js";
+import { readSettings, settingsPath, writeSettings } from "./settings.js";
+import { applyRulesPrompt, dispatchRules, readRulesSync, rulesPath, writeRules } from "./rules.js";
+
+/**
+ * Bundle-level setup: the plugin-owned rules store and system-prompt sections,
+ * the settings route the settings page and rules editors call, and the optional
+ * automatic project initialization it enables.
+ *
+ * Initialization is opt-in per switch, runs once per project per process, and
+ * never blocks a session: the `agent/created` listener only plans and starts a
+ * background command. The init commands use the project directory as their
+ * workdir and inherit the session's sandbox policy, so a read-only session
+ * never writes; the plugin itself installs nothing.
+ *
+ * @module dsh-hiss-plugins/setup
+ */
+
+/** The same-origin route the browser half calls. */
+export const SETTINGS_ROUTE = "/hiss-plugins/settings";
+
+/** A request larger than this is not a switch or rule edit. */
+const BODY_LIMIT = 4 * 1024 * 1024;
+
+/** How long one initialization may run before the executor cuts it short. */
+const INIT_TIMEOUT_MS = 10 * 60 * 1000;
+
+/** Readable text for anything a rejected promise throws. */
+function message(error) {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Mount the rules prompt sections, the settings route and the automatic
+ * initialization, each when the profile has the services it needs.
+ * @param {import("@deepseek-ai/cordis").Context} ctx - host context.
+ * @param {object} [options] - test seams.
+ * @param {string} [options.settingsPath] - the settings document to read and write.
+ * @param {string} [options.rulesPath] - the rules store to read and write.
+ */
+export function applySetup(ctx, options = {}) {
+	const path = options.settingsPath ?? settingsPath(homedir());
+	const rulesFile = options.rulesPath ?? rulesPath(homedir());
+	const rules = { current: readRulesSync(rulesFile) };
+	applyRulesPrompt(ctx, () => rules.current);
+	registerSettingsRoute(ctx, path, {
+		storePath: rulesFile,
+		getRules: () => rules.current,
+		saveRules: async (next) => {
+			await writeRules(rulesFile, next);
+			rules.current = next;
+		},
+		workspaceRegistry: () => serviceOf(ctx, "workspaceRegistry"),
+	});
+	registerAutoInit(ctx, path);
+}
+
+/** A host service when this profile has one, without requiring it. */
+function serviceOf(ctx, key) {
+	return typeof ctx.get === "function" ? ctx.get(key) : ctx[key];
+}
+
+/** Answer one request with JSON. */
+function respond(response, status, answer) {
+	response.writeHead(status, { "content-type": "application/json; charset=utf-8" });
+	response.end(JSON.stringify(answer));
+}
+
+/**
+ * Serve one settings request: read the body, hand it to the dispatcher, write its answer.
+ * The route is same-origin only (the host's own authorization still applies); a
+ * body over the limit is refused unread.
+ * @param {string} path - the settings document.
+ * @param {import("node:http").IncomingMessage} request - the request.
+ * @param {import("node:http").ServerResponse} response - the response.
+ * @param {object} [rules] - the rules store, dispatcher dependencies and workspace lookup.
+ * @returns {Promise<void>}
+ */
+async function serveSettings(path, request, response, rules) {
+	if (request.method !== "POST") {
+		respond(response, 405, { ok: false, error: { code: "method-not-allowed", message: "POST only" } });
+		return;
+	}
+	let size = 0;
+	const chunks = [];
+	for await (const chunk of request) {
+		size += chunk.length;
+		if (size > BODY_LIMIT) {
+			respond(response, 413, { ok: false, error: { code: "too-large", message: "body over " + String(BODY_LIMIT) + " bytes" } });
+			return;
+		}
+		chunks.push(chunk);
+	}
+	let body;
+	try {
+		body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+	} catch (error) {
+		respond(response, 400, { ok: false, error: { code: "invalid-body", message: message(error) } });
+		return;
+	}
+	let answer;
+	try {
+		if (body?.action === "read-rules" || body?.action === "write-rules") {
+			if (rules === undefined) {
+				respond(response, 500, { ok: false, error: { code: "rules-unavailable", message: "this profile has no rules store" } });
+				return;
+			}
+			answer = await dispatchRules(body, rules);
+		} else {
+			answer = await dispatch(body, {
+				read: () => readSettings(path),
+				write: (next) => writeSettings(path, next),
+			});
+		}
+	} catch (error) {
+		respond(response, 500, { ok: false, error: { code: "internal", message: message(error) } });
+		return;
+	}
+	respond(response, 200, answer);
+}
+
+/** Mount the settings route when this profile has a Web server; other profiles lose only the page. */
+function registerSettingsRoute(ctx, path, rules) {
+	if (typeof ctx.inject !== "function") return;
+	ctx.inject(["webServer"], (serverCtx) => {
+		const webServer = serverCtx.webServer;
+		if (webServer === undefined || typeof webServer.register !== "function" || typeof serverCtx.effect !== "function") return;
+		serverCtx.effect(() => webServer.register({
+			kind: "exact",
+			path: SETTINGS_ROUTE,
+			handler: (request, response) => serveSettings(path, request, response, rules),
+		}), "hiss-plugins.settings");
+	});
+}
+
+/**
+ * Run the planned initializations for a session whose project lacks an artifact.
+ * @param {object} autoCtx - context carrying `shell`, `sandboxPolicy` and `logger`.
+ * @param {object} agent - the live agent whose session directory is initialized.
+ * @param {{ key: string, root: string, command: string }} plan - one planned run.
+ * @param {Set<AbortController>} controllers - live runs, aborted when the row unloads.
+ * @returns {Promise<void>}
+ */
+async function runInit(autoCtx, agent, plan, controllers) {
+	try {
+		const policy = autoCtx.sandboxPolicy.resolve({ session: agent.session });
+		if (policy?.mode === "read-only") {
+			autoCtx.logger?.info?.("dsh-hiss-plugins: skipped " + plan.key + " initialization in a read-only session");
+			return;
+		}
+		const controller = new AbortController();
+		controllers.add(controller);
+		try {
+			const spec = autoCtx.shell.resolve({
+				command: plan.command,
+				workdir: plan.root,
+				timeoutMs: INIT_TIMEOUT_MS,
+				signal: controller.signal,
+				...(policy === undefined ? {} : { sandboxPolicy: policy }),
+			});
+			const result = await (await autoCtx.shell.execute(spec)).result();
+			if (result.timedOut) autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization timed out in " + plan.root);
+			else if (result.aborted) autoCtx.logger?.info?.("dsh-hiss-plugins: " + plan.key + " initialization was cancelled");
+			else if (result.exitCode !== 0) autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization failed in " + plan.root + " (exit " + String(result.exitCode) + "): " + (result.stderr?.text ?? ""));
+			else autoCtx.logger?.info?.("dsh-hiss-plugins: initialized " + plan.key + " in " + plan.root);
+		} finally {
+			controllers.delete(controller);
+		}
+	} catch (error) {
+		autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization failed in " + plan.root + ": " + message(error));
+	}
+}
+
+/** Run one project's initializations in the background when a session opens. */
+function registerAutoInit(ctx, path) {
+	if (typeof ctx.inject !== "function") return;
+	ctx.inject(["agents", "shell", "sandboxPolicy"], (autoCtx) => {
+		const started = new Set();
+		const controllers = new Set();
+		const onCreated = ({ agent }) => {
+			const cwd = agent?.session?.header?.cwd;
+			if (typeof cwd !== "string" || cwd.length === 0) return;
+			// The host awaits this listener before creation resolves, so plan and start
+			// in a detached task: an index build must never stall a session.
+			void (async () => {
+				try {
+					const settings = await readSettings(path);
+					for (const plan of planInits({ cwd, settings })) {
+						const key = plan.root + "\u0000" + plan.key;
+						if (started.has(key)) continue;
+						started.add(key);
+						void runInit(autoCtx, agent, plan, controllers);
+					}
+				} catch (error) {
+					autoCtx.logger?.warn?.("dsh-hiss-plugins: automatic initialization planning failed: " + message(error));
+				}
+			})();
+		};
+		autoCtx.on("agent/created", onCreated);
+		if (typeof autoCtx.effect === "function") {
+			autoCtx.effect(() => () => {
+				for (const controller of controllers) controller.abort();
+			}, "hiss-plugins.auto-init");
+		}
+	});
+}
+
+export { serveSettings };

@@ -1,25 +1,28 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**，把五个功能装在一个包里：**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**extend**（宿主扩展命令：`/init` 写 `AGENTS.md`、`/fix` 先查根因再修、`/feat` 先出方案再实现）。五个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。
+一个 DeepSeek Harness **bundle 插件**，把六个功能装在一个包里：**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**extend**（宿主扩展命令：`/init` 写 `AGENTS.md`、`/fix` 先查根因再修、`/feat` 先出方案再实现）、**openspec**（检测宿主 `openspec` CLI，把规格驱动流程接进会话）。六个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。载体行另有两个自动初始化设置（在 **Settings 页**的 `dsh-hiss-plugins` 里编辑），以及插件自持的全局/项目规则（左侧边栏“全局设定”与 workspace 菜单“项目设定”），规则作为 system prompt 注入，不写入 `AGENTS.md`。
 
 安装后对 `web`、`headless` 等任意 profile 的**所有 preset、所有会话**生效。
 
-## 六条行与五个开关
+## 七条行与六个开关
 
-`cordis.patch.yml` 只做一件事：`insert` 六条**顶层行**。宿主用 `name`（模块说明符）解析模块，用 `id` 记住开关状态。
+`cordis.patch.yml` 只做一件事：`insert` 七条**顶层行**。宿主用 `name`（模块说明符）解析模块，用 `id` 记住开关状态。
 
 | 行 id | 模块 | 作用 | 默认 |
 |---|---|---|---|
-| `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体行：空的 host 半，只为让浏览器半（`lib/client.js`，即管理标签）被送出 | 开 |
+| `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体行：让浏览器半（管理标签 + 设置页）被送出，并执行两个自动初始化设置 | 开 |
 | `dsh-hiss-plugins-project-mcp` | `dsh-hiss-plugins/project-mcp` | 读会话项目根的 `.mcp.json`，把其中的 MCP server 挂进该 agent 自己的 scope | 开 |
 | `dsh-hiss-plugins-gitbash` | `dsh-hiss-plugins/gitbash` | Windows 上接入 Git Bash：提供 `ctx.shell` + 宿主 `bash` 工具 | 非 Windows 关 |
 | `dsh-hiss-plugins-superpowers` | `dsh-hiss-plugins/superpowers` | superpowers 技能常驻引导：任何回复前先检查有没有适用的技能，有就先加载（技能集本身由 DSH 原生发现） | 开 |
 | `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | ponytail 采纳提示（随等级变化）+ 宿主 `/ponytail` 等级命令 | 开 |
 | `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | 宿主扩展命令：`/init`、`/fix`、`/feat` 共用一个开关 | 开 |
+| `dsh-hiss-plugins-openspec` | `dsh-hiss-plugins/openspec` | OpenSpec 常驻引导 + `/openspec` 命令；用宿主已安装的 `openspec` CLI，未安装则提醒 | 开 |
 
-**五条功能行就是 Plugins 页里那五个开关。** 载体行不在标签的开关列表里 —— 它是空的 host 半，但只有它在，浏览器半才会被送进页面；关掉它，管理标签本身就没了。
+**六条功能行就是 Plugins 页里那六个开关。** 载体行不在标签的开关列表里 —— 它让浏览器半被送进页面并执行自动初始化设置；关掉它，管理标签、设置页和自动初始化都会消失。
 
 **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；CodeGraph 的 MCP server 改为在 profile 的 `mcp-manager` 里声明（`codegraph serve --mcp`），由 `/mcp` 全局栏和 Connectors 管理。
+
+**4.1.0 起** 新增 `openspec` 功能行，载体行新增两个设置（自动执行 `openspec init` 与 `codegraph init`，默认都关）；旧 `@hilariouhiss/dsh-openspec` 包不再需要，`openspec` 的 workflow 由宿主 CLI 与项目自己的 `.agents/skills` 提供。
 
 **4.0.0 起** init 与 fix 合并为 `extend`（`/init`、`/fix`、`/feat` 共用一个开关）；旧的 `dsh-hiss-plugins-init` / `-fix` 行与 `./init` / `./fix` 导出子路径已移除。升级前若在 Plugins 页关过 init 或 fix，profile 的 `cordis.patch.yml` 里会留下指向旧行的 `{ id: dsh-hiss-plugins-init|dsh-hiss-plugins-fix, disabled: … }` 覆盖：删掉它（否则启动时有一条 `patch: entry … not found` 警告），三条命令会随 `dsh-hiss-plugins-extend` 回到开启；若仍要保持关闭，改为关掉 `dsh-hiss-plugins-extend`。
 
@@ -33,7 +36,7 @@
 - 宿主把 `{ id: <行 id>, disabled: <bool> }` 覆盖写进 **profile 自己的** `cordis.patch.yml`（保留注释、原子写）—— 只影响这个 profile，不动包内的 `cordis.patch.yml`，所以升级/重装不会丢开关。
 - **带 HMR 的 profile 立即生效**（远程结果 `application: "applied"`）；**没有 HMR 的 profile 返回 `application: "restart-required"`（`restartReason: "no-hmr"`），重启 dsh 才生效**。
 - 行不可开关时，`listPlugins()` 会给出 `readOnlyReason`：`unaddressable`（不是顶层行 / 名字对不上）或 `management-required`（插件管理器自己的行或受保护模块）。
-- 关掉一条功能行只是让那条行不激活：另外五条行不受影响，管理标签仍在（载体行开着）。
+- 关掉一条功能行只是让那条行不激活：另外六条行不受影响，管理标签仍在（载体行开着）。
 
 ## 安装 / 卸载
 
@@ -42,7 +45,7 @@ dsh plugin --profile web add dsh-hiss-plugins
 # 或从本仓 checkout：dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
-把 `web` 换成你的 profile 名（例如 `headless`），然后**重启 dsh**。`dsh plugin` 会把本包装进 profile 的 `node_modules`；因为 `package.json` 声明了 `dsh.bundle.patch`，profile 的 bundle 列表会自动追加 `dsh-hiss-plugins`，重启后六条行一起激活。
+把 `web` 换成你的 profile 名（例如 `headless`），然后**重启 dsh**。`dsh plugin` 会把本包装进 profile 的 `node_modules`；因为 `package.json` 声明了 `dsh.bundle.patch`，profile 的 bundle 列表会自动追加 `dsh-hiss-plugins`，重启后七条行一起激活。
 
 ```powershell
 dsh plugin --profile web remove dsh-hiss-plugins
@@ -52,7 +55,7 @@ dsh plugin --profile web remove dsh-hiss-plugins
 
 ## 管理标签（浏览器半）
 
-Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签，列出上面五条功能行与它们的开关。
+Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签，列出上面六条功能行与它们的开关。Settings 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置。浏览器半还注册左侧边栏的 **“全局设定”** global panel，以及 workspace 菜单里的 **“项目设定”** 动作与弹窗。
 
 - 浏览器半是 **`lib/client.js`** —— 手写的 lazy-CJS bundle，没有构建步骤：`window.__ModuleLoader__.load({ id: "dsh-hiss-plugins", factory })` 只注册工厂，模块体（slot 注册、locale 字典）在首次被 require 时执行。`id` 必须逐字等于包名（客户端图里的行 id 就是包名）。
 - `package.json` 里 `dsh.client.platform = "web"`、`exports["./client"]` 指向 `lib/client.js`；客户端模块系统按 Loader 行扫描，**只有本包有行挂载，这个文件才会被送进浏览器**。
@@ -284,6 +287,41 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 
 验证：`/init` 在任意项目里读仓库并写出 `AGENTS.md`；`/fix` 先给根因报告且不修改文件，回复“修吧”后才修；`/feat` 先给方案与验收标准且不修改文件，回复“按这个做”后才实现并跑检查。
 
+## 功能：openspec（宿主 CLI 集成）
+
+把 OpenSpec 的规格驱动流程接进会话，但**不内置任何 OpenSpec 内容**：workflow 与技能文件都在宿主机上 —— `openspec` CLI 由用户自己安装，项目里 `openspec init --tools dsh` 生成的 `openspec-*` 技能由 DSH 原生发现（项目的 `.dsh/skills` 与 `.agents/skills` 都在扫描范围内）。
+
+- **常驻提示段** `openspec:adoption`（`order: 5`）：检测宿主 PATH 上的 `openspec`。装了就告诉模型在规格/改动类工作前使用它 —— 有 `openspec-*` 技能就用 `skill` 工具加载，否则用 bash 跑 `openspec instructions --json` 并照做；`openspec list --json` / `status --all --json` / `validate` 查状态。没装则明确说“不可用”，并要求模型提醒用户自己安装、绝不代装。
+- **`/openspec [<request>]` 命令**：未装时返回安装提醒（`npm install -g @fission-ai/openspec@latest`），不注入任何消息；已装时经 `agent.followup(createUserMessage(...))` 交一条非 user 来源的指令（聊天里折叠成 notice），带请求原文与 CLI 路径，让模型先 `openspec context --json` 判断项目有没有 `openspec/` 根，没有就先问、不要擅自 `openspec init`。命令**每次调用都重新检测** PATH，所以 DSH 启动后新装的 CLI 也能用。
+- 插件不 spawn 任何进程、不下载、不安装、不升级、不代跑 `openspec init`；检测用 `statSync` 走 PATH（Windows 认 `PATHEXT` 里的 `.cmd/.exe`），纯逻辑在 `lib/openspec/detect.js`，文案在 `lib/openspec/prompt.js`，接缝在 `lib/openspec/index.js`。
+- 项目跑过 `openspec init` 后，输入框里敲 `/` 会看到两条 `openspec`：本插件的宿主命令（启动流程、未装提醒）与 OpenSpec 原生的 `openspec` 技能（加载技能正文）—— 与 `/ponytail` 的现状一致。
+
+前置要求：全局安装 OpenSpec CLI（`npm i -g @fission-ai/openspec`）；想用原生技能时，在项目里跑一次 `openspec init --tools dsh`。
+
+验证：已装 CLI 时 `/openspec 给登录页加个表单` 会让模型先查 `openspec context --json`；把 PATH 里的 CLI 去掉后，提示段与 `/openspec` 都改成安装提醒。
+
+## 设置：自动初始化（载体行）
+
+载体行有两个开关，保存在 `~/.dsh/hiss-plugins.json`：
+
+- **自动初始化 OpenSpec**：新会话打开的项目没有 `openspec/` 时，后台执行 `openspec init --tools dsh --no-animation --scope project`（写入 `openspec/` 与 `.agents/skills/`）。
+- **自动初始化 CodeGraph**：项目没有 `.codegraph/` 时，后台执行 `codegraph init -y` 构建索引（可能耗时）。
+
+行为：两个开关默认都关；每个项目每个进程只尝试一次；在 `agent/created` 里只做计划，命令在后台跑，**不阻塞会话创建**；用会话自己的沙箱策略执行（只读会话直接跳过），失败只写日志。设置页是浏览器半注册的 `settings.section`（Settings 页里的 `dsh-hiss-plugins` 一节，也出现在本包的 bundle 页），读写走同源 `POST /hiss-plugins/settings`；宿主侧在 `lib/setup/`，纯逻辑（`settings.js`、`plan.js`、`actions.js`、`rules.js`）可离线测试。
+
+前置要求：Web 服务器（没有 `webServer` 时设置页不可用，自动初始化照常）；`openspec` / `codegraph` 各自要求 CLI 在宿主 PATH 上（设置不会替你安装）。
+
+## 全局与项目规则（system prompt）
+
+规则由插件自己保存，不读写 `AGENTS.md`：
+
+- **全局设定**：左侧边栏新增的 global panel（`main` + `sidebar.panellist`），编辑一条全局规则。
+- **项目设定**：workspace 右键/省略号菜单里的 `项目设定` 项，打开 `shell.overlay` 弹窗，编辑该 workspace 的项目规则。
+- **存储**：`~/.dsh/hiss-rules.json`，`{ "global": "...", "projects": { "<canonical workspace path>": "..." } }`；原子写；单条规则上限 1 MiB。
+- **注入**：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`。project 文本按 session 的 `header.cwd` 匹配最长 workspace 路径。
+- **生效**：store 常驻内存，路由保存后下一次 prompt assembly 读到新文本；不需要重启。
+- **边界**：项目规则只对已注册 workspace 的 session 生效；store 在用户 home，不随仓库分发；手改 store 不热重载；两窗口保存以后写为准；原生 `AGENTS.md` 仍由 DSH 加载，和插件规则并存。
+
 ## 开发与测试
 
 ```powershell
@@ -294,26 +332,28 @@ pnpm test      # 在包目录内也可：node --test-isolation=none --test
 结构：
 
 ```text
-package.json          六条行的 bundle 声明（dsh.bundle.patch）+ 浏览器半声明（dsh.client）+ exports/files
-cordis.patch.yml      六条顶层行（载体 + 五个功能）
-lib/index.js          载体行：空 host 半
-lib/client.js         浏览器半：Plugins 页管理标签（手写 lazy-CJS，无构建步骤）
+package.json          七条行的 bundle 声明（dsh.bundle.patch）+ 浏览器半声明（dsh.client）+ exports/files
+cordis.patch.yml      七条顶层行（载体 + 六个功能）
+lib/index.js          载体行：挂 setup（规则 store/prompt、设置路由、自动初始化）
+lib/client.js         浏览器半：Plugins 页管理标签、Settings 页、全局设定 panel、项目设定弹窗（手写 lazy-CJS，无构建步骤）
 lib/project-mcp/      lib/config.js 纯逻辑（无宿主依赖）+ lib/index.js 接线
 lib/gitbash/          lib/resolve.js 纯逻辑 + lib/gitbash-executor.js 执行器 + lib/index.js 组合根
 lib/superpowers/      常驻引导提示词段（只注册 systemPrompt 段，不导入宿主包）
 lib/ponytail/         lib/mode.js 纯逻辑（等级解析与默认值）+ lib/index.js 提示词段与 /ponytail 命令
 lib/extend/           lib/*-prompt.js 纯逻辑（/init、/fix、/feat 指令正文）+ lib/index.js 命令接缝
-locale/*.json         管理标签的文案字典
-test/                 node:test：<feature>/ 五个目录 + manifest / patch / client 三个契约测试
+lib/openspec/         lib/detect.js 纯逻辑（PATH/PATHEXT 查找）+ lib/prompt.js 纯逻辑（引导与指令正文）+ lib/index.js 命令接缝
+lib/setup/            lib/rules.js 纯逻辑（规则 store、路径匹配、prompt 文本与分发）+ lib/settings.js 纯逻辑（开关文档）+ lib/plan.js 纯逻辑（项目根与初始化计划）+ lib/actions.js 纯逻辑（设置路由分发）+ lib/index.js 接线（规则 prompt/路由、设置路由 + 自动初始化）
+locale/*.json         管理标签与设置页的文案字典
+test/                 node:test：<feature>/ 六个目录 + setup/（含 rules）+ manifest / patch / client 三个契约测试
 ```
 
-`lib/project-mcp/config.js`、`lib/gitbash/resolve.js`、`lib/ponytail/mode.js`、`lib/extend/init-prompt.js`、`lib/extend/fix-prompt.js` 与 `lib/extend/feat-prompt.js` 刻意不导入任何宿主包，所以这些纯逻辑分支可以在没有 dsh 安装的环境里完整跑测试；宿主接缝由各功能的 `index.js` 承担。浏览器半用 fake `window.__ModuleLoader__` + fake `ctx` 测注册与远程调用，不启动浏览器。测试全部离线，不联网、不依赖外部 CLI。
+`lib/project-mcp/config.js`、`lib/gitbash/resolve.js`、`lib/ponytail/mode.js`、`lib/extend/init-prompt.js`、`lib/extend/fix-prompt.js`、`lib/extend/feat-prompt.js` 与 `lib/setup/rules.js` 刻意不导入任何宿主包，所以这些纯逻辑分支可以在没有 dsh 安装的环境里完整跑测试；宿主接缝由各功能的 `index.js` 承担。浏览器半用 fake `window.__ModuleLoader__` + fake `ctx` 测注册与远程调用，不启动浏览器。测试全部离线，不联网、不依赖外部 CLI。
 
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@4.0.0        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@4.0.0
+git tag dsh-hiss-plugins@4.1.0        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@4.1.0
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。

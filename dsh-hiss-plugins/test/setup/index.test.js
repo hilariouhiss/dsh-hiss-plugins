@@ -1,0 +1,310 @@
+/**
+ * The setup row's contract: the settings route the browser page calls and the
+ * automatic initialization a new session may trigger. The fake host is narrow on
+ * purpose — the seam must not depend on services the profile may lack.
+ * @module dsh-hiss-plugins/test/setup
+ */
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { SETTINGS_ROUTE, applySetup, serveSettings } from "../../lib/setup/index.js";
+import { GLOBAL_SECTION, PROJECT_SECTION, readRulesSync, writeRules } from "../../lib/setup/rules.js";
+import { INIT_COMMANDS } from "../../lib/setup/plan.js";
+import { writeSettings } from "../../lib/setup/settings.js";
+
+const dirs = [];
+function workspace() {
+	const dir = mkdtempSync(join(tmpdir(), "hiss-setup-host-"));
+	dirs.push(dir);
+	return dir;
+}
+test.after(() => {
+	for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
+});
+
+/** A fake request carrying one JSON body. */
+function fakeRequest(body, method = "POST") {
+	return {
+		method,
+		async *[Symbol.asyncIterator]() {
+			yield Buffer.from(body);
+		},
+	};
+}
+
+/** A fake response that records its status and body. */
+function fakeResponse() {
+	const out = { status: 0, body: "" };
+	return {
+		out,
+		writeHead(status) {
+			out.status = status;
+		},
+		end(text) {
+			out.body = text;
+		},
+	};
+}
+
+/** Wait for a detached task to reach a condition. */
+async function until(predicate) {
+	for (let index = 0; index < 100; index += 1) {
+		if (predicate()) return;
+		await new Promise((resolve) => setTimeout(resolve, 10));
+	}
+	throw new Error("the detached initialization never settled");
+}
+
+/** A fake host plus the calls it recorded. */
+function makeContext(options = {}) {
+	const calls = { routes: [], effects: [], listeners: [], specs: [], policies: [], logs: [], executed: 0, sections: [] };
+	const ctx = {
+		logger: {
+			info: (text) => calls.logs.push(text),
+			warn: (text) => calls.logs.push(text),
+			error: (text) => calls.logs.push(text),
+		},
+		effect(callback, name) {
+			calls.effects.push(name);
+			return callback();
+		},
+		on(event, listener) {
+			calls.listeners.push({ event, listener });
+			return () => {};
+		},
+		inject(services, callback) {
+			calls.injected = (calls.injected ?? []).concat(services.join(","));
+			return callback(ctx);
+		},
+		webServer: {
+			register(route) {
+				calls.routes.push(route);
+				return () => {};
+			},
+		},
+		shell: {
+			resolve(spec) {
+				calls.specs.push(spec);
+				return spec;
+			},
+			async execute() {
+				calls.executed += 1;
+				return { result: async () => options.result ?? { exitCode: 0, timedOut: false, aborted: false, stderr: { text: "" } } };
+			},
+		},
+		sandboxPolicy: {
+			resolve(request) {
+				calls.policies.push(request);
+				return options.policy ?? { mode: "workspace-write", workspaceRoot: "/workspace" };
+			},
+		},
+		systemPrompt: {
+			section(definition) {
+				calls.sections.push(definition);
+				return () => {};
+			},
+		},
+		workspaceRegistry: options.workspaceRegistry ?? { get() { return undefined; } },
+	};
+	return { calls, ctx };
+}
+
+/** One project directory with a .git marker and a nested source directory. */
+function project() {
+	const root = workspace();
+	mkdirSync(join(root, ".git"));
+	mkdirSync(join(root, "src"));
+	return { root, cwd: join(root, "src") };
+}
+
+/** Apply setup with an isolated rules store, so tests never read the real home. */
+function applyWithRules(ctx, options = {}) {
+	return applySetup(ctx, { rulesPath: join(workspace(), "rules.json"), ...options });
+}
+
+/** The agent shape the event carries. */
+function agentAt(cwd) {
+	return { session: { header: { cwd } } };
+}
+
+test("the settings route is registered on the web server", () => {
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json") });
+	assert.equal(calls.routes.length, 1);
+	assert.equal(calls.routes[0].kind, "exact");
+	assert.equal(calls.routes[0].path, SETTINGS_ROUTE);
+	assert.equal(typeof calls.routes[0].handler, "function");
+});
+
+test("a profile without the optional services still loads", () => {
+	assert.doesNotThrow(() => applyWithRules({}));
+	const { ctx } = makeContext();
+	ctx.inject = undefined;
+	assert.doesNotThrow(() => applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json") }));
+});
+
+test("the route reads and writes the settings document", async () => {
+	const path = join(workspace(), "settings.json");
+	const read = fakeResponse();
+	await serveSettings(path, fakeRequest('{"action":"read"}'), read);
+	assert.equal(read.out.status, 200);
+	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { autoInitOpenspec: false, autoInitCodegraph: false } });
+
+	const write = fakeResponse();
+	await serveSettings(path, fakeRequest('{"action":"set","key":"autoInitOpenspec","value":true}'), write);
+	assert.equal(write.out.status, 200);
+	assert.equal(JSON.parse(write.out.body).ok, true);
+	assert.equal(JSON.parse(readFileSync(path, "utf8")).autoInitOpenspec, true);
+});
+
+test("the route refuses a non-POST method and a malformed body", async () => {
+	const path = join(workspace(), "settings.json");
+	const wrongMethod = fakeResponse();
+	await serveSettings(path, fakeRequest("", "GET"), wrongMethod);
+	assert.equal(wrongMethod.out.status, 405);
+	const malformed = fakeResponse();
+	await serveSettings(path, fakeRequest("{not json"), malformed);
+	assert.equal(malformed.out.status, 400);
+});
+
+test("a missing session directory never starts an initialization", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: true });
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	const created = calls.listeners.find((entry) => entry.event === "agent/created");
+	assert.ok(created !== undefined);
+	created.listener({ agent: { session: {} } });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(calls.specs.length, 0);
+});
+
+test("an enabled switch initializes a missing artifact once per project", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	const { root, cwd } = project();
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	const created = calls.listeners.find((entry) => entry.event === "agent/created");
+	created.listener({ agent: agentAt(cwd) });
+	await until(() => calls.specs.length > 0);
+	assert.equal(calls.specs.length, 1);
+	assert.equal(calls.specs[0].command, INIT_COMMANDS.openspec);
+	assert.equal(calls.specs[0].workdir, root);
+	assert.deepEqual(calls.policies[0].session, agentAt(cwd).session);
+	assert.equal(calls.specs[0].sandboxPolicy.mode, "workspace-write");
+	assert.equal(calls.executed, 1);
+
+	created.listener({ agent: agentAt(cwd) });
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.equal(calls.specs.length, 1, "the same project is initialized once per process");
+	assert.ok(calls.logs.some((line) => line.includes("initialized")));
+});
+
+test("a switched-off setting, an existing artifact and a read-only session start nothing", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: false, autoInitCodegraph: false });
+	const off = makeContext();
+	applyWithRules(off.ctx, { settingsPath: path });
+	off.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(off.calls.specs.length, 0, "both switches off");
+
+	const initialized = project();
+	mkdirSync(join(initialized.root, "openspec"));
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	const present = makeContext();
+	applyWithRules(present.ctx, { settingsPath: path });
+	present.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(initialized.cwd) });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(present.calls.specs.length, 0, "the artifact already exists");
+
+	const readOnly = makeContext({ policy: { mode: "read-only", workspaceRoot: "/workspace" } });
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	applyWithRules(readOnly.ctx, { settingsPath: path });
+	readOnly.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(readOnly.calls.policies.length, 1);
+	assert.equal(readOnly.calls.executed, 0, "a read-only session never writes");
+});
+
+test("the codegraph switch runs the index command", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: false, autoInitCodegraph: true });
+	const { root, cwd } = project();
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
+	await until(() => calls.specs.length > 0);
+	assert.equal(calls.specs[0].command, INIT_COMMANDS.codegraph);
+	assert.equal(calls.specs[0].workdir, root);
+});
+
+test("a failing initialization is logged, never thrown", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	const { calls, ctx } = makeContext({ result: { exitCode: 1, timedOut: false, aborted: false, stderr: { text: "boom" } } });
+	applyWithRules(ctx, { settingsPath: path });
+	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
+	await until(() => calls.executed > 0);
+	assert.ok(calls.logs.some((line) => line.includes("failed") && line.includes("boom")));
+});
+test("the rules prompt sections carry the store and update after a save", async () => {
+	const settings = join(workspace(), "settings.json");
+	const rulesFile = join(workspace(), "rules.json");
+	const root = resolve("/repo");
+	await writeRules(rulesFile, { global: "global rule", projects: { [root]: "project rule" } });
+	const { calls, ctx } = makeContext({
+		workspaceRegistry: { get(id) { return id === "w1" ? { id: "w1", title: "Repo", path: root } : undefined; } },
+	});
+	applyWithRules(ctx, { settingsPath: settings, rulesPath: rulesFile });
+	assert.deepEqual(calls.sections.map((section) => section.name), [GLOBAL_SECTION, PROJECT_SECTION]);
+	assert.deepEqual(calls.sections.map((section) => section.order), [6, 7]);
+	assert.deepEqual(calls.sections.map((section) => section.interpolate), [false, false]);
+	assert.match(calls.sections[0].text(), /global rule/u);
+	assert.match(calls.sections[1].text({ session: { header: { cwd: join(root, "src") } } }), /project rule/u);
+	const response = fakeResponse();
+	await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "global", content: "new global" })), response);
+	assert.equal(response.out.status, 200);
+	assert.match(calls.sections[0].text(), /new global/u);
+});
+
+test("the settings route reads and writes plugin rules", async () => {
+	const rulesFile = join(workspace(), "rules.json");
+	const root = resolve("/repo");
+	const { calls, ctx } = makeContext({
+		workspaceRegistry: { get(id) { return id === "w1" ? { id: "w1", title: "Repo", path: root } : undefined; } },
+	});
+	applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json"), rulesPath: rulesFile });
+	const handler = calls.routes[0].handler;
+	const initial = fakeResponse();
+	await handler(fakeRequest(JSON.stringify({ action: "read-rules", scope: "global" })), initial);
+	assert.deepEqual(JSON.parse(initial.out.body), {
+		ok: true,
+		value: { scope: "global", content: "", exists: false, storePath: rulesFile },
+	});
+	const globalWrite = fakeResponse();
+	await handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "global", content: "global" })), globalWrite);
+	assert.equal(JSON.parse(globalWrite.out.body).ok, true);
+	assert.equal(readRulesSync(rulesFile).global, "global");
+	const projectWrite = fakeResponse();
+	await handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "project", workspaceId: "w1", content: "project" })), projectWrite);
+	assert.equal(JSON.parse(projectWrite.out.body).value.workspace.path, root);
+	assert.equal(readRulesSync(rulesFile).projects[root], "project");
+	const projectRead = fakeResponse();
+	await handler(fakeRequest(JSON.stringify({ action: "read-rules", scope: "project", workspaceId: "w1" })), projectRead);
+	assert.equal(JSON.parse(projectRead.out.body).value.content, "project");
+});
+
+test("an unknown workspace is refused without touching the store", async () => {
+	const rulesFile = join(workspace(), "rules.json");
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json"), rulesPath: rulesFile });
+	const response = fakeResponse();
+	await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "project", workspaceId: "missing", content: "x" })), response);
+	assert.equal(JSON.parse(response.out.body).ok, false);
+	assert.equal(JSON.parse(response.out.body).error.code, "workspace-not-found");
+	assert.deepEqual(readRulesSync(rulesFile), { global: "", projects: {} });
+});

@@ -14,8 +14,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ID = "dsh-hiss-plugins";
 /** Dictionary namespace the tab registers and binds. */
 const NS = "hissPlugins";
-/** The five feature rows the tab manages, in the order it lists them. */
-const FEATURE_KEYS = ["project-mcp", "gitbash", "superpowers", "ponytail", "extend"];
+/** The six feature rows the tab manages, in the order it lists them. */
+const FEATURE_KEYS = ["project-mcp", "gitbash", "superpowers", "ponytail", "extend", "openspec"];
 /** Refusal codes the page explains in its own words. */
 const READ_ONLY_CODES = ["management-required", "unaddressable"];
 
@@ -60,6 +60,7 @@ const ROWS = [
 	{ entryId: "hiss-project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, enabled: true, fiberPhase: "active", readOnlyReason: "unaddressable" },
 	{ entryId: "hiss-ponytail", moduleName: `${PACKAGE_ID}/ponytail`, enabled: false, fiberPhase: "pending", patchId: "dsh-hiss-plugins-ponytail" },
 	{ entryId: "hiss-extend", moduleName: `${PACKAGE_ID}/extend`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-extend" },
+	{ entryId: "hiss-openspec", moduleName: `${PACKAGE_ID}/openspec`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-openspec" },
 ];
 
 /** What those rows must become: this package's five features, in the tab's fixed order. */
@@ -69,6 +70,7 @@ const MAPPED = [
 	{ entryId: "hiss-superpowers", key: "superpowers", enabled: true, toggleable: true, reason: undefined },
 	{ entryId: "hiss-ponytail", key: "ponytail", enabled: false, toggleable: true, reason: undefined },
 	{ entryId: "hiss-extend", key: "extend", enabled: true, toggleable: true, reason: undefined },
+	{ entryId: "hiss-openspec", key: "openspec", enabled: true, toggleable: true, reason: undefined },
 ];
 
 /** A successful read answer. */
@@ -92,7 +94,7 @@ function changeOk(application = "applied", error = undefined) {
 function applyBundle(options = {}) {
 	const list = options.list ?? (() => listOk());
 	const setEnabled = options.setEnabled ?? (() => changeOk());
-	const calls = { effects: [], injected: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null, decorations: [] };
+	const calls = { effects: [], injected: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null, decorations: [], menuContributions: [] };
 	const manager = {
 		async listPlugins() {
 			calls.listed += 1;
@@ -155,6 +157,12 @@ function applyBundle(options = {}) {
 				return () => {};
 			},
 		},
+		contextMenus: {
+			register(contribution) {
+				calls.menuContributions.push(contribution);
+				return () => {};
+			},
+		},
 		logger: { error() {}, warn() {}, info() {} },
 	};
 	const exported = loadBundle();
@@ -173,11 +181,34 @@ function faceOf(calls) {
 	return registration.inject();
 }
 
+/** The bundle settings page registration. */
+function settingsOf(calls) {
+	return calls.registered.find((entry) => entry.registration.name === "settings.section");
+}
+
+/** The global settings main panel registration. */
+function mainOf(calls) {
+	return calls.registered.find((entry) => entry.registration.name === "main");
+}
+
+/** The global settings sidebar row registration. */
+function panelRowOf(calls) {
+	return calls.registered.find((entry) => entry.registration.name === "sidebar.panellist");
+}
+
+/** The project settings overlay registration. */
+function projectOverlayOf(calls) {
+	return calls.registered.find((entry) => entry.registration.name === "shell.overlay" && entry.registration.id === "hiss-project-settings");
+}
+
 /** Flatten a stub tree into its element records and text leaves. */
 function flatten(node) {
 	if (Array.isArray(node)) return node.flatMap(flatten);
 	if (node === null || node === undefined || typeof node === "boolean") return [];
-	if (typeof node === "object") return [node, ...flatten(node.props?.children)];
+	if (typeof node === "object") {
+		if (typeof node.type === "function") return flatten(node.type(node.props));
+		return [node, ...flatten(node.props?.children)];
+	}
 	return [node];
 }
 
@@ -257,12 +288,13 @@ test("the bundle exports apply and the client services it uses", () => {
 	assert.deepEqual(exported.inject, ["slots", "locale", "remote", "remote.pluginManager", "uiConversation"]);
 });
 
-test("apply registers the dictionaries, the chat projection, the tab and the MCP overlay", () => {
+test("apply registers the dictionaries, the chat projection, the tab, the settings page and the MCP overlay", () => {
 	const { calls } = applyBundle();
-	assert.deepEqual(calls.effects, ["hiss-plugins: dictionaries"]);
+	assert.deepEqual(calls.effects, ["hiss-plugins: dictionaries", "hiss-plugins: project settings menu"]);
 	assert.equal(calls.dictionaries.namespace, NS);
-	assert.deepEqual(calls.injected, ["conversation.chat.node", "plugins.tab", "shell.overlay"]);
-	assert.equal(calls.registered.length, 3);
+	assert.deepEqual(calls.injected, ["conversation.chat.node", "plugins.tab", "settings.section", "main", "sidebar.panellist", "contextMenu.icon", "shell.overlay", "shell.overlay"]);
+	assert.equal(calls.registered.length, 8);
+	assert.equal(calls.menuContributions.length, 1);
 	assert.equal(calls.definitions.length, 1);
 	const { registration, component } = tabOf(calls);
 	assert.equal(registration.name, "plugins.tab");
@@ -277,7 +309,7 @@ test("apply registers the dictionaries, the chat projection, the tab and the MCP
 
 test("a bare /mcp is decorated into a client dialog", () => {
 	const { calls } = applyBundle();
-	assert.deepEqual(calls.optionalInjected, ["commandUi"], "the decoration needs the command surface");
+	assert.deepEqual(calls.optionalInjected, ["commandUi", "contextMenus"], "the decorations need the command and workspace menu surfaces");
 	assert.equal(calls.decorations.length, 1);
 	const [decoration] = calls.decorations;
 	assert.equal(decoration.name, "mcp");
@@ -359,10 +391,10 @@ test("a broken project file is reported without blanking the dialog", async () =
 	}
 });
 
-test("the MCP dialog is the shell overlay's only occupant", () => {
+test("the MCP dialog and project settings are the shell overlays", () => {
 	const { calls } = applyBundle();
 	const ids = calls.registered.filter((entry) => entry.registration.name === "shell.overlay").map((entry) => entry.registration.id).sort();
-	assert.deepEqual(ids, ["mcp.dialog"]);
+	assert.deepEqual(ids, ["hiss-project-settings", "mcp.dialog"]);
 });
 
 test("a /mcp run projects a chat node, so a never-messaged session renders the transcript", () => {
@@ -397,7 +429,7 @@ test("the projection renders nothing: the generic command card keeps the report"
 	assert.equal(entry.component(), null);
 });
 
-test("the inject face exposes the five feature keys in the tab's order", () => {
+test("the inject face exposes the six feature keys in the tab's order", () => {
 	const { calls } = applyBundle();
 	const face = faceOf(calls);
 	assert.deepEqual(face.features, FEATURE_KEYS);
@@ -473,7 +505,7 @@ test("the tab renders one labelled switch per feature once the list arrives", as
 	assert.deepEqual(inputs.map((node) => node.props.checked), MAPPED.map((row) => row.enabled));
 	assert.deepEqual(inputs.map((node) => node.props.disabled), MAPPED.map((row) => !row.toggleable));
 	const text = textOf(tree);
-	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix and /feat"]) {
+	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix and /feat", "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder"]) {
 		assert.ok(text.includes(copy), `the card copy ${copy} is missing`);
 	}
 	assert.ok(text.includes("Enabled"));
@@ -491,6 +523,7 @@ test("the Chinese dictionary resolves the tab copy too", async () => {
 	assert.ok(text.includes("superpowers 技能常驻引导（任何回复前先检查并加载技能）"));
 	assert.ok(text.includes("ponytail 采纳提示与 /ponytail 等级切换"));
 	assert.ok(text.includes("宿主扩展命令：/init、/fix、/feat"));
+	assert.ok(text.includes("OpenSpec：检测宿主 openspec CLI，/openspec 交给模型执行（未安装则提醒）"));
 });
 
 test("the tab shows the loading line until the manager answers", async () => {
@@ -555,9 +588,97 @@ test("a failed read shows the diagnostic and a retry that re-reads", async () =>
 	await retry.props.onClick();
 	const recovered = await tab.settle();
 	assert.equal(calls.listed, 2);
-	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 5, "five feature switches render after the retry");
+	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 6, "six feature switches render after the retry");
 });
 
+
+test("the settings page registers under the package id in the settings slot", () => {
+	const { calls } = applyBundle();
+	const { registration, component } = settingsOf(calls);
+	assert.equal(registration.id, "dsh-hiss-plugins");
+	assert.equal(registration.order, 80);
+	assert.equal(registration.locale, NS);
+	assert.equal(registration.label(), "dsh-hiss-plugins");
+	assert.equal(typeof component, "function");
+	const face = registration.inject();
+	assert.equal(typeof face.t, "function");
+	assert.equal(typeof face.load, "function");
+	assert.equal(typeof face.save, "function");
+});
+
+test("the settings page shows both switches and persists a toggle", async () => {
+	const { calls } = applyBundle();
+	const { registration, component } = settingsOf(calls);
+	const saved = [];
+	const pump = mountComponent(component, {
+		t: registration.inject().t,
+		load: async () => ({ autoInitOpenspec: false, autoInitCodegraph: true }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			return { autoInitOpenspec: true, autoInitCodegraph: true };
+		},
+		close() {},
+	});
+	const tree = await pump.settle();
+	assert.ok(textOf(tree).includes("Automatic initialization"));
+	const inputs = flatten(tree).filter((node) => node.type === "input");
+	assert.equal(inputs.length, 2);
+	assert.deepEqual(inputs.map((node) => node.props.checked), [false, true]);
+	await inputs[0].props.onChange({ currentTarget: { checked: true } });
+	const updated = await pump.settle();
+	assert.deepEqual(saved, [["autoInitOpenspec", true]]);
+	assert.deepEqual(flatten(updated).filter((node) => node.type === "input").map((node) => node.props.checked), [true, true]);
+});
+
+test("a refused save is reported and leaves the switches standing", async () => {
+	const { calls } = applyBundle();
+	const { registration, component } = settingsOf(calls);
+	const pump = mountComponent(component, {
+		t: registration.inject().t,
+		load: async () => ({ autoInitOpenspec: false, autoInitCodegraph: false }),
+		save: async () => {
+			throw new Error("the host refused the request");
+		},
+		close() {},
+	});
+	const input = flatten(await pump.settle()).find((node) => node.type === "input");
+	await input.props.onChange({ currentTarget: { checked: true } });
+	const text = textOf(await pump.settle());
+	assert.match(text, /the host refused the request/u);
+	assert.equal(flatten(await pump.settle()).filter((node) => node.type === "input").length, 2, "the page keeps both rows");
+});
+
+test("a failed load shows the diagnostic instead of the switches", async () => {
+	const { calls } = applyBundle();
+	const { registration, component } = settingsOf(calls);
+	const pump = mountComponent(component, {
+		t: registration.inject().t,
+		load: async () => {
+			throw new Error("settings.json is unreadable");
+		},
+		save: async () => {
+			throw new Error("unused");
+		},
+		close() {},
+	});
+	const tree = await pump.settle();
+	assert.match(textOf(tree), /settings\.json is unreadable/u);
+	assert.equal(flatten(tree).filter((node) => node.type === "input").length, 0);
+});
+
+test("the settings page shows its loading line until the host answers", async () => {
+	const { calls } = applyBundle();
+	const { registration, component } = settingsOf(calls);
+	const pump = mountComponent(component, {
+		t: registration.inject().t,
+		load: () => new Promise(() => {}),
+		save: async () => ({ autoInitOpenspec: false, autoInitCodegraph: false }),
+		close() {},
+	});
+	const tree = await pump.settle();
+	assert.ok(textOf(tree).includes("Reading settings…"));
+	assert.equal(flatten(tree).filter((node) => node.type === "input").length, 0);
+});
 
 test("the inlined dictionaries stay in sync with the locale JSON files", () => {
 	const { calls } = applyBundle();
@@ -574,5 +695,122 @@ test("the inlined dictionaries stay in sync with the locale JSON files", () => {
 			assert.equal(typeof value, "string", `dictionary entry ${key} is a string`);
 			assert.notEqual(value, "", `dictionary entry ${key} is not empty`);
 		}
+	}
+});
+test("the global settings row and main panel share one id", () => {
+	const { calls } = applyBundle();
+	const main = mainOf(calls);
+	const row = panelRowOf(calls);
+	assert.equal(main.registration.key, "hiss-global-settings");
+	assert.equal(row.registration.id, "hiss-global-settings");
+	assert.equal(row.registration.order, 20);
+	assert.equal(row.registration.locale, NS);
+	assert.equal(row.registration.label(), "Global settings");
+	assert.equal(typeof main.component, "function");
+	const icon = row.component({ size: 16, active: false });
+	assert.equal(icon.type, "svg");
+});
+
+test("the global settings panel loads and saves the global rule", async () => {
+	const { calls } = applyBundle();
+	const main = mainOf(calls);
+	const face = main.registration.inject();
+	const saved = [];
+	const pump = mountComponent(main.component, {
+		t: face.t,
+		load: async () => ({ content: "old global", storePath: "C:/home/.dsh/hiss-rules.json" }),
+		save: async (content) => {
+			saved.push(content);
+			return { content, storePath: "C:/home/.dsh/hiss-rules.json" };
+		},
+	});
+	const tree = await pump.settle();
+	assert.ok(textOf(tree).includes("Global settings"));
+	assert.ok(textOf(tree).includes("Global rules"));
+	const heading = flatten(tree).find((node) => node.type === "h1");
+	assert.equal(heading.props.style.fontSize, "20px");
+	const textarea = flatten(tree).find((node) => node.type === "textarea");
+	assert.equal(textarea.props.value, "old global");
+	textarea.props.onChange({ currentTarget: { value: "new global" } });
+	await pump.settle();
+	const button = flatten(await pump.settle()).find((node) => node.type === "button" && node.props["aria-label"] === "Save global rules");
+	button.props.onClick();
+	const updated = await pump.settle();
+	assert.deepEqual(saved, ["new global"]);
+	assert.ok(textOf(updated).includes("Saved."));
+});
+
+test("the workspace menu opens project settings and saves its rule", async () => {
+	const { calls } = applyBundle();
+	const [menu] = calls.menuContributions;
+	assert.equal(menu.target, "workspace");
+	assert.equal(menu.order, 200);
+	const actions = menu.resolve({ workspaceId: "w1", path: "C:/repo", displayTitle: "Repo" });
+	assert.equal(actions.length, 1);
+	assert.equal(actions[0].label, "Project settings");
+	assert.deepEqual(actions[0].icon, { key: "hiss.projectSettings" });
+	const icon = calls.registered.find((entry) => entry.registration.name === "contextMenu.icon");
+	assert.equal(icon.registration.key, "hiss.projectSettings");
+	assert.equal(icon.component({ size: 16 }).type, "svg");
+	actions[0].run();
+	const overlay = projectOverlayOf(calls);
+	const face = overlay.registration.inject();
+	assert.equal(face.store.get().open, true);
+	const saved = [];
+	const pump = mountComponent(overlay.component, {
+		t: face.t,
+		store: face.store,
+		load: async (workspaceId) => {
+			assert.equal(workspaceId, "w1");
+			return { content: "old project", storePath: "C:/home/.dsh/hiss-rules.json", workspace: { id: "w1", title: "Repo", path: "C:/repo" } };
+		},
+		save: async (workspaceId, content) => {
+			saved.push([workspaceId, content]);
+			return { content, storePath: "C:/home/.dsh/hiss-rules.json", workspace: { id: "w1", title: "Repo", path: "C:/repo" } };
+		},
+	});
+	const tree = await pump.settle();
+	assert.ok(textOf(tree).includes("Project settings"));
+	assert.ok(textOf(tree).includes("Project rules"));
+	assert.ok(textOf(tree).includes("Repo"));
+	const dialog = flatten(tree).find((node) => node.props?.role === "dialog");
+	assert.match(dialog.props.style.background, /bg-layer-2/u);
+	assert.doesNotMatch(dialog.props.style.background, /#fff/iu);
+	const textarea = flatten(tree).find((node) => node.type === "textarea");
+	assert.equal(textarea.props.value, "old project");
+	assert.match(textarea.props.style.fontFamily, /--dsw-font-family/u);
+	assert.equal(textarea.props.style.fontSize, "14px");
+	textarea.props.onChange({ currentTarget: { value: "new project" } });
+	await pump.settle();
+	const button = flatten(await pump.settle()).find((node) => node.type === "button" && node.props["aria-label"] === "Save project rules");
+	button.props.onClick();
+	await pump.settle();
+	assert.deepEqual(saved, [["w1", "new project"]]);
+});
+
+test("the rules face sends the host rule actions", async () => {
+	const realFetch = globalThis.fetch;
+	const bodies = [];
+	globalThis.fetch = async (url, init) => {
+		bodies.push({ url, body: JSON.parse(init.body) });
+		return { ok: true, async json() { return { ok: true, value: { content: "", storePath: "p" } }; } };
+	};
+	try {
+		const { calls } = applyBundle();
+		const globalFace = mainOf(calls).registration.inject();
+		const projectFace = projectOverlayOf(calls).registration.inject();
+		await globalFace.load();
+		await globalFace.save("g");
+		await projectFace.load("w1");
+		await projectFace.save("w1", "p");
+		assert.deepEqual(bodies.map((entry) => entry.body), [
+			{ action: "read-rules", scope: "global" },
+			{ action: "write-rules", scope: "global", content: "g" },
+			{ action: "read-rules", scope: "project", workspaceId: "w1" },
+			{ action: "write-rules", scope: "project", workspaceId: "w1", content: "p" },
+		]);
+		assert.ok(bodies.every((entry) => entry.url === "/hiss-plugins/settings"));
+	} finally {
+		globalThis.fetch = realFetch;
 	}
 });
