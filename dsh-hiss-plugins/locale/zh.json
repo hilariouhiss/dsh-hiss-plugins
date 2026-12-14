@@ -1,7 +1,7 @@
 {
 	"meta": {
 		"title": "dsh-hiss-plugins",
-		"description": "一个 DeepSeek Harness 组合包，携带 project-mcp、git-bash、superpowers、ponytail、init、fix 六个可独立开关的插件，并在插件页提供管理标签。"
+		"description": "一个 DeepSeek Harness 组合包，携带 project-mcp、git-bash、superpowers、ponytail、扩展命令五个可独立开关的插件，并在插件页提供管理标签。"
 	},
 	"loading": "正在读取插件…",
 	"error": "暂时无法读取插件：{error}",
@@ -15,12 +15,11 @@
 	"reasonManagementRequired": "该插件由 DSH 自身管理，无法在这个页面切换。",
 	"reasonUnaddressable": "无法在 profile 中定位该插件的行，请手动修改 cordis.patch.yml。",
 	"reasonUnknown": "该插件无法在这个页面切换（{code}）。",
-		"featureProjectMcpDescription": "按会话挂载项目 .mcp.json",
+	"featureProjectMcpDescription": "按会话挂载项目 .mcp.json",
 	"featureGitbashDescription": "Windows 上的 Git Bash shell",
 	"featureSuperpowersDescription": "superpowers 技能常驻引导（任何回复前先检查并加载技能）",
 	"featurePonytailDescription": "ponytail 采纳提示与 /ponytail 等级切换",
-	"featureInitDescription": "生成或更新项目 AGENTS.md（/init）",
-	"featureFixDescription": "先查根因并报告，确认后再修复（/fix）",
+	"featureExtendDescription": "宿主扩展命令：/init、/fix、/feat",
 	"mcpTitle": "MCP 服务器",
 	"mcpClose": "关闭",
 	"mcpLoading": "正在读取 MCP 状态…",

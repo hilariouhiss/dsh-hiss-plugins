@@ -14,8 +14,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ID = "dsh-hiss-plugins";
 /** Dictionary namespace the tab registers and binds. */
 const NS = "hissPlugins";
-/** The eight feature rows the tab manages, in the order it lists them. */
-const FEATURE_KEYS = ["project-mcp", "gitbash", "superpowers", "ponytail", "init", "fix"];
+/** The five feature rows the tab manages, in the order it lists them. */
+const FEATURE_KEYS = ["project-mcp", "gitbash", "superpowers", "ponytail", "extend"];
 /** Refusal codes the page explains in its own words. */
 const READ_ONLY_CODES = ["management-required", "unaddressable"];
 
@@ -59,18 +59,16 @@ const ROWS = [
 	{ entryId: "hiss-superpowers", moduleName: `${PACKAGE_ID}/superpowers`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-superpowers" },
 	{ entryId: "hiss-project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, enabled: true, fiberPhase: "active", readOnlyReason: "unaddressable" },
 	{ entryId: "hiss-ponytail", moduleName: `${PACKAGE_ID}/ponytail`, enabled: false, fiberPhase: "pending", patchId: "dsh-hiss-plugins-ponytail" },
-	{ entryId: "hiss-init", moduleName: `${PACKAGE_ID}/init`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-init" },
-	{ entryId: "hiss-fix", moduleName: `${PACKAGE_ID}/fix`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-fix" },
+	{ entryId: "hiss-extend", moduleName: `${PACKAGE_ID}/extend`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-extend" },
 ];
 
-/** What those rows must become: this package's six features, in the tab's fixed order. */
+/** What those rows must become: this package's five features, in the tab's fixed order. */
 const MAPPED = [
 	{ entryId: "hiss-project-mcp", key: "project-mcp", enabled: true, toggleable: false, reason: "unaddressable" },
 	{ entryId: "hiss-gitbash", key: "gitbash", enabled: false, toggleable: true, reason: undefined },
 	{ entryId: "hiss-superpowers", key: "superpowers", enabled: true, toggleable: true, reason: undefined },
 	{ entryId: "hiss-ponytail", key: "ponytail", enabled: false, toggleable: true, reason: undefined },
-	{ entryId: "hiss-init", key: "init", enabled: true, toggleable: true, reason: undefined },
-	{ entryId: "hiss-fix", key: "fix", enabled: true, toggleable: true, reason: undefined },
+	{ entryId: "hiss-extend", key: "extend", enabled: true, toggleable: true, reason: undefined },
 ];
 
 /** A successful read answer. */
@@ -399,7 +397,7 @@ test("the projection renders nothing: the generic command card keeps the report"
 	assert.equal(entry.component(), null);
 });
 
-test("the inject face exposes the six feature keys in the tab's order", () => {
+test("the inject face exposes the five feature keys in the tab's order", () => {
 	const { calls } = applyBundle();
 	const face = faceOf(calls);
 	assert.deepEqual(face.features, FEATURE_KEYS);
@@ -461,8 +459,8 @@ test("setEnabled forwards both arguments and returns the application", async () 
 	const { calls } = applyBundle({ setEnabled: (entryId, enabled) => changeOk(enabled ? "applied" : "restart-required") });
 	const face = faceOf(calls);
 	assert.equal(await face.setEnabled("hiss-gitbash", false), "restart-required");
-	assert.equal(await face.setEnabled("hiss-fix", true), "applied");
-	assert.deepEqual(calls.toggled, [["hiss-gitbash", false], ["hiss-fix", true]]);
+	assert.equal(await face.setEnabled("hiss-extend", true), "applied");
+	assert.deepEqual(calls.toggled, [["hiss-gitbash", false], ["hiss-extend", true]]);
 });
 
 test("the tab renders one labelled switch per feature once the list arrives", async () => {
@@ -475,7 +473,7 @@ test("the tab renders one labelled switch per feature once the list arrives", as
 	assert.deepEqual(inputs.map((node) => node.props.checked), MAPPED.map((row) => row.enabled));
 	assert.deepEqual(inputs.map((node) => node.props.disabled), MAPPED.map((row) => !row.toggleable));
 	const text = textOf(tree);
-	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "generates or updates the project's AGENTS.md (/init)", "diagnoses the root cause and waits for confirmation before fixing (/fix)"]) {
+	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix and /feat"]) {
 		assert.ok(text.includes(copy), `the card copy ${copy} is missing`);
 	}
 	assert.ok(text.includes("Enabled"));
@@ -492,8 +490,7 @@ test("the Chinese dictionary resolves the tab copy too", async () => {
 	assert.ok(text.includes("Windows 上的 Git Bash shell"));
 	assert.ok(text.includes("superpowers 技能常驻引导（任何回复前先检查并加载技能）"));
 	assert.ok(text.includes("ponytail 采纳提示与 /ponytail 等级切换"));
-	assert.ok(text.includes("生成或更新项目 AGENTS.md（/init）"));
-	assert.ok(text.includes("先查根因并报告，确认后再修复（/fix）"));
+	assert.ok(text.includes("宿主扩展命令：/init、/fix、/feat"));
 });
 
 test("the tab shows the loading line until the manager answers", async () => {
@@ -558,7 +555,7 @@ test("a failed read shows the diagnostic and a retry that re-reads", async () =>
 	await retry.props.onClick();
 	const recovered = await tab.settle();
 	assert.equal(calls.listed, 2);
-	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 6);
+	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 5, "five feature switches render after the retry");
 });
 
 

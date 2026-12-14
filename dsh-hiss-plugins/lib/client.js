@@ -32,8 +32,7 @@ window.__ModuleLoader__.load({
 			{ key: "gitbash", moduleName: `${PACKAGE_ID}/gitbash`, description: "featureGitbashDescription" },
 			{ key: "superpowers", moduleName: `${PACKAGE_ID}/superpowers`, description: "featureSuperpowersDescription" },
 			{ key: "ponytail", moduleName: `${PACKAGE_ID}/ponytail`, description: "featurePonytailDescription" },
-			{ key: "init", moduleName: `${PACKAGE_ID}/init`, description: "featureInitDescription" },
-			{ key: "fix", moduleName: `${PACKAGE_ID}/fix`, description: "featureFixDescription" },
+			{ key: "extend", moduleName: `${PACKAGE_ID}/extend`, description: "featureExtendDescription" },
 		];
 		/** The same features keyed by the name a card shows. */
 		const FEATURE_BY_KEY = new Map(FEATURES.map((feature) => [feature.key, feature]));
@@ -90,8 +89,7 @@ window.__ModuleLoader__.load({
 			featureGitbashDescription: "Windows 上的 Git Bash shell",
 			featureSuperpowersDescription: "superpowers 技能常驻引导（任何回复前先检查并加载技能）",
 			featurePonytailDescription: "ponytail 采纳提示与 /ponytail 等级切换",
-			featureInitDescription: "生成或更新项目 AGENTS.md（/init）",
-			featureFixDescription: "先查根因并报告，确认后再修复（/fix）",
+			featureExtendDescription: "宿主扩展命令：/init、/fix、/feat",
 			mcpTitle: "MCP 服务器",
 			mcpClose: "关闭",
 			mcpLoading: "正在读取 MCP 状态…",
@@ -143,8 +141,7 @@ window.__ModuleLoader__.load({
 			featureGitbashDescription: "Git Bash shell on Windows",
 			featureSuperpowersDescription: "always-on superpowers skill mandate",
 			featurePonytailDescription: "ponytail adoption hint and /ponytail level switching",
-			featureInitDescription: "generates or updates the project's AGENTS.md (/init)",
-			featureFixDescription: "diagnoses the root cause and waits for confirmation before fixing (/fix)",
+			featureExtendDescription: "host extension commands: /init, /fix and /feat",
 			mcpTitle: "MCP servers",
 			mcpClose: "Close",
 			mcpLoading: "Reading MCP state…",
