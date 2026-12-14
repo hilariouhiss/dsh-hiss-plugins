@@ -1,6 +1,6 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "4.2.0",
+	"version": "5.0.0",
 	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, extension commands, OpenSpec), a management tab in the Plugins page, automatic-initialization settings and plugin-owned global/project rules in its Settings page, injected through the system prompt.",
 	"keywords": [
 		"dsh",
@@ -14,6 +14,7 @@
 		"init",
 		"fix",
 		"feat",
+		"review",
 		"openspec"
 	],
 	"license": "MIT",
@@ -40,7 +41,14 @@
 		"./extend": "./lib/extend/index.js",
 		"./openspec": "./lib/openspec/index.js",
 		"./client": "./lib/client.js",
+		"./project-mcp/icon": "./icon.svg",
+		"./gitbash/icon": "./icon.svg",
+		"./superpowers/icon": "./icon.svg",
+		"./ponytail/icon": "./icon.svg",
+		"./extend/icon": "./icon.svg",
+		"./openspec/icon": "./icon.svg",
 		"./locale/*.json": "./locale/*.json",
+		"./icon": "./icon.svg",
 		"./package.json": "./package.json"
 	},
 	"files": [
@@ -48,21 +56,22 @@
 		"locale/",
 		"cordis.patch.yml",
 		"README.md",
-		"LICENSE"
+		"LICENSE",
+		"icon.svg"
 	],
 	"peerDependencies": {
-		"@deepseek-ai/dsh-bash-sandbox": "^0.3.0-alpha.1",
-		"@deepseek-ai/dsh-llm": "^0.3.0-alpha.1",
-		"@deepseek-ai/dsh-mcp-client": "^0.3.0-alpha.1",
-		"@deepseek-ai/dsh-skill": "^0.3.0-alpha.1",
-		"@deepseek-ai/dsh-tool-bash": "^0.3.0-alpha.1"
+		"@deepseek-ai/dsh-bash-sandbox": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-mcp-client": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-skill": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-tool-bash": "^0.3.0-rc.1"
 	},
 	"devDependencies": {
-		"@deepseek-ai/dsh-bash-sandbox": "0.3.0-alpha.1",
-		"@deepseek-ai/dsh-llm": "0.3.0-alpha.1",
-		"@deepseek-ai/dsh-mcp-client": "0.3.0-alpha.1",
-		"@deepseek-ai/dsh-skill": "0.3.0-alpha.1",
-		"@deepseek-ai/dsh-tool-bash": "0.3.0-alpha.1"
+		"@deepseek-ai/dsh-bash-sandbox": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-mcp-client": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-skill": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-tool-bash": "0.3.0-rc.1"
 	},
 	"dsh": {
 		"bundle": {
@@ -82,6 +91,7 @@
 		"prepublishOnly": "npm test"
 	},
 	"engines": {
-		"node": ">=20"
+		"node": "^24.22.3 || >=26.13.1",
+		"dsh": "^0.3.0-rc.1"
 	}
 }

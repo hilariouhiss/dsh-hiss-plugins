@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { statSync } from "node:fs";
 import { basename, delimiter, dirname, join } from "node:path";
 
 /**
@@ -20,13 +20,34 @@ export const BASH_PATH_ENV = "DSH_GIT_BASH";
 /** Environment variables naming a Git for Windows installation root. */
 export const GIT_ROOT_ENVS = ["GIT_ROOT", "GIT_INSTALL_ROOT"];
 
+/**
+ * Default probe: a regular file, never a directory. A directory named as an
+ * executable must fail here instead of at spawn time, where the sandbox would
+ * report a confusing EISDIR.
+ * @param {string} path - the candidate path.
+ * @returns {boolean} true when a regular file exists there.
+ */
+function isFile(path) {
+	try {
+		return statSync(path).isFile();
+	} catch {
+		return false;
+	}
+}
+
+/** Strip one wrapping pair of quotes from a PATH entry. */
+function unquote(entry) {
+	const text = String(entry);
+	return text.length >= 2 && text.startsWith('"') && text.endsWith('"') ? text.slice(1, -1) : text;
+}
+
 /** The `bash.exe` a Git for Windows root owns. */
 export function bashPathIn(root) {
 	return join(root, "bin", "bash.exe");
 }
 
 /** Whether `root` carries the Git for Windows layout: `bin/bash.exe` plus `cmd/git.exe` or `usr/bin/bash.exe`. */
-export function isGitRoot(root, exists = existsSync) {
+export function isGitRoot(root, exists = isFile) {
 	return (
 		exists(bashPathIn(root)) &&
 		(exists(join(root, "cmd", "git.exe")) || exists(join(root, "usr", "bin", "bash.exe")))
@@ -42,9 +63,10 @@ export function isGitRoot(root, exists = existsSync) {
  * @param {(path: string) => boolean} [exists] - file probe, injected for tests.
  * @returns {string[]} candidate roots, unresolved against the layout check.
  */
-export function rootsFromPath(pathValue, exists = existsSync) {
+export function rootsFromPath(pathValue, exists = isFile) {
 	const roots = [];
-	for (const entry of String(pathValue ?? "").split(delimiter)) {
+	for (const raw of String(pathValue ?? "").split(delimiter)) {
+		const entry = unquote(raw);
 		if (entry.length === 0) continue;
 		if (exists(join(entry, "git.exe"))) roots.push(basename(entry).toLowerCase() === "cmd" ? dirname(entry) : entry);
 	}
@@ -76,10 +98,10 @@ export function defaultRoots(env = process.env) {
  * @returns {string} absolute path of the `bash.exe` to execute.
  * @throws {Error} when no Git Bash is found, naming every route that was tried.
  */
-export function resolveGitBash({ env = process.env, exists = existsSync } = {}) {
+export function resolveGitBash({ env = process.env, exists = isFile } = {}) {
 	const explicit = env[BASH_PATH_ENV];
 	if (typeof explicit === "string" && explicit.length > 0) {
-		if (!exists(explicit)) throw new Error(`dsh-gitbash: ${BASH_PATH_ENV} points at a missing file: ${explicit}`);
+		if (!exists(explicit)) throw new Error(`dsh-gitbash: ${BASH_PATH_ENV} points at a missing file (or a directory): ${explicit}`);
 		return explicit;
 	}
 	for (const name of GIT_ROOT_ENVS) {

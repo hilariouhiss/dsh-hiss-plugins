@@ -1,4 +1,5 @@
 import { SETTING_KEYS, withSetting } from "./settings.js";
+import { messageOf } from "./rules.js";
 
 /**
  * Interpret one settings route request.
@@ -8,11 +9,6 @@ import { SETTING_KEYS, withSetting } from "./settings.js";
  *
  * @module dsh-hiss-plugins/setup/actions
  */
-
-/** Readable text for anything a rejected promise throws. */
-function message(error) {
-	return error instanceof Error ? error.message : String(error);
-}
 
 /**
  * Answer one request.
@@ -36,7 +32,7 @@ export async function dispatch(body, { read, write }) {
 	try {
 		await write(next);
 	} catch (error) {
-		return { ok: false, error: { code: "write-failed", message: message(error) } };
+		return { ok: false, error: { code: "write-failed", message: messageOf(error) } };
 	}
 	return { ok: true, value: next };
 }

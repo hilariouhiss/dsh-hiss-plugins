@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
@@ -47,33 +48,6 @@ export function normalizeState(raw) {
 		};
 	}
 	return state;
-}
-
-/** The switches remembered for one directory, or the all-on default. */
-function workspaceOf(state, cwd) {
-	return normalizeState(state).workspaces[resolve(cwd)];
-}
-
-/**
- * Whether a tool is enabled in one workspace.
- * @param {object} state - the current state.
- * @param {string} cwd - the workspace directory.
- * @param {string} tool - the public tool name.
- * @returns {boolean} true when the workspace has not turned it off.
- */
-export function isToolEnabled(state, cwd, tool) {
-	return !(workspaceOf(state, cwd)?.disabledTools.includes(tool) ?? false);
-}
-
-/**
- * Whether a project server is enabled in one workspace.
- * @param {object} state - the current state.
- * @param {string} cwd - the workspace directory.
- * @param {string} server - the server name declared by `.mcp.json`.
- * @returns {boolean} true when the workspace has not turned it off.
- */
-export function isServerEnabled(state, cwd, server) {
-	return !(workspaceOf(state, cwd)?.disabledServers.includes(server) ?? false);
 }
 
 /**
@@ -148,7 +122,7 @@ export async function readState(path) {
  */
 export async function writeState(path, state) {
 	await mkdir(dirname(path), { recursive: true });
-	const temporary = `${path}.${String(process.pid)}.${String(Date.now())}.tmp`;
+	const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`;
 	await writeFile(temporary, `${JSON.stringify(normalizeState(state), null, 2)}\n`);
 	await rename(temporary, path);
 }

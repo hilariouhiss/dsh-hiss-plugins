@@ -6,7 +6,20 @@
  */
 
 /** Prefix the MCP bridge puts on every tool it registers. */
-const MCP_PREFIX = "mcp__";
+export const MCP_PREFIX = "mcp__";
+
+/**
+ * The server that owns one tool name, longest declared name first. The bridge
+ * never parses a tool name back (both halves may contain underscores), so
+ * ownership is a prefix match against the names a scope actually declares.
+ * @param {string} toolName - the public tool name.
+ * @param {string[]} longestFirst - declared server names, longest first.
+ * @returns {string | undefined} the owner, or undefined when nothing declares it.
+ */
+export function ownerOf(toolName, longestFirst) {
+	if (typeof toolName !== "string" || !toolName.startsWith(MCP_PREFIX)) return undefined;
+	return longestFirst.find((serverName) => toolName.startsWith(`${MCP_PREFIX}${serverName}__`));
+}
 
 /**
  * Count the live MCP tools each declared server owns.
@@ -29,7 +42,7 @@ export function countTools(toolNames, serverNames) {
 	let other = 0;
 	for (const toolName of toolNames) {
 		if (!toolName.startsWith(MCP_PREFIX)) continue;
-		const owner = longestFirst.find((serverName) => toolName.startsWith(`${MCP_PREFIX}${serverName}__`));
+		const owner = ownerOf(toolName, longestFirst);
 		if (owner === undefined) other += 1;
 		else tools.set(owner, tools.get(owner) + 1);
 	}

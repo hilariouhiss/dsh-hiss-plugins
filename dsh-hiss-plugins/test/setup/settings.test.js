@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -55,6 +55,14 @@ test("a missing or corrupt document reads as both switches off", async () => {
 	const bad = join(dir, "bad.json");
 	writeFileSync(bad, "{not json");
 	assert.deepEqual(await readSettings(bad), emptySettings());
+});
+
+test("a failed write leaves no temporary file behind", async () => {
+	const dir = workspace();
+	const path = join(dir, "settings.json");
+	mkdirSync(path);
+	await assert.rejects(() => writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false }));
+	assert.deepEqual(readdirSync(dir).filter((name) => name.endsWith(".tmp")), []);
 });
 
 test("a write round-trips through the normalized document", async () => {

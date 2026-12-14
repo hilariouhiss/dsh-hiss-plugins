@@ -58,22 +58,6 @@ export function explainConfinedStartupFailure(result) {
 	};
 }
 
-/**
- * Substitute the resolved Git Bash for the bare `bash` the base's unconfined path asks
- * for.
- *
- * `danger-full-access` is the one mode where MSYS2 can start at all, and the inherited
- * local executor builds that argv from the literal `bash` — which on Windows resolves to
- * the WSL launcher on PATH, a Linux VM with a different filesystem. The confined path
- * already carries the resolved path inside the sandbox runner's argv, so only the bare
- * three-entry `bash -c <command>` shape is rewritten and every other argv passes through.
- * @param {string[]} argv - the executable and arguments the base is about to spawn.
- * @param {string} bashPath - the resolved Git Bash executable.
- * @returns {string[]} the argv to spawn.
- */
-export function withResolvedBash(argv, bashPath) {
-	return argv.length === 3 && argv[0] === "bash" && argv[1] === "-c" ? [bashPath, ...argv.slice(1)] : argv;
-}
 
 /**
  * Create the executor class from a sandbox-consuming base class.
@@ -116,21 +100,13 @@ export function createGitBashExecutor(Base, { resolveBash = resolveGitBash, plat
 			};
 		}
 		/**
-		 * Keep the spawned program the resolved Git Bash on the unconfined path, whose argv the
-		 * base builds itself as the literal three-entry `bash -c <command>`. A confined run
-		 * prepares its own argv through {@link confine} and hands it over as a callback, so only
-		 * an argv array is rewritten and every other call shape passes through untouched.
-		 * @param {object} spec - the resolved spec being spawned.
-		 * @param {string[]|((signal: AbortSignal) => string[]|Promise<string[]>)} argvOrPrepare - the base's argv, or its preparation callback.
-		 * @param {Function} [onStarted] - the base's provider-facts hook.
-		 * @returns {object|Promise<object>} the live process handle.
+		 * The identity every unconfined run builds its argv from. Reporting the resolved
+		 * `bash.exe` here keeps the base class in charge of argv shape: it no longer
+		 * matters how many entries the host appends or how it prepares a spawn.
+		 * @returns {{ dialect: string, executable: string }} the shell identity.
 		 */
-		executeArgv(spec, argvOrPrepare, onStarted) {
-			return super.executeArgv(
-				spec,
-				Array.isArray(argvOrPrepare) ? withResolvedBash(argvOrPrepare, this.bashPath) : argvOrPrepare,
-				onStarted,
-			);
+		get program() {
+			return { dialect: "bash", executable: this.bashPath };
 		}
 		/**
 		 * Annotate a denied MSYS2 startup failure on the settled outcome. The public entry is

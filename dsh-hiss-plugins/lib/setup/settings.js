@@ -1,4 +1,5 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /**
@@ -74,7 +75,11 @@ export async function readSettings(path) {
  */
 export async function writeSettings(path, settings) {
 	await mkdir(dirname(path), { recursive: true });
-	const temporary = `${path}.${String(process.pid)}.${String(Date.now())}.tmp`;
-	await writeFile(temporary, `${JSON.stringify(normalizeSettings(settings), null, 2)}\n`);
-	await rename(temporary, path);
+	const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`;
+	try {
+		await writeFile(temporary, `${JSON.stringify(normalizeSettings(settings), null, 2)}\n`);
+		await rename(temporary, path);
+	} finally {
+		await unlink(temporary).catch(() => {});
+	}
 }

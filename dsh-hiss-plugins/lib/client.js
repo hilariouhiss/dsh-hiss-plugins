@@ -30,12 +30,12 @@ window.__ModuleLoader__.load({
 		 * Each row is a top-level Loader row, which is what makes its switch addressable at all.
 		 */
 		const FEATURES = [
-			{ key: "project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, description: "featureProjectMcpDescription" },
-			{ key: "gitbash", moduleName: `${PACKAGE_ID}/gitbash`, description: "featureGitbashDescription" },
-			{ key: "superpowers", moduleName: `${PACKAGE_ID}/superpowers`, description: "featureSuperpowersDescription" },
-			{ key: "ponytail", moduleName: `${PACKAGE_ID}/ponytail`, description: "featurePonytailDescription" },
-			{ key: "extend", moduleName: `${PACKAGE_ID}/extend`, description: "featureExtendDescription" },
-			{ key: "openspec", moduleName: `${PACKAGE_ID}/openspec`, description: "featureOpenspecDescription" },
+			{ key: "project-mcp", moduleName: `${PACKAGE_ID}/project-mcp`, title: "featureProjectMcpTitle", description: "featureProjectMcpDescription" },
+			{ key: "gitbash", moduleName: `${PACKAGE_ID}/gitbash`, title: "featureGitbashTitle", description: "featureGitbashDescription" },
+			{ key: "superpowers", moduleName: `${PACKAGE_ID}/superpowers`, title: "featureSuperpowersTitle", description: "featureSuperpowersDescription" },
+			{ key: "ponytail", moduleName: `${PACKAGE_ID}/ponytail`, title: "featurePonytailTitle", description: "featurePonytailDescription" },
+			{ key: "extend", moduleName: `${PACKAGE_ID}/extend`, title: "featureExtendTitle", description: "featureExtendDescription" },
+			{ key: "openspec", moduleName: `${PACKAGE_ID}/openspec`, title: "featureOpenspecTitle", description: "featureOpenspecDescription" },
 		];
 		/** The same features keyed by the name a card shows. */
 		const FEATURE_BY_KEY = new Map(FEATURES.map((feature) => [feature.key, feature]));
@@ -113,11 +113,17 @@ window.__ModuleLoader__.load({
 			reasonManagementRequired: "该插件由 DSH 自身管理，无法在这个页面切换。",
 			reasonUnaddressable: "无法在 profile 中定位该插件的行，请手动修改 cordis.patch.yml。",
 			reasonUnknown: "该插件无法在这个页面切换（{code}）。",
+			featureProjectMcpTitle: "项目 MCP",
 			featureProjectMcpDescription: "按会话挂载项目 .mcp.json",
+			featureGitbashTitle: "Git Bash",
 			featureGitbashDescription: "Windows 上的 Git Bash shell",
+			featureSuperpowersTitle: "Superpowers",
 			featureSuperpowersDescription: "superpowers 技能常驻引导（任何回复前先检查并加载技能）",
+			featurePonytailTitle: "Ponytail",
 			featurePonytailDescription: "ponytail 采纳提示与 /ponytail 等级切换",
-			featureExtendDescription: "宿主扩展命令：/init、/fix、/feat",
+			featureExtendTitle: "扩展命令",
+			featureExtendDescription: "宿主扩展命令：/init、/fix、/feat、/review",
+			featureOpenspecTitle: "OpenSpec",
 			featureOpenspecDescription: "OpenSpec：检测宿主 openspec CLI，/openspec 交给模型执行（未安装则提醒）",
 			settingsLabel: "dsh-hiss-plugins",
 			settingsHeading: "自动初始化",
@@ -163,7 +169,6 @@ window.__ModuleLoader__.load({
 			mcpToolToggle: "开关 {name}",
 			mcpServerToggle: "开关服务器 {name}",
 			mcpPromote: "注册到全局",
-			mcpAddTitle: "新增 MCP 服务器",
 			mcpAddName: "名称",
 			mcpAddScope: "作用域",
 			mcpAddGlobal: "全局（所有会话）",
@@ -196,11 +201,17 @@ window.__ModuleLoader__.load({
 			reasonManagementRequired: "DSH manages this plugin itself, so it cannot be switched from this page.",
 			reasonUnaddressable: "This plugin's row cannot be addressed in the profile; edit cordis.patch.yml by hand.",
 			reasonUnknown: "This plugin cannot be switched from this page ({code}).",
+			featureProjectMcpTitle: "Project MCP",
 			featureProjectMcpDescription: "mounts the project's .mcp.json per session",
+			featureGitbashTitle: "Git Bash",
 			featureGitbashDescription: "Git Bash shell on Windows",
+			featureSuperpowersTitle: "Superpowers",
 			featureSuperpowersDescription: "always-on superpowers skill mandate",
+			featurePonytailTitle: "Ponytail",
 			featurePonytailDescription: "ponytail adoption hint and /ponytail level switching",
-			featureExtendDescription: "host extension commands: /init, /fix and /feat",
+			featureExtendTitle: "Extension commands",
+			featureExtendDescription: "host extension commands: /init, /fix, /feat and /review",
+			featureOpenspecTitle: "OpenSpec",
 			featureOpenspecDescription: "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder",
 			settingsLabel: "dsh-hiss-plugins",
 			settingsHeading: "Automatic initialization",
@@ -246,7 +257,6 @@ window.__ModuleLoader__.load({
 			mcpToolToggle: "Toggle {name}",
 			mcpServerToggle: "Toggle server {name}",
 			mcpPromote: "Register globally",
-			mcpAddTitle: "Add an MCP server",
 			mcpAddName: "Name",
 			mcpAddScope: "Scope",
 			mcpAddGlobal: "Global (every session)",
@@ -360,7 +370,7 @@ window.__ModuleLoader__.load({
 				"data-feature": row.key,
 				children: [
 					jsxs("span", { style: TEXT_STYLE, children: [
-						jsx("strong", { children: row.key }),
+						jsx("strong", { children: t(FEATURE_BY_KEY.get(row.key).title) }),
 						jsx("span", { style: DESCRIPTION_STYLE, children: t(FEATURE_BY_KEY.get(row.key).description) }),
 					] }),
 					jsx("label", { style: SWITCH_STYLE, children: [
@@ -420,21 +430,25 @@ window.__ModuleLoader__.load({
 			 * @param enabled - the switch's new position.
 			 * @returns the settled request, for callers that await it.
 			 */
-			const toggle = (row, enabled) => Promise.resolve().then(() => setEnabled(row.entryId, enabled)).then((application) => {
-				if (application === "restart-required") setNotice({
-					kind: "restart",
-					key: row.key
+			const toggle = (row, enabled) => {
+				setBusy(row.entryId);
+				setNotice(null);
+				return Promise.resolve().then(() => setEnabled(row.entryId, enabled)).then((application) => {
+					if (application === "restart-required") setNotice({
+						kind: "restart",
+						key: row.key
+					});
+				}, (error) => {
+					setNotice({
+						kind: "failure",
+						key: row.key,
+						message: messageOf(error)
+					});
+				}).finally(() => {
+					setBusy(null);
+					refresh();
 				});
-			}, (error) => {
-				setNotice({
-					kind: "failure",
-					key: row.key,
-					message: messageOf(error)
-				});
-			}).finally(() => {
-				setBusy(null);
-				refresh();
-			});
+			};
 			const view = {
 				t,
 				onToggle: toggle
@@ -497,7 +511,7 @@ window.__ModuleLoader__.load({
 			const loadProject = props.loadProjectRules;
 			const saveProject = props.saveProjectRules;
 			const [page, setPage] = React.useState({ kind: "loading" });
-			const [busy, setBusy] = React.useState(null);
+			const [busy, setBusy] = React.useState(new Set());
 			const [notice, setNotice] = React.useState(null);
 			const [global, setGlobal] = React.useState({ kind: "loading" });
 			const [globalDraft, setGlobalDraft] = React.useState("");
@@ -543,14 +557,18 @@ window.__ModuleLoader__.load({
 					current = false;
 				};
 			}, [selected, loadProject]);
-			const toggle = (key, value) => {
-				setBusy(key);
+			const toggle = (key, name, value) => {
+				setBusy((old) => new Set(old).add(key));
 				Promise.resolve().then(() => save(key, value)).then((next) => {
 					setPage({ kind: "ready", value: next });
 					setNotice(null);
 				}, (error) => {
-					setNotice({ key, message: messageOf(error) });
-				}).finally(() => setBusy(null));
+					setNotice({ name, message: messageOf(error) });
+				}).finally(() => setBusy((old) => {
+					const next = new Set(old);
+					next.delete(key);
+					return next;
+				}));
 			};
 			const commitGlobal = () => {
 				setGlobalBusy(true);
@@ -597,14 +615,14 @@ window.__ModuleLoader__.load({
 							role: "switch",
 							"aria-checked": enabled,
 							"aria-label": t("settingToggleAria", { name: row.title }),
-							disabled: busy === row.key,
+							disabled: busy.has(row.key),
 							style: {
 								...(enabled ? SETTINGS_TOGGLE_ON_STYLE : SETTINGS_TOGGLE_STYLE),
-								opacity: busy === row.key ? 0.5 : 1,
-								cursor: busy === row.key ? "default" : "pointer",
+								opacity: busy.has(row.key) ? 0.5 : 1,
+								cursor: busy.has(row.key) ? "default" : "pointer",
 							},
 							onClick: () => {
-								toggle(row.key, !enabled);
+									toggle(row.key, row.title, !enabled);
 							},
 							children: jsx("span", {
 								style: {
@@ -631,7 +649,7 @@ window.__ModuleLoader__.load({
 							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("settingsHeading") }),
 							jsx("p", { style: SETTINGS_GROUP_INTRO_STYLE, children: t("settingsIntro") }),
 							jsx("div", { style: SETTINGS_CARD_STYLE, children: rows.map(autoInitRow) }),
-							notice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingSaveFailed", { name: notice.key, error: notice.message }) }),
+						notice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingSaveFailed", { name: notice.name, error: notice.message }) }),
 						],
 					}),
 					settings === undefined || globalValue === undefined ? null : jsxs("section", {
@@ -665,6 +683,7 @@ window.__ModuleLoader__.load({
 											jsx("strong", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("rulesWorkspaceLabel") }),
 											jsx("select", {
 												value: selected,
+													disabled: projectBusy,
 												style: SETTINGS_INPUT_STYLE,
 												"aria-label": t("rulesWorkspaceLabel"),
 												onChange: (event) => {
@@ -754,13 +773,20 @@ window.__ModuleLoader__.load({
 				current = next;
 				for (const listener of [...listeners]) listener();
 			};
-			return {
+			const store = {
+				previousFocus: null,
 				get: () => current,
 				open(sessionId) {
+					store.previousFocus = globalThis.document?.activeElement ?? null;
 					set({ open: true, sessionId });
 				},
 				close() {
 					set({ open: false, sessionId: current.sessionId });
+				},
+				restoreFocus() {
+					const focus = store.previousFocus;
+					store.previousFocus = null;
+					if (focus !== null && typeof focus.focus === "function") focus.focus();
 				},
 				listen(listener) {
 					listeners.add(listener);
@@ -769,6 +795,7 @@ window.__ModuleLoader__.load({
 					};
 				},
 			};
+			return store;
 		}
 
 		/** Subscribe a component to the dialog store. */
@@ -818,7 +845,7 @@ window.__ModuleLoader__.load({
 			} else if (server.managed) {
 				header.push(switchControl(server.enabled, t("mcpServerToggle", { name: server.name }), (value) => onGlobalServer(server.name, value)));
 			}
-			header.push(jsx("span", { key: "status", style: DESCRIPTION_STYLE, children: server.tools.length === 0 ? t("mcpNotConnected") : t("mcpConnected") }));
+			header.push(jsx("span", { key: "status", style: DESCRIPTION_STYLE, children: server.tools.length === 0 ? t("mcpNoTools") : t("mcpConnected") }));
 			header.push(jsx("button", {
 				key: "expand",
 				type: "button",
@@ -873,6 +900,10 @@ window.__ModuleLoader__.load({
 				};
 				globalThis.window?.addEventListener?.("keydown", onKey);
 				return () => globalThis.window?.removeEventListener?.("keydown", onKey);
+			}, [dialog.open, store]);
+			React.useEffect(() => {
+				if (!dialog.open) return undefined;
+				return () => store.restoreFocus();
 			}, [dialog.open, store]);
 			if (!dialog.open) return null;
 			/** Run one request and re-render from the answer; resolves to whether it worked. */
@@ -939,7 +970,7 @@ window.__ModuleLoader__.load({
 							jsx("strong", { children: t("mcpTitle") }),
 							jsxs("span", { style: MCP_ACTIONS_STYLE, children: [
 								jsx("button", { type: "button", style: BUTTON_STYLE, "aria-label": t("mcpRefresh"), onClick: () => run({ action: "status" }), children: t("mcpRefresh") }),
-								jsx("button", { type: "button", style: BUTTON_STYLE, onClick: () => store.close(), children: t("mcpClose") }),
+								jsx("button", { type: "button", style: BUTTON_STYLE, autoFocus: true, onClick: () => store.close(), children: t("mcpClose") }),
 							] }),
 						] }),
 						state.kind === "loading" ? jsx("p", { role: "status", style: DESCRIPTION_STYLE, children: t("mcpLoading") }) : null,
@@ -1083,7 +1114,6 @@ window.__ModuleLoader__.load({
 					list,
 					setEnabled,
 					t,
-					features: FEATURES.map((feature) => feature.key)
 				})
 			}, HissPluginsTab));
 			/**
@@ -1091,8 +1121,15 @@ window.__ModuleLoader__.load({
 			 * @param body - the request without any session id.
 			 * @returns the answer's `value`.
 			 */
-			const settingsRequest = async (body) => {
-				const response = await fetch("/hiss-plugins/settings", {
+			/**
+			 * POST one JSON request and return its `value`; a 200 that lacks the
+			 * expected answer is an error, never silently empty data.
+			 * @param path - the same-origin route.
+			 * @param body - the request body.
+			 * @returns the answer's `value`.
+			 */
+			const postJson = async (path, body) => {
+				const response = await fetch(path, {
 					method: "POST",
 					headers: { "content-type": "application/json" },
 					body: JSON.stringify(body),
@@ -1105,8 +1142,10 @@ window.__ModuleLoader__.load({
 				}
 				if (answer !== null && answer.ok === false) throw new Error(answer.error?.message ?? "the host refused the request");
 				if (!response.ok) throw new Error(answer?.error?.message ?? `HTTP ${String(response.status)}`);
-				return answer?.value;
+				if (answer === null || answer.value === undefined) throw new Error("the host returned an unreadable answer");
+				return answer.value;
 			};
+			const settingsRequest = (body) => postJson("/hiss-plugins/settings", body);
 			const loadSettings = () => settingsRequest({ action: "read" });
 			const saveSettings = (key, value) => settingsRequest({ action: "set", key, value });
 			const loadGlobalRules = () => settingsRequest({ action: "read-rules", scope: "global" });
@@ -1138,22 +1177,7 @@ window.__ModuleLoader__.load({
 			 * @param body - the request without its session id.
 			 * @returns the answer's `value`.
 			 */
-			mcpUi.post = async (body) => {
-				const response = await fetch("/hiss-mcp/action", {
-					method: "POST",
-					headers: { "content-type": "application/json" },
-					body: JSON.stringify(body),
-				});
-				let answer = null;
-				try {
-					answer = await response.json();
-				} catch {
-					answer = null;
-				}
-				if (answer !== null && answer.ok === false) throw new Error(answer.error?.message ?? "the host refused the request");
-				if (!response.ok) throw new Error(answer?.error?.message ?? `HTTP ${String(response.status)}`);
-				return answer?.value;
-			};
+			mcpUi.post = (body) => postJson("/hiss-mcp/action", body);
 			// The dialog replaces the chat text report a bare /mcp used to log; an argued
 			// /mcp still reaches the host command, which answers with its usage line.
 			// Optional: a host without the command surface keeps the tab.

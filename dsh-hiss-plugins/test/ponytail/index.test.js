@@ -95,6 +95,13 @@ function setup(options = {}) {
 	};
 }
 
+test("a rejected follow-up leaves the level untouched", async () => {
+	const { run } = setup();
+	const agent = { followup() { throw new Error("session gone"); } };
+	await assert.rejects(() => run("ultra", agent), /session gone/u);
+	assert.equal(currentMode(agent, "full"), "full", "a failed command must not claim the new level");
+});
+
 test("the row declares the four services it consumes", () => {
 	assert.equal(name, "ponytail");
 	assert.deepEqual(inject, ["commands", "skills", "systemPrompt", "workingDirectory"]);

@@ -85,8 +85,8 @@ async function runPonytail(ctx, invocation) {
 		return { kind: "error", text: "Usage: /ponytail [lite|full|ultra|off]" };
 	}
 	if (level === "off") {
-		setMode(invocation.agent, "off");
 		followup(invocation, "Ponytail off — revert to normal mode. Ignore the ponytail instructions until it is turned back on with /ponytail.");
+		setMode(invocation.agent, "off");
 		return { kind: "success", text: "Ponytail off." };
 	}
 	let skill;
@@ -105,8 +105,8 @@ async function runPonytail(ctx, invocation) {
 			text: `The "${SKILL}" skill is not available. Install it into a skills root DSH scans (for example the shared ~/.agents/skills root) and retry.`,
 		};
 	}
-	setMode(invocation.agent, level);
 	followup(invocation, `${renderSkillContent(skill)}\n\nPonytail level: ${level}. Apply the ${level} column of the Intensity table from now on.`);
+	setMode(invocation.agent, level);
 	return { kind: "success", text: `Ponytail mode set to ${level}.` };
 }
 

@@ -6,20 +6,7 @@
  * @module dsh-hiss-plugins/project-mcp/view
  */
 
-/** Prefix the bridge puts on every tool it registers. */
-const MCP_PREFIX = "mcp__";
-
-/**
- * The server that owns one tool name, longest declared name first. The bridge never
- * parses a tool name back (both halves may contain underscores), so ownership is a
- * prefix match against the servers this session actually declares.
- * @param {string} toolName - the public tool name.
- * @param {string[]} names - server names, longest first.
- * @returns {string | undefined} the owner, or undefined when nothing declares it.
- */
-function ownerOf(toolName, names) {
-	return names.find((name) => toolName.startsWith(`${MCP_PREFIX}${name}__`));
-}
+import { MCP_PREFIX, ownerOf } from "./status.js";
 
 /**
  * The server a tool belongs to: its declared owner, else the first segment after the prefix.

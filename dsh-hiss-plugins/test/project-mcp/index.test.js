@@ -544,3 +544,69 @@ test("promote registers the server globally and leaves the workspace copy alone"
 	assert.deepEqual(view.global.find((server) => server.name === "matlab"), { name: "matlab", managed: true, enabled: true, tools: [] }, "the global copy is listed too");
 	assert.deepEqual(await readState(path), { workspaces: {} }, "nothing is switched off");
 });
+
+test("mountProjectMcp starts every server before waiting for any to connect", async () => {
+	const cwd = projectWithServers({ a: { command: "npx" }, b: { command: "npx" } });
+	const started = [];
+	const gates = [];
+	const agent = {
+		id: "agent-1",
+		session: { header: { cwd } },
+		ctx: {
+			plugin(_plugin, config) {
+				started.push(config.serverName);
+				return new Promise((resolve) => gates.push(resolve));
+			},
+		},
+	};
+	const mounting = mountProjectMcp(fakeContext(), agent);
+	await waitFor(() => started.length === 2);
+	for (const gate of gates) gate({ dispose() {} });
+	assert.equal(await mounting, 2);
+});
+
+test("apply disposes the mounts it added when the row unloads", async () => {
+	const cwd = projectWithServers({ fs: { command: "npx" } });
+	const listeners = new Map();
+	const disposed = [];
+	let cleanup;
+	const agent = {
+		id: "agent-1",
+		session: { header: { cwd } },
+		ctx: {
+			plugin(_plugin, config) {
+				return Promise.resolve({ dispose() { disposed.push(config.serverName); } });
+			},
+		},
+	};
+	const ctx = {
+		...fakeContext(),
+		agents: { list: () => [agent] },
+		on(event, listener) { listeners.set(event, listener); },
+		effect(callback) { cleanup = callback(); return () => {}; },
+	};
+	apply(ctx);
+	await listeners.get("agent/created")({ agent });
+	assert.deepEqual(disposed, []);
+	cleanup();
+	assert.deepEqual(disposed, ["fs"], "unloading the row disposes the server it mounted");
+});
+
+test("promote refuses a server that already exists globally", async () => {
+	const cwd = dialogProject({ matlab: { command: "npx" } });
+	const { ctx, calls } = workspaceHost(cwd, { managerList: () => [{ name: "matlab" }] });
+	const path = join(mkdtempSync(join(tmpdir(), "project-mcp-state-")), "state.json");
+	await assert.rejects(() => depsFor(ctx, { path }).promote("s1", "matlab"), /already a global MCP server/u);
+	assert.deepEqual(calls.settings, []);
+});
+
+test("the dialog keeps a server that is still mounted after its entry was removed", async () => {
+	const cwd = dialogProject({ fs: { command: "npx" } });
+	const { ctx, agents } = workspaceHost(cwd, { agentTools: ["mcp__fs__read"], globalTools: [] });
+	await mountProjectMcp(ctx, agents[0]);
+	writeFileSync(join(cwd, ".mcp.json"), JSON.stringify({ mcpServers: {} }));
+	const view = await depsFor(ctx, { path: join(mkdtempSync(join(tmpdir(), "project-mcp-state-")), "state.json") }).status("s1");
+	assert.deepEqual(view.local.map((server) => server.name), ["fs"]);
+	assert.equal(view.local[0].enabled, true);
+	assert.deepEqual(view.local[0].tools, [{ name: "mcp__fs__read", enabled: true }]);
+});

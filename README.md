@@ -6,7 +6,7 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 
 | 包 | 说明 |
 |---|---|
-| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v4.2.0） | 一个 bundle，七条顶层行：一条载体行 + 六条功能行；六个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置与插件自持的全局/项目规则（都在 Settings 页，system prompt） |
+| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v5.0.0） | 一个 bundle，七条顶层行：一条载体行 + 六条功能行；六个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置与插件自持的全局/项目规则（都在 Settings 页，system prompt） |
 
 六个功能（行 id 就是开关的持久化地址）：
 
@@ -16,7 +16,7 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 | git-bash | `dsh-hiss-plugins-gitbash` | Windows + Git for Windows | 把 Git Bash 接入为一级 shell（`bash` 工具，解析真正的 Git for Windows `bash.exe` 而非 PATH 上的 WSL 启动器；三档权限模式语义不变，受限模式下按标准升级路径使用）；非 Windows 默认禁用 |
 | superpowers | `dsh-hiss-plugins-superpowers` | superpowers 技能集在被扫描的技能根里 | 常驻引导提示词段：任何回复前先检查有没有适用的 superpowers 技能，有就先加载（技能集本身由 DSH 原生发现，本包不安装技能） |
 | ponytail | `dsh-hiss-plugins-ponytail` | `ponytail` 技能在被扫描的技能根里 | 采纳提示段（随等级变化）+ 宿主 `/ponytail` 等级命令（`lite`/`full`/`ultra`/`off`；默认 `full`，进程内按 agent 保存，不落盘） |
-| extend | `dsh-hiss-plugins-extend` | 无（纯宿主命令） | 一个开关管三条宿主命令：`/init` 读项目并生成/更新 `AGENTS.md`；`/fix [<symptom>]` 先查根因、确认后修；`/feat [<feature>]` 先出最小方案与验收标准、确认后实现 |
+| extend | `dsh-hiss-plugins-extend` | 无（纯宿主命令） | 一个开关管四条宿主命令：`/init` 读项目并生成/更新 `AGENTS.md`；`/fix [<symptom>]` 先查根因、确认后修；`/feat [<feature>]` 先出最小方案与验收标准、确认后实现；`/review [<target>]` 只读审查改动、按严重级别报告发现 |
 | openspec | `dsh-hiss-plugins-openspec` | 宿主 PATH 上有 `openspec` CLI；项目跑过 `openspec init` 时技能由 DSH 原生发现 | 常驻引导 + `/openspec [<request>]`：用已安装的 CLI 驱动规格驱动流程；没装就在提示段和命令里提醒用户自己安装，本包不安装、不内置 |
 
 > **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；要用 CodeGraph 的 MCP server，在 profile 的 `mcp-manager` 里声明 `codegraph serve --mcp`（`/mcp` 全局栏和 Connectors 都会管理它）。
@@ -26,6 +26,8 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 > **4.1.0 起** 载体行带两个设置（自动执行 `openspec init` 与 `codegraph init`），在 **Settings** 页的 `dsh-hiss-plugins` 里编辑，默认都关；`openspec` 功能行不内置任何技能或 CLI。
 >
 > **4.2.0 起** 全局/项目规则编辑入口合并进 **Settings** 页的 `dsh-hiss-plugins` 一节（项目规则先用下拉框选择已注册 workspace）；左侧边栏“全局设定”与 workspace 菜单“项目设定”已移除，规则存储与注入不变。
+>
+> **5.0.0 起** 面向 DSH `0.3.0-rc.1`（`engines.dsh`；Node 24.22.3+ / 26.13.1+）；`.mcp.json` 不再展开 `${VAR}`，改用宿主的 `${credential:REF}`；`locale/*.json` 只保留 Plugins 页的 `meta`，界面字典内联在浏览器半；包带 Plugins 页图标。
 
 细节（每个功能的前置要求、参数、限制）见 [dsh-hiss-plugins/README.md](dsh-hiss-plugins/README.md)。
 
@@ -41,7 +43,7 @@ dsh plugin --profile web add dsh-hiss-plugins
 dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
-装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@4.2.0`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
+装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@5.0.0`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
 
 卸载用 `dsh plugin --profile web remove dsh-hiss-plugins`，然后重启。装坏的 profile 怎么救见 [AGENTS.md](AGENTS.md) §8。
 
@@ -64,7 +66,7 @@ dsh plugin --profile web add link:./dsh-hiss-plugins
 - 存储：`~/.dsh/hiss-rules.json`，形如 `{ "global": "...", "projects": { "<workspace path>": "..." } }`；原子写，单条规则上限 1 MiB。
 - 注入：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`，每次 assembly 重新读取内存 store；保存后下一次 assembly 生效。
 - 原生 `AGENTS.md` 仍由 DSH 自己加载，和插件规则并存；插件规则是 system prompt，不是 `AGENTS.md` 的替代。
-- 限制：项目规则只覆盖已注册 workspace；store 在用户 home，不随仓库走；手动改 store 不热重载；两窗口保存以后写为准。
+- 限制：项目规则只覆盖已注册 workspace；store 在用户 home，不随仓库走；手动改 store 不热重载；同一进程内的保存已串行化，两个 DSH 进程同时写仍是后写为准。
 
 ## 开发
 
@@ -84,8 +86,8 @@ pnpm smoke     # 真实安装 + 真启动冒烟检查（需联网 + pnpm + PATH 
 链接期报错，连宿主自己的核心行一起炸掉，`dsh` 直接起不来。规则与症状见 `AGENTS.md` §3.4 与
 §6；`test/manifest.test.js` 会守住这条不变量，`pnpm smoke` 能复现整类故障。
 
-当前面向的运行时是 **`0.3.0-alpha.1`**，本包统一声明 `^0.3.0-alpha.1`（五个 peer 一次改齐）。注意 `^` 对预发布
-版本的语义：`^0.1.5-rc.2`、`^0.1.7-alpha.1`、`^0.2.0-rc.2` 都**不**匹配 `0.3.0-alpha.1`（semver 只在元组相同时
+当前面向的运行时是 **`0.3.0-rc.1`**，本包统一声明 `^0.3.0-rc.1`（五个 peer 一次改齐），并用 `engines.dsh` 声明同一个范围（一旦声明 `engines.dsh`，宿主只认它）。注意 `^` 对预发布
+版本的语义：`^0.1.5-rc.2`、`^0.1.7-alpha.1`、`^0.2.0-rc.2` 都**不**匹配 `0.3.0-rc.1`（semver 只在元组相同时
 放行预发布），所以换代次时**必须**同步改 `peerDependencies` 与 `devDependencies` —— 只留旧范围
 会让 peer 解析失败。代码接缝（`ctx.shell.execute()`→`result()`、`ctx.sandbox.confine(argv,
 policy, signal)`、`ctx.sandboxPolicy.resolve`、`ctx.tools.register`/`defineTool`、`ctx.plugin`）由守卫测试守住形状（已知变动：0.1.7 的接缝改名；0.2.3 把工具清单从 `ctx.tools.schemas(scope)` 改成 `ctx.tools.getAll(scope)`，`/mcp` 已随迁——见 `AGENTS.md` §4）。
@@ -96,12 +98,12 @@ policy, signal)`、`ctx.sandboxPolicy.resolve`、`ctx.tools.register`/`defineToo
 跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token/secret）** 发布这一个包。
 
 ```powershell
-git tag dsh-hiss-plugins@4.2.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@4.2.0
+git tag dsh-hiss-plugins@5.0.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@5.0.0
 ```
 
 tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败
-（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@4.2.0`）。
+（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@5.0.0`）。
 
 **首次使用前**，在 npmjs.com 上为 `dsh-hiss-plugins` 配置 trusted publisher：
 Package → Settings → Trusted Publisher → GitHub Actions，填组织 `hilariouhiss`、仓库 `dsh-hiss-plugins`、

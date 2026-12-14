@@ -1,8 +1,8 @@
 import * as McpClient from "@deepseek-ai/dsh-mcp-client";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { dispatch } from "./actions.js";
-import { entryFromInput, findConfigPath, loadServers, managerEntry, readConfig, validateEntry, writeConfig } from "./config.js";
+import { dispatch, messageOf } from "./actions.js";
+import { entryFromInput, findConfigPath, isRecord, loadServers, managerEntry, readConfig, validateEntry, writeConfig } from "./config.js";
 import { normalizeState, readState, statePath, withServer, withTool, writeState } from "./state.js";
 import { countTools, renderStatus } from "./status.js";
 import { buildView, denyFor } from "./view.js";
@@ -26,11 +26,6 @@ const BODY_LIMIT = 64 * 1024;
  */
 const RECORDS = Symbol.for("dsh-hiss-plugins.project-mcp.records");
 
-/** Readable text for anything a rejected promise or a schema can throw. */
-function message(error) {
-	return error instanceof Error ? error.message : String(error);
-}
-
 /** One agent's mounted servers, remembered deny set, and live restriction disposer. */
 function recordFor(agent) {
 	if (agent[RECORDS] === undefined) agent[RECORDS] = { servers: new Map(), deny: new Set(), lift: undefined };
@@ -41,6 +36,11 @@ function recordFor(agent) {
 function cwdOf(agent) {
 	const cwd = agent?.session?.header?.cwd;
 	return typeof cwd === "string" && cwd !== "" ? cwd : undefined;
+}
+
+/** The servers one agent currently carries, without creating a record. */
+function mountedServerNames(agent) {
+	return [...(agent?.[RECORDS]?.servers.keys() ?? [])];
 }
 
 /** A host service when this profile has one, without requiring it. */
@@ -87,7 +87,7 @@ function applyRestriction(ctx, agent, state) {
 			// refusal leaves the previous deny set in force instead of none.
 			lift = agent.ctx.tools.restrict({ deny });
 		} catch (error) {
-			ctx.logger.warn(`project-mcp: could not hide ${deny.join(", ")} for ${String(agent.id)}: ${message(error)}`);
+			ctx.logger.warn(`project-mcp: could not hide ${deny.join(", ")} for ${String(agent.id)}: ${messageOf(error)}`);
 			return;
 		}
 	}
@@ -105,7 +105,7 @@ async function mountServer(ctx, agent, spec) {
 		// an unusable tool namespace.
 		config = McpClient.Config(spec);
 	} catch (error) {
-		ctx.logger.warn(`project-mcp: "${spec.serverName}" is not a usable MCP server: ${message(error)}`);
+		ctx.logger.warn(`project-mcp: "${spec.serverName}" is not a usable MCP server: ${messageOf(error)}`);
 		return false;
 	}
 	try {
@@ -113,7 +113,7 @@ async function mountServer(ctx, agent, spec) {
 		recordFor(agent).servers.set(spec.serverName, fiber);
 		return true;
 	} catch (error) {
-		ctx.logger.warn(`project-mcp: "${spec.serverName}" failed to start: ${message(error)}`);
+		ctx.logger.warn(`project-mcp: "${spec.serverName}" failed to start: ${messageOf(error)}`);
 		return false;
 	}
 }
@@ -142,9 +142,9 @@ export async function mountProjectMcp(ctx, agent, state) {
 
 	let loaded;
 	try {
-		loaded = await loadServers(configPath, cwd);
+		loaded = await loadServers(configPath);
 	} catch (error) {
-		ctx.logger.warn(`project-mcp: ${message(error)}`);
+		ctx.logger.warn(`project-mcp: ${messageOf(error)}`);
 		return 0;
 	}
 	for (const { serverName, reason } of loaded.skipped) {
@@ -152,15 +152,14 @@ export async function mountProjectMcp(ctx, agent, state) {
 	}
 
 	const disabled = state === undefined ? [] : switchesOf(state, cwd).disabledServers;
-	let mounted = 0;
-	for (const { serverName, spec } of loaded.servers) {
-		if (disabled.includes(serverName)) continue;
-		// A reload reaches agents that already carry these mounts; mounting again
-		// would collide on the tool names inside the same agent scope.
-		if (recordFor(agent).servers.has(serverName)) continue;
-		if (await mountServer(ctx, agent, spec)) mounted += 1;
-	}
-	return mounted;
+	// A reload reaches agents that already carry these mounts; mounting again
+	// would collide on the tool names inside the same agent scope. Start the
+	// rest together so one slow server does not serialize the whole session.
+	const pending = loaded.servers.filter(
+		({ serverName }) => !disabled.includes(serverName) && !recordFor(agent).servers.has(serverName),
+	);
+	const results = await Promise.all(pending.map(({ spec }) => mountServer(ctx, agent, spec)));
+	return results.filter(Boolean).length;
 }
 
 /**
@@ -208,9 +207,9 @@ async function runMcp(ctx, invocation) {
 	}
 	let loaded;
 	try {
-		loaded = await loadServers(configPath, cwd);
+		loaded = await loadServers(configPath);
 	} catch (error) {
-		return { kind: "error", text: message(error) };
+		return { kind: "error", text: messageOf(error) };
 	}
 	const accepted = [];
 	const invalid = [];
@@ -221,7 +220,7 @@ async function runMcp(ctx, invocation) {
 			McpClient.Config(spec);
 			accepted.push(serverName);
 		} catch (error) {
-			invalid.push({ serverName, reason: message(error) });
+			invalid.push({ serverName, reason: messageOf(error) });
 		}
 	}
 	const { tools, other } = countTools(toolNames, accepted);
@@ -287,13 +286,13 @@ async function viewOf(ctx, agent, cwd, state) {
 	let workspaceError;
 	if (configPath !== undefined) {
 		try {
-			const loaded = await loadServers(configPath, cwd);
+			const loaded = await loadServers(configPath);
 			workspaceServers = loaded.servers.map((entry) => entry.serverName);
 		} catch (error) {
 			// A broken project file must not blank the whole dialog: the global
 			// section and the add form do not depend on it.
 			workspaceServers = [];
-			workspaceError = message(error);
+			workspaceError = messageOf(error);
 		}
 	}
 	return {
@@ -301,17 +300,12 @@ async function viewOf(ctx, agent, cwd, state) {
 			cwd,
 			toolNames: toolNamesOf(ctx, agent),
 			globalServers: globalServersOf(ctx),
-			workspaceServers,
+			workspaceServers: [...new Set([...workspaceServers, ...mountedServerNames(agent)])],
 			disabledTools,
 			disabledServers,
 		}),
 		...(workspaceError === undefined ? {} : { workspaceError }),
 	};
-}
-
-/** True for a plain object, so arrays and null are rejected as records. */
-function isRecord(value) {
-	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
 /** The declared servers of one document, refusing an array-shaped `mcpServers`. */
@@ -355,7 +349,7 @@ async function mountNamed(ctx, agent, cwd, serverName) {
 	if (recordFor(agent).servers.has(serverName)) return;
 	const configPath = await findConfigPath(cwd);
 	if (configPath === undefined) throw new Error(`no .mcp.json for ${cwd}`);
-	const loaded = await loadServers(configPath, cwd);
+	const loaded = await loadServers(configPath);
 	const found = loaded.servers.find((entry) => entry.serverName === serverName);
 	if (found === undefined) throw new Error(`"${serverName}" is not declared in ${configPath}`);
 	await mountServer(ctx, agent, found.spec);
@@ -455,6 +449,9 @@ export function depsFor(ctx, options = {}) {
 			const parsed = await readConfig(configPath);
 			const entry = declaredServers(parsed)[serverName];
 			if (entry === undefined) throw new Error(`"${serverName}" is not declared in ${configPath}`);
+			if (globalServersOf(ctx).some((server) => server.name === serverName)) {
+				throw new Error(`"${serverName}" is already a global MCP server`);
+			}
 			const projectDir = dirname(resolve(configPath));
 			validateEntry(serverName, entry, projectDir);
 			await settings().update("mcp-manager", { servers: { [serverName]: managerEntry(entry, projectDir) } });
@@ -500,7 +497,7 @@ async function serveDialog(ctx, request, response) {
 	try {
 		body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 	} catch (error) {
-		respond(response, 400, { ok: false, error: { code: "invalid-body", message: message(error) } });
+		respond(response, 400, { ok: false, error: { code: "invalid-body", message: messageOf(error) } });
 		return;
 	}
 	respond(response, 200, await dispatch(body, depsFor(ctx)));
@@ -528,6 +525,24 @@ function registerDialogRoute(ctx) {
  */
 export function apply(ctx) {
 	const path = statePath(homedir());
+	// Mounts and restrictions live on each agent scope; unloading this row must
+	// remove them too, or disabling the feature leaves servers running and tools
+	// hidden until the session ends.
+	const cleanup = () => {
+		for (const agent of ctx.agents.list()) {
+			const record = agent[RECORDS];
+			if (record === undefined) continue;
+			try {
+				record.lift?.();
+			} catch {}
+			for (const fiber of record.servers.values()) void Promise.resolve(fiber?.dispose?.()).catch(() => {});
+			record.servers.clear();
+			record.deny = new Set();
+			record.lift = undefined;
+			delete agent[RECORDS];
+		}
+	};
+	if (typeof ctx.effect === "function") ctx.effect(() => cleanup, "project-mcp.cleanup");
 	// This row injects only `agents`: reading `ctx.tools` without injecting it throws
 	// in Cordis. Everything that touches the tool registry therefore runs on the
 	// context the optional `tools` injection hands back.
@@ -543,7 +558,7 @@ export function apply(ctx) {
 			if (toolCtx !== undefined) applyRestriction(toolCtx, agent, state);
 			if (mounted > 0) ctx.logger.info(`project-mcp: mounted ${mounted} server(s) for ${agent.id}`);
 		} catch (error) {
-			ctx.logger.warn(`project-mcp: mounting failed for ${String(agent?.id)}: ${message(error)}`);
+			ctx.logger.warn(`project-mcp: mounting failed for ${String(agent?.id)}: ${messageOf(error)}`);
 		}
 	};
 	ctx.on("agent/created", ({ agent }) => wire(agent));

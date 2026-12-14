@@ -1,8 +1,9 @@
 import { homedir } from "node:os";
 import { dispatch } from "./actions.js";
 import { planInits } from "./plan.js";
+import { createQueue } from "./queue.js";
 import { readSettings, settingsPath, writeSettings } from "./settings.js";
-import { applyRulesPrompt, dispatchRules, readRulesSync, rulesPath, workspaceList, writeRules } from "./rules.js";
+import { applyRulesPrompt, dispatchRules, messageOf, readRulesSync, rulesPath, workspaceList, writeRules } from "./rules.js";
 
 /**
  * Bundle-level setup: the plugin-owned rules store and system-prompt sections,
@@ -27,11 +28,6 @@ const BODY_LIMIT = 4 * 1024 * 1024;
 /** How long one initialization may run before the executor cuts it short. */
 const INIT_TIMEOUT_MS = 10 * 60 * 1000;
 
-/** Readable text for anything a rejected promise throws. */
-function message(error) {
-	return error instanceof Error ? error.message : String(error);
-}
-
 /**
  * Mount the rules prompt sections, the settings route and the automatic
  * initialization, each when the profile has the services it needs.
@@ -53,7 +49,7 @@ export function applySetup(ctx, options = {}) {
 			rules.current = next;
 		},
 		workspaceRegistry: () => serviceOf(ctx, "workspaceRegistry"),
-	});
+	}, createQueue());
 	registerAutoInit(ctx, path);
 }
 
@@ -76,9 +72,10 @@ function respond(response, status, answer) {
  * @param {import("node:http").IncomingMessage} request - the request.
  * @param {import("node:http").ServerResponse} response - the response.
  * @param {object} [rules] - the rules store, dispatcher dependencies and workspace lookup.
+ * @param {(work: () => unknown) => Promise<unknown>} [serial] - runs one request after the previous settled.
  * @returns {Promise<void>}
  */
-async function serveSettings(path, request, response, rules) {
+async function serveSettings(path, request, response, rules, serial = (work) => work()) {
 	if (request.method !== "POST") {
 		respond(response, 405, { ok: false, error: { code: "method-not-allowed", message: "POST only" } });
 		return;
@@ -97,34 +94,34 @@ async function serveSettings(path, request, response, rules) {
 	try {
 		body = JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 	} catch (error) {
-		respond(response, 400, { ok: false, error: { code: "invalid-body", message: message(error) } });
+		respond(response, 400, { ok: false, error: { code: "invalid-body", message: messageOf(error) } });
+		return;
+	}
+	const rulesAction = body?.action === "read-rules" || body?.action === "write-rules";
+	if (rulesAction && rules === undefined) {
+		respond(response, 500, { ok: false, error: { code: "rules-unavailable", message: "this profile has no rules store" } });
 		return;
 	}
 	let answer;
 	try {
-		if (body?.action === "list-workspaces") {
-			answer = { ok: true, value: { workspaces: workspaceList(rules) } };
-		} else if (body?.action === "read-rules" || body?.action === "write-rules") {
-			if (rules === undefined) {
-				respond(response, 500, { ok: false, error: { code: "rules-unavailable", message: "this profile has no rules store" } });
-				return;
-			}
-			answer = await dispatchRules(body, rules);
-		} else {
-			answer = await dispatch(body, {
+		// One read-modify-write at a time: two quick saves must both land.
+		answer = await serial(() => {
+			if (body?.action === "list-workspaces") return { ok: true, value: { workspaces: workspaceList(rules) } };
+			if (rulesAction) return dispatchRules(body, rules);
+			return dispatch(body, {
 				read: () => readSettings(path),
 				write: (next) => writeSettings(path, next),
 			});
-		}
+		});
 	} catch (error) {
-		respond(response, 500, { ok: false, error: { code: "internal", message: message(error) } });
+		respond(response, 500, { ok: false, error: { code: "internal", message: messageOf(error) } });
 		return;
 	}
 	respond(response, 200, answer);
 }
 
 /** Mount the settings route when this profile has a Web server; other profiles lose only the page. */
-function registerSettingsRoute(ctx, path, rules) {
+function registerSettingsRoute(ctx, path, rules, serial) {
 	if (typeof ctx.inject !== "function") return;
 	ctx.inject(["webServer"], (serverCtx) => {
 		const webServer = serverCtx.webServer;
@@ -132,7 +129,7 @@ function registerSettingsRoute(ctx, path, rules) {
 		serverCtx.effect(() => webServer.register({
 			kind: "exact",
 			path: SETTINGS_ROUTE,
-			handler: (request, response) => serveSettings(path, request, response, rules),
+			handler: (request, response) => serveSettings(path, request, response, rules, serial),
 		}), "hiss-plugins.settings");
 	});
 }
@@ -160,7 +157,7 @@ async function runInit(autoCtx, agent, plan, controllers) {
 				workdir: plan.root,
 				timeoutMs: INIT_TIMEOUT_MS,
 				signal: controller.signal,
-				...(policy === undefined ? {} : { sandboxPolicy: policy }),
+				...(policy === undefined ? {} : { sandboxPolicy: { ...policy, workspaceRoot: plan.root } }),
 			});
 			const result = await (await autoCtx.shell.execute(spec)).result();
 			if (result.timedOut) autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization timed out in " + plan.root);
@@ -171,7 +168,7 @@ async function runInit(autoCtx, agent, plan, controllers) {
 			controllers.delete(controller);
 		}
 	} catch (error) {
-		autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization failed in " + plan.root + ": " + message(error));
+		autoCtx.logger?.warn?.("dsh-hiss-plugins: " + plan.key + " initialization failed in " + plan.root + ": " + messageOf(error));
 	}
 }
 
@@ -196,7 +193,7 @@ function registerAutoInit(ctx, path) {
 						void runInit(autoCtx, agent, plan, controllers);
 					}
 				} catch (error) {
-					autoCtx.logger?.warn?.("dsh-hiss-plugins: automatic initialization planning failed: " + message(error));
+					autoCtx.logger?.warn?.("dsh-hiss-plugins: automatic initialization planning failed: " + messageOf(error));
 				}
 			})();
 		};

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyState, normalizeState, isToolEnabled, isServerEnabled, withTool, withServer, readState, writeState, statePath } from "../../lib/project-mcp/state.js";
+import { emptyState, normalizeState, withTool, withServer, readState, writeState, statePath } from "../../lib/project-mcp/state.js";
 
 test("normalizeState drops unknown shapes", () => {
 	assert.deepEqual(normalizeState(null), { workspaces: {} });
@@ -14,18 +14,18 @@ test("normalizeState drops unknown shapes", () => {
 
 test("toggling a tool off then on round-trips per workspace", () => {
 	const off = withTool(emptyState(), "proj", "mcp__a__t", false);
-	assert.equal(isToolEnabled(off, "proj", "mcp__a__t"), false);
-	assert.equal(isToolEnabled(off, "other", "mcp__a__t"), true);
-	const on = withTool(off, "proj", "mcp__a__t", true);
-	assert.equal(isToolEnabled(on, "proj", "mcp__a__t"), true);
 	assert.deepEqual(off.workspaces[resolve("proj")].disabledTools, ["mcp__a__t"], "the switch is recorded under the resolved directory");
+	assert.equal(off.workspaces[resolve("other")], undefined, "another directory is untouched");
+	const on = withTool(off, "proj", "mcp__a__t", true);
+	assert.deepEqual(on.workspaces[resolve("proj")].disabledTools, []);
+	assert.deepEqual(off.workspaces[resolve("proj")].disabledTools, ["mcp__a__t"], "the input is never mutated");
 });
 
 test("servers toggle like tools", () => {
 	const off = withServer(emptyState(), "proj", "matlab", false);
-	assert.equal(isServerEnabled(off, "proj", "matlab"), false);
-	assert.equal(isServerEnabled(off, "other", "matlab"), true);
 	assert.deepEqual(off.workspaces[resolve("proj")].disabledServers, ["matlab"]);
+	const on = withServer(off, "proj", "matlab", true);
+	assert.deepEqual(on.workspaces[resolve("proj")].disabledServers, []);
 });
 
 test("readState falls back to empty on a corrupt or missing file", async () => {

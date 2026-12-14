@@ -6,7 +6,6 @@ import {
 	MSYS_STARTUP_SIGNATURE,
 	createGitBashExecutor,
 	explainConfinedStartupFailure,
-	withResolvedBash,
 } from "../../lib/gitbash/gitbash-executor.js";
 
 const BASH = join("C:", "Software", "Git", "bin", "bash.exe");
@@ -61,9 +60,12 @@ function fakeBase(runResult) {
 			onStarted?.(handle);
 			return handle;
 		}
+		get program() {
+			return { dialect: "bash", executable: "bash" };
+		}
 		async execute(spec) {
 			const { mode } = spec.sandboxPolicy;
-			if (mode === "danger-full-access") return this.decorate(await this.executeArgv(spec, ["bash", "-c", spec.command]), { mode, denied: false });
+			if (mode === "danger-full-access") return this.decorate(await this.executeArgv(spec, [this.program.executable, "-c", spec.command]), { mode, denied: false });
 			const confined = await this.confine(spec.command, { ...spec.sandboxPolicy, mode }, spec.signal);
 			const settled = this.result;
 			return this.decorate(await this.executeArgv(spec, confined.argv), {
@@ -90,6 +92,7 @@ function build(runResult = undefined, options = {}) {
 test("the row resolves Git Bash and reports it at boot", () => {
 	const { ctx, executor } = build();
 	assert.equal(executor.bashPath, BASH);
+	assert.equal(executor.program.executable, BASH, "the executor identity is the resolved Git Bash, not PATH");
 	assert.deepEqual(
 		ctx.logs.map((line) => line.includes(BASH)),
 		[true],
@@ -197,26 +200,10 @@ test("full access runs the resolved bash.exe, never PATH's bash", async () => {
 	assert.deepEqual(executor.argv, [BASH, "-c", "echo hi"]);
 });
 
-test("a prepared argv is left to the confinement path, never rewritten", async () => {
-	const { executor } = build();
-	const prepared = async () => ["runner", "--", "bash", "-c", "echo hi"];
-	await executor.executeArgv({ command: "echo hi", sandboxPolicy: POLICY }, prepared);
-	assert.deepEqual(executor.argv, ["runner", "--", "bash", "-c", "echo hi"], "the sandbox runner's own argv is not ours to rewrite");
-});
-
 test("a confined run keeps the sandbox runner's own argv untouched", async () => {
 	const { executor } = build();
 	await executor.execute({ command: "echo hi", sandboxPolicy: POLICY });
 	assert.deepEqual(executor.argv, ["runner", "--", BASH, "-c", "echo hi"]);
-});
-
-test("withResolvedBash rewrites only the base's bare bash argv", () => {
-	assert.deepEqual(withResolvedBash(["bash", "-c", "echo hi"], BASH), [BASH, "-c", "echo hi"]);
-	const wrapped = ["runner", "--", "bash", "-c", "echo hi"];
-	assert.equal(withResolvedBash(wrapped, BASH), wrapped, "a runner-wrapped argv is not ours to rewrite");
-	const other = ["node", "-e", "1"];
-	assert.equal(withResolvedBash(other, BASH), other);
-	assert.equal(withResolvedBash(["bash", "-lc", "echo hi"], BASH).length, 3, "an unknown bash flag still runs PATH's bash");
 });
 
 /**
@@ -241,11 +228,13 @@ test("the seams this plugin overrides still exist on the installed host executor
 		assert.equal(typeof SandboxBashExecutor.prototype[seam], "function", `the host executor must still expose ${seam}()`);
 	}
 	assert.equal(SandboxBashExecutor.prototype.confine.length, 3, "confine() must still take (command, policy, signal)");
+	assert.equal(SandboxBashExecutor.prototype.program.executable, "bash", "the base still builds its unconfined argv from the program identity");
 	const { createGitBashExecutor } = await import("../../lib/gitbash/gitbash-executor.js");
 	const GitBashExecutor = createGitBashExecutor(SandboxBashExecutor, { resolveBash: () => BASH, platform: "win32" });
-	for (const seam of ["execute", "executeArgv", "confine"]) {
+	for (const seam of ["execute", "confine"]) {
 		assert.ok(Object.hasOwn(GitBashExecutor.prototype, seam), `GitBashExecutor must override ${seam}()`);
 	}
+	assert.equal(typeof Object.getOwnPropertyDescriptor(GitBashExecutor.prototype, "program")?.get, "function", "GitBashExecutor must override the program identity");
 });
 
 /**

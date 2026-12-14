@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import {
 	BASH_PATH_ENV,
@@ -68,6 +70,20 @@ test("a GIT_ROOT without bin/bash.exe fails loud", () => {
 		() => resolveGitBash({ env: { GIT_ROOT: join("D:", "Broken"), PATH: "" }, exists: probe() }),
 		/GIT_ROOT does not hold bin\/bash\.exe/u,
 	);
+});
+
+test("a quoted PATH entry still resolves the Git installation it names", () => {
+	const quoted = `"${join(GIT, "cmd")}"`;
+	assert.equal(resolveGitBash({ env: { PATH: quoted }, exists: probe(...installOf(GIT)) }), bashPathIn(GIT));
+});
+
+test("DSH_GIT_BASH pointing at a directory is refused", () => {
+	const dir = mkdtempSync(join(tmpdir(), "gitbash-dir-"));
+	try {
+		assert.throws(() => resolveGitBash({ env: { [BASH_PATH_ENV]: dir } }), /missing file/u);
+	} finally {
+		rmSync(dir, { recursive: true, force: true });
+	}
 });
 
 test("a Git cmd directory on PATH resolves the installation it belongs to", () => {

@@ -16,6 +16,31 @@ import { INSTALL_COMMAND, adoptionText, workflowPrompt } from "./prompt.js";
 export const name = "openspec";
 export const inject = ["commands", "systemPrompt"];
 
+/** How long one PATH scan is reused across prompt assemblies. */
+const DETECT_TTL_MS = 30_000;
+
+/** The last detection plus the environment it was made for. */
+let detected;
+let detectedKey;
+let detectedAt = 0;
+
+/**
+ * Detect the CLI, reusing the previous scan while PATH and PATHEXT are unchanged.
+ * The section text runs on every prompt assembly, so an uncached scan would stat
+ * every PATH entry once per request.
+ * @returns {{ path: string } | undefined} the detected executable, when any.
+ */
+function detectCached() {
+	const key = `${process.env.PATH ?? ""}\u0000${process.env.PATHEXT ?? ""}`;
+	const now = Date.now();
+	if (key !== detectedKey || now - detectedAt > DETECT_TTL_MS) {
+		detected = findOpenspec();
+		detectedKey = key;
+		detectedAt = now;
+	}
+	return detected;
+}
+
 /** The answer a missing CLI gets; it is the reminder, not a silent no-op. */
 const MISSING = `The openspec CLI was not found on PATH. Install it yourself with \`${INSTALL_COMMAND}\`, then restart DSH — this plugin never installs it.`;
 
@@ -24,11 +49,10 @@ const MISSING = `The openspec CLI was not found on PATH. Install it yourself wit
  * @param {import("@deepseek-ai/cordis").Context} ctx - host context carrying `commands` and `systemPrompt`.
  */
 export function apply(ctx) {
-	const cli = findOpenspec();
 	ctx.systemPrompt.section({
 		name: "openspec:adoption",
 		order: 5,
-		text: adoptionText(cli),
+		text: () => adoptionText(detectCached()),
 	});
 	ctx.commands.register({
 		name: "openspec",

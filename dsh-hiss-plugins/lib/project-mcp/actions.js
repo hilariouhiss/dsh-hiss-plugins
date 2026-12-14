@@ -9,7 +9,7 @@
  */
 
 /** Read one thrown value as text. */
-function messageOf(error) {
+export function messageOf(error) {
 	return error instanceof Error ? error.message : String(error);
 }
 

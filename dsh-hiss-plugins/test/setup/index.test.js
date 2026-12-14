@@ -76,7 +76,12 @@ function makeContext(options = {}) {
 		},
 		inject(services, callback) {
 			calls.injected = (calls.injected ?? []).concat(services.join(","));
-			return callback(ctx);
+			// Only the requested services, so a wrong inject list fails here instead of in a real profile.
+			const scoped = Object.create(ctx);
+			for (const name of services) {
+				if (ctx[name] !== undefined) Object.defineProperty(scoped, name, { value: ctx[name], configurable: true, writable: true });
+			}
+			return callback(scoped);
 		},
 		webServer: {
 			register(route) {
@@ -138,6 +143,12 @@ test("the settings route is registered on the web server", () => {
 	assert.equal(typeof calls.routes[0].handler, "function");
 });
 
+test("the row asks for exactly the optional services it uses", () => {
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json") });
+	assert.deepEqual(calls.injected, ["systemPrompt", "webServer", "agents,shell,sandboxPolicy"]);
+});
+
 test("a profile without the optional services still loads", () => {
 	assert.doesNotThrow(() => applyWithRules({}));
 	const { ctx } = makeContext();
@@ -195,6 +206,7 @@ test("an enabled switch initializes a missing artifact once per project", async 
 	assert.equal(calls.specs[0].workdir, root);
 	assert.deepEqual(calls.policies[0].session, agentAt(cwd).session);
 	assert.equal(calls.specs[0].sandboxPolicy.mode, "workspace-write");
+	assert.equal(calls.specs[0].sandboxPolicy.workspaceRoot, root, "the init may write at the project root, not only at the session directory");
 	assert.equal(calls.executed, 1);
 
 	created.listener({ agent: agentAt(cwd) });

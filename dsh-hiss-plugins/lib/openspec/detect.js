@@ -21,6 +21,12 @@ function isFile(path) {
 	}
 }
 
+/** Strip one wrapping pair of quotes from a PATH entry. */
+function unquote(entry) {
+	const text = String(entry);
+	return text.length >= 2 && text.startsWith('"') && text.endsWith('"') ? text.slice(1, -1) : text;
+}
+
 /**
  * The executable extensions Windows should try, in PATHEXT order, with the bare
  * name last (an npm global install also writes the POSIX sh shim there).
@@ -48,7 +54,9 @@ export function findOpenspec({ env = process.env, exists = isFile, platform = pr
 	const separator = platform === "win32" ? ";" : ":";
 	const directories = String(pathValue).split(separator).filter((entry) => entry.length > 0);
 	const extensions = platform === "win32" ? windowsExtensions(env.PATHEXT) : [""];
-	for (const directory of directories) {
+	for (const raw of directories) {
+		const directory = unquote(raw);
+		if (directory.length === 0) continue;
 		for (const extension of extensions) {
 			const candidate = join(directory, `openspec${extension}`);
 			if (exists(candidate)) return { path: candidate };

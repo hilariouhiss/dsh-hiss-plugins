@@ -88,7 +88,7 @@ test("apply registers one adoption section and the /openspec command", () => {
 		assert.equal(calls.sections.length, 1);
 		assert.equal(calls.sections[0].name, "openspec:adoption");
 		assert.equal(calls.sections[0].order, 5);
-		assert.equal(typeof calls.sections[0].text, "string", "the section is a load-time snapshot");
+		assert.equal(typeof calls.sections[0].text, "function", "the section re-detects instead of freezing a load-time snapshot");
 		assert.equal(calls.commands.length, 1);
 		assert.equal(calls.commands[0].name, "openspec");
 		assert.match(calls.commands[0].description, /openspec CLI/u);
@@ -101,8 +101,8 @@ test("the section advertises the detected CLI", () => {
 	withPath(dir, () => {
 		const { calls, ctx } = makeContext();
 		apply(ctx);
-		assert.ok(calls.sections[0].text.includes(dir), "the section names the detected directory");
-		assert.match(calls.sections[0].text, /openspec instructions --json/u);
+		assert.ok(calls.sections[0].text().includes(dir), "the section names the detected directory");
+		assert.match(calls.sections[0].text(), /openspec instructions --json/u);
 	});
 });
 
@@ -110,8 +110,24 @@ test("the section reminds the user when no CLI is on PATH", () => {
 	withPath(fixture(emptyDirectory), () => {
 		const { calls, ctx } = makeContext();
 		apply(ctx);
-		assert.match(calls.sections[0].text, /not installed/u);
-		assert.ok(calls.sections[0].text.includes(INSTALL_COMMAND));
+		assert.match(calls.sections[0].text(), /not installed/u);
+		assert.ok(calls.sections[0].text().includes(INSTALL_COMMAND));
+	});
+});
+
+test("the section follows a PATH that gains the CLI", () => {
+	const empty = fixture(emptyDirectory);
+	withPath(empty, () => {
+		const { calls, ctx } = makeContext();
+		apply(ctx);
+		assert.match(calls.sections[0].text(), /not installed/u);
+		const dir = fixture(cliDirectory);
+		try {
+			process.env.PATH = dir;
+			assert.ok(calls.sections[0].text().includes(dir), "the same section now reports the CLI");
+		} finally {
+			process.env.PATH = empty;
+		}
 	});
 });
 
@@ -160,7 +176,7 @@ test("the command re-detects instead of trusting the load-time snapshot", () => 
 	withPath(fixture(emptyDirectory), () => {
 		const { calls, ctx } = makeContext();
 		apply(ctx);
-		assert.match(calls.sections[0].text, /not installed/u);
+		assert.match(calls.sections[0].text(), /not installed/u);
 		const dir = fixture(cliDirectory);
 		withPath(dir, () => {
 			const { sent, agent } = makeAgent();

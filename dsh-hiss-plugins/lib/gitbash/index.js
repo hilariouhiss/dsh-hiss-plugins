@@ -1,6 +1,7 @@
 import { SandboxBashExecutor } from "@deepseek-ai/dsh-bash-sandbox";
 import * as BashTool from "@deepseek-ai/dsh-tool-bash";
 import { createGitBashExecutor } from "./gitbash-executor.js";
+import { resolveGitBash } from "./resolve.js";
 
 /**
  * The `dsh-hiss-plugins/gitbash` row: this machine's Git Bash as a
@@ -12,10 +13,10 @@ import { createGitBashExecutor } from "./gitbash-executor.js";
  * 1. `createGitBashExecutor(SandboxBashExecutor)` registers `ctx.shell` — DSH's own
  *    sandbox-consuming bash executor, running the resolved `bash.exe` instead of PATH's
  *    `bash` (the WSL launcher on Windows) and reporting MSYS2's startup failure as a
- *    sandbox denial. It inherits `dsh-bash-sandbox` → `dsh-bash-local`, whose constructor
- *    installs the shared `shell` settings namespace; the host's Windows executor already
- *    registered it and `ctx.settings.register` fails loud on a duplicate, so the row
- *    isolates `settings` too and this executor registers nothing.
+ *    sandbox denial. It inherits `dsh-bash-sandbox` → `dsh-bash-local`; earlier host
+ *    generations registered a shared `shell` settings namespace there, so the row still
+ *    isolates `settings` to stay collision-free if that registration returns. The
+ *    executor registers nothing itself.
  * 2. `tool-bash` sits next to its provider, which is the only place it resolves this
  *    realm's executor. Left outside the realm it would silently resolve the host's pwsh
  *    executor and the `bash` tool would run PowerShell.
@@ -44,6 +45,12 @@ export const inject = [];
  * @returns {void}
  */
 export function apply(ctx, config) {
+	try {
+		resolveGitBash();
+	} catch (error) {
+		ctx.logger?.warn?.(`dsh-gitbash: the row stays inactive: ${error instanceof Error ? error.message : String(error)}`);
+		return;
+	}
 	ctx.plugin(GitBashExecutor, config);
 	ctx.plugin(BashTool);
 }

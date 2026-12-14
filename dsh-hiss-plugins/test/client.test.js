@@ -94,7 +94,7 @@ function changeOk(application = "applied", error = undefined) {
 function applyBundle(options = {}) {
 	const list = options.list ?? (() => listOk());
 	const setEnabled = options.setEnabled ?? (() => changeOk());
-	const calls = { effects: [], injected: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null, decorations: [] };
+	const calls = { effects: [], injected: [], slotReturns: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null, decorations: [] };
 	const manager = {
 		async listPlugins() {
 			calls.listed += 1;
@@ -131,7 +131,9 @@ function applyBundle(options = {}) {
 		slots: {
 			inject(name, callback) {
 				calls.injected.push(name);
-				return callback();
+				const result = callback();
+				calls.slotReturns.push(result);
+				return result;
 			},
 			register(registration, component) {
 				calls.registered.push({ registration, component });
@@ -301,6 +303,7 @@ test("apply registers the dictionaries, the chat projection, the tab, the settin
 	assert.deepEqual(calls.effects, ["hiss-plugins: dictionaries"]);
 	assert.equal(calls.dictionaries.namespace, NS);
 	assert.deepEqual(calls.injected, ["conversation.chat.node", "plugins.tab", "settings.section", "shell.overlay"]);
+	assert.ok(calls.slotReturns.every((value) => typeof value === "function"), "each slot injection returns the disposer that owns it");
 	assert.equal(calls.registered.length, 4);
 	assert.equal(calls.definitions.length, 1);
 	const { registration, component } = tabOf(calls);
@@ -439,10 +442,10 @@ test("the projection renders nothing: the generic command card keeps the report"
 	assert.equal(entry.component(), null);
 });
 
-test("the inject face exposes the six feature keys in the tab's order", () => {
+test("the inject face exposes the list, the toggle and the bound lookup", () => {
 	const { calls } = applyBundle();
 	const face = faceOf(calls);
-	assert.deepEqual(face.features, FEATURE_KEYS);
+	assert.equal(face.features, undefined, "the face carries no unused feature list");
 	assert.equal(typeof face.list, "function");
 	assert.equal(typeof face.setEnabled, "function");
 	assert.equal(typeof face.t, "function");
@@ -515,7 +518,7 @@ test("the tab renders one labelled switch per feature once the list arrives", as
 	assert.deepEqual(inputs.map((node) => node.props.checked), MAPPED.map((row) => row.enabled));
 	assert.deepEqual(inputs.map((node) => node.props.disabled), MAPPED.map((row) => !row.toggleable));
 	const text = textOf(tree);
-	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix and /feat", "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder"]) {
+	for (const copy of ["mounts the project's .mcp.json per session", "Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix, /feat and /review", "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder"]) {
 		assert.ok(text.includes(copy), `the card copy ${copy} is missing`);
 	}
 	assert.ok(text.includes("Enabled"));
@@ -754,21 +757,25 @@ test("a page without workspaces keeps the global editor and hides the project ed
 	assert.equal(projectLoads, 0);
 });
 
-test("the inlined dictionaries stay in sync with the locale JSON files", () => {
+test("both inlined dictionaries carry the same keys and every value", () => {
 	const { calls } = applyBundle();
 	const { namespace, dictionaries } = calls.dictionaries;
 	assert.equal(namespace, NS);
 	assert.deepEqual(Object.keys(dictionaries.en).sort(), Object.keys(dictionaries.zh).sort());
 	for (const language of ["en", "zh"]) {
-		const parsed = JSON.parse(readFileSync(join(HERE, "..", "locale", `${language}.json`), "utf8"));
-		assert.equal(typeof parsed.meta?.title, "string", `locale/${language}.json carries meta.title`);
-		assert.equal(typeof parsed.meta?.description, "string", `locale/${language}.json carries meta.description`);
-		delete parsed.meta;
-		assert.deepEqual(parsed, dictionaries[language], `locale/${language}.json mirrors the inlined dictionary`);
 		for (const [key, value] of Object.entries(dictionaries[language])) {
 			assert.equal(typeof value, "string", `dictionary entry ${key} is a string`);
 			assert.notEqual(value, "", `dictionary entry ${key} is not empty`);
 		}
+	}
+});
+
+test("the locale JSON files carry only the host-read display metadata", () => {
+	for (const language of ["en", "zh"]) {
+		const parsed = JSON.parse(readFileSync(join(HERE, "..", "locale", `${language}.json`), "utf8"));
+		assert.deepEqual(Object.keys(parsed), ["meta"], "the browser half owns the UI copy; the JSON file only feeds the Plugins page");
+		assert.equal(typeof parsed.meta.title, "string");
+		assert.equal(typeof parsed.meta.description, "string");
 	}
 });
 test("the settings face sends the host settings and rule actions", async () => {
@@ -799,6 +806,109 @@ test("the settings face sends the host settings and rule actions", async () => {
 		]);
 		assert.ok(bodies.every((entry) => entry.url === "/hiss-plugins/settings"));
 	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test("a switch disables while its write is in flight", async () => {
+	let release;
+	const { calls } = applyBundle({ setEnabled: () => new Promise((resolve) => { release = resolve; }) });
+	const tab = mount(calls);
+	const inputs = flatten(await tab.settle()).filter((node) => node.type === "input");
+	inputs[1].props.onChange({ currentTarget: { checked: true } });
+	const pending = await tab.settle();
+	assert.equal(flatten(pending).filter((node) => node.type === "input")[1].props.disabled, true, "the switch is disabled while its write runs");
+	release(changeOk());
+	await tab.settle();
+	assert.equal(calls.toggled.length, 1);
+});
+
+test("a later successful switch clears the previous failure", async () => {
+	let behavior = () => changeOk("failed", { code: "management-required" });
+	const { calls } = applyBundle({ setEnabled: () => behavior() });
+	const tab = mount(calls);
+	let inputs = flatten(await tab.settle()).filter((node) => node.type === "input");
+	await inputs[1].props.onChange({ currentTarget: { checked: true } });
+	assert.ok(textOf(await tab.settle()).includes("DSH manages this plugin itself"));
+	behavior = () => changeOk();
+	inputs = flatten(await tab.settle()).filter((node) => node.type === "input");
+	await inputs[1].props.onChange({ currentTarget: { checked: true } });
+	assert.ok(!textOf(await tab.settle()).includes("DSH manages this plugin itself"), "the old failure is gone");
+});
+
+test("a failed setting save names the setting, not its config key", async () => {
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, { save: async () => { throw new Error("disk full"); } });
+	const switcher = flatten(await pump.settle()).find((node) => node.type === "button" && node.props.role === "switch");
+	await switcher.props.onClick();
+	const text = textOf(await pump.settle());
+	assert.ok(text.includes("Initialize OpenSpec automatically"), text);
+	assert.ok(!text.includes("autoInitOpenspec"), "the internal key stays out of the copy");
+});
+
+test("the workspace picker is locked while its rule saves", async () => {
+	let release;
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, { saveProjectRules: () => new Promise((resolve) => { release = resolve; }) });
+	const saveButton = flatten(await pump.settle()).find((node) => node.type === "button" && node.props["aria-label"] === "Save project rules");
+	saveButton.props.onClick();
+	const select = flatten(await pump.settle()).find((node) => node.type === "select");
+	assert.equal(select.props.disabled, true, "the picker cannot switch workspaces mid-save");
+	release({ content: "old project", storePath: "p", workspace: { id: "w1", title: "Repo", path: "C:/repo" } });
+	await pump.settle();
+});
+
+test("a 200 answer that is not JSON is an error, not empty data", async () => {
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = async () => ({ ok: true, async json() { throw new Error("not json"); } });
+	try {
+		const { calls } = applyBundle();
+		await assert.rejects(() => settingsOf(calls).registration.inject().load(), /unreadable answer/u);
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test("feature cards show a localized title instead of the raw key", async () => {
+	const { calls } = applyBundle({ language: "zh" });
+	const text = textOf(await mount(calls).settle());
+	assert.ok(text.includes("项目 MCP"), text);
+	assert.ok(text.includes("扩展命令"), text);
+});
+
+test("a server without tools is not called disconnected", async () => {
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = async () => ({ ok: true, async json() { return { ok: true, value: { cwd: "proj", global: [{ name: "cg", managed: true, enabled: true, tools: [] }], local: [] } }; } });
+	try {
+		const { calls } = applyBundle();
+		calls.decorations[0].ui.run({ sessionId: "s1" });
+		const dialog = calls.registered.find((entry) => entry.registration.id === "mcp.dialog");
+		const text = textOf(await mountComponent(dialog.component, {}).settle());
+		assert.ok(text.includes("No tools (not connected, or the server exposes none)"), text);
+		assert.ok(!text.includes("Not connected"), "a zero-tool server is a neutral state, not a disconnected one");
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test("closing the /mcp dialog returns focus to where it was", async () => {
+	const realFetch = globalThis.fetch;
+	const realDocument = globalThis.document;
+	const focused = [];
+	globalThis.document = { activeElement: { focus() { focused.push("previous"); } } };
+	globalThis.fetch = async () => ({ ok: true, async json() { return { ok: true, value: { cwd: "proj", global: [], local: [] } }; } });
+	try {
+		const { calls } = applyBundle();
+		calls.decorations[0].ui.run({ sessionId: "s1" });
+		const dialog = calls.registered.find((entry) => entry.registration.id === "mcp.dialog");
+		const pump = mountComponent(dialog.component, {});
+		const close = flatten(await pump.settle()).find((node) => node.type === "button" && node.props.children === "Close");
+		assert.ok(close, "the dialog has a close button");
+		close.props.onClick();
+		await pump.settle();
+		assert.deepEqual(focused, ["previous"]);
+	} finally {
+		globalThis.document = realDocument;
 		globalThis.fetch = realFetch;
 	}
 });

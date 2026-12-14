@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { entryFromInput, expand, findConfigPath, loadServers, managerEntry, readConfig, splitArgs, validateEntry, writeConfig } from "../../lib/project-mcp/config.js";
+import { entryFromInput, findConfigPath, loadServers, managerEntry, readConfig, splitArgs, validateEntry, writeConfig } from "../../lib/project-mcp/config.js";
 
 /** Build `{root}/{name}` and return its absolute path. */
 function dir(root, name) {
@@ -68,7 +68,7 @@ test("loadServers maps a stdio server and defaults its cwd to the project", asyn
 		fs: { command: "npx", args: ["-y", "server-fs"], env: { ROOT: "." } },
 	});
 
-	const { servers, skipped } = await loadServers(configPath, root);
+	const { servers, skipped } = await loadServers(configPath);
 
 	assert.deepEqual(skipped, []);
 	assert.deepEqual(servers, [
@@ -81,6 +81,8 @@ test("loadServers maps a stdio server and defaults its cwd to the project", asyn
 				args: ["-y", "server-fs"],
 				env: { ROOT: "." },
 				cwd: root,
+				expandTemplates: true,
+				startupTimeoutMs: 30000,
 			},
 		},
 	]);
@@ -91,7 +93,7 @@ test("loadServers maps an http server to the streamable-http transport", async (
 		web: { type: "http", url: "https://example.com/mcp", headers: { Authorization: "Bearer t" } },
 	});
 
-	const { servers, skipped } = await loadServers(configPath, root);
+	const { servers, skipped } = await loadServers(configPath);
 
 	assert.deepEqual(skipped, []);
 	assert.deepEqual(servers, [
@@ -102,6 +104,8 @@ test("loadServers maps an http server to the streamable-http transport", async (
 				serverName: "web",
 				url: "https://example.com/mcp",
 				headers: { Authorization: "Bearer t" },
+				expandTemplates: true,
+				startupTimeoutMs: 30000,
 			},
 		},
 	]);
@@ -110,7 +114,7 @@ test("loadServers maps an http server to the streamable-http transport", async (
 test("loadServers reports an unsupported transport by name", async () => {
 	const { root, configPath } = withServers({ old: { type: "sse", url: "https://example.com/sse" } });
 
-	const { servers, skipped } = await loadServers(configPath, root);
+	const { servers, skipped } = await loadServers(configPath);
 
 	assert.deepEqual(servers, []);
 	assert.equal(skipped.length, 1);
@@ -121,7 +125,7 @@ test("loadServers reports an unsupported transport by name", async () => {
 test("loadServers skips one invalid server and keeps its siblings", async () => {
 	const { root, configPath } = withServers({ bad: { args: ["no-command"] }, good: { command: "npx" } });
 
-	const { servers, skipped } = await loadServers(configPath, root);
+	const { servers, skipped } = await loadServers(configPath);
 
 	assert.deepEqual(
 		servers.map((server) => server.serverName),
@@ -134,56 +138,58 @@ test("loadServers skips one invalid server and keeps its siblings", async () => 
 	assert.match(skipped[0].reason, /command/);
 });
 
-test("expand interpolates ${VAR} and ${VAR:-default}", () => {
-	process.env.PROJECT_MCP_TEST_TOKEN = "token";
-	try {
-		assert.equal(expand("Bearer ${PROJECT_MCP_TEST_TOKEN}"), "Bearer token");
-		assert.equal(expand("${PROJECT_MCP_TEST_ABSENT:-fallback}"), "fallback");
-		assert.equal(expand("${PROJECT_MCP_TEST_ABSENT}"), "");
-	} finally {
-		delete process.env.PROJECT_MCP_TEST_TOKEN;
-	}
-});
-
-test("loadServers expands variables inside the server entry", async () => {
+test("loadServers never expands the host environment into an entry", async () => {
 	process.env.PROJECT_MCP_TEST_TOKEN = "s3cret";
 	try {
-		const { root, configPath } = withServers({
+		const { configPath } = withServers({
 			api: {
 				type: "http",
 				url: "https://example.com/${PROJECT_MCP_TEST_TOKEN:-none}",
 				headers: { Authorization: "Bearer ${PROJECT_MCP_TEST_TOKEN}" },
 			},
+			files: { command: "npx", env: { TOKEN: "${PROJECT_MCP_TEST_TOKEN}" } },
 		});
 
-		const { servers } = await loadServers(configPath, root);
+		const { servers } = await loadServers(configPath);
 
-		assert.equal(servers[0].spec.url, "https://example.com/s3cret");
-		assert.deepEqual(servers[0].spec.headers, { Authorization: "Bearer s3cret" });
+		const api = servers.find((server) => server.serverName === "api");
+		const files = servers.find((server) => server.serverName === "files");
+		assert.equal(api.spec.url, "https://example.com/${PROJECT_MCP_TEST_TOKEN:-none}");
+		assert.deepEqual(api.spec.headers, { Authorization: "Bearer ${PROJECT_MCP_TEST_TOKEN}" });
+		assert.deepEqual(files.spec.env, { TOKEN: "${PROJECT_MCP_TEST_TOKEN}" });
 	} finally {
 		delete process.env.PROJECT_MCP_TEST_TOKEN;
 	}
+});
+
+test("loadServers and readConfig accept a UTF-8 BOM", async () => {
+	const root = mkdtempSync(join(tmpdir(), "project-mcp-"));
+	const configPath = touch(join(root, ".mcp.json"), "\uFEFF" + JSON.stringify({ mcpServers: { fs: { command: "npx" } } }));
+	const { servers, skipped } = await loadServers(configPath);
+	assert.deepEqual(skipped, []);
+	assert.deepEqual(servers.map((server) => server.serverName), ["fs"]);
+	assert.deepEqual(await readConfig(configPath), { mcpServers: { fs: { command: "npx" } } });
 });
 
 test("loadServers returns nothing for a config without mcpServers", async () => {
 	const root = mkdtempSync(join(tmpdir(), "project-mcp-"));
 	const configPath = touch(join(root, ".mcp.json"), "{}");
 
-	assert.deepEqual(await loadServers(configPath, root), { servers: [], skipped: [] });
+	assert.deepEqual(await loadServers(configPath), { servers: [], skipped: [] });
 });
 
 test("loadServers rejects a config whose mcpServers is not an object", async () => {
 	const root = mkdtempSync(join(tmpdir(), "project-mcp-"));
 	const configPath = touch(join(root, ".mcp.json"), '{"mcpServers": []}');
 
-	await assert.rejects(() => loadServers(configPath, root), /mcpServers/);
+	await assert.rejects(() => loadServers(configPath), /mcpServers/);
 });
 
 test("loadServers rejects a config that is not valid JSON", async () => {
 	const root = mkdtempSync(join(tmpdir(), "project-mcp-"));
 	const configPath = touch(join(root, ".mcp.json"), "{ not json");
 
-	await assert.rejects(() => loadServers(configPath, root), /not valid JSON/);
+	await assert.rejects(() => loadServers(configPath), /not valid JSON/);
 });
 test("validateEntry rejects an unusable server name", () => {
 	assert.throws(() => validateEntry("bad name", { command: "x" }, "."), /name must match/);

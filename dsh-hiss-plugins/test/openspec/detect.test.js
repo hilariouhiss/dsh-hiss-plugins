@@ -78,3 +78,14 @@ test("Windows still accepts the bare file after every extension", () => {
 	assert.ok(found !== undefined);
 	assert.ok(samePath(found, join("C:/npm", "openspec")));
 });
+
+test("a quoted PATH entry is searched like any other", () => {
+	const dir = "C:/Program Files/nodejs";
+	const found = findOpenspec({
+		env: { PATH: `"${dir}"`, PATHEXT: ".CMD" },
+		platform: "win32",
+		exists: probe([join(dir, "openspec.CMD"), join(dir, "openspec.cmd")]),
+	});
+	assert.ok(found !== undefined, "a quoted entry is still a PATH entry");
+	assert.ok(samePath(found, join(dir, "openspec.cmd")));
+});

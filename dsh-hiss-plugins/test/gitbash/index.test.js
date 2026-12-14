@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { SandboxBashExecutor } from "@deepseek-ai/dsh-bash-sandbox";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import * as BashTool from "@deepseek-ai/dsh-tool-bash";
 import { apply, inject, name } from "../../lib/gitbash/index.js";
 
@@ -17,6 +19,22 @@ function makeContext(captures) {
 test("the row is a top-level plugin with no services of its own", () => {
 	assert.equal(name, "dsh-hiss-plugins-gitbash");
 	assert.deepEqual(inject, [], "the children declare the services; the row needs none");
+});
+
+test("a machine without Git Bash skips mounting and says why", () => {
+	const previous = process.env.DSH_GIT_BASH;
+	process.env.DSH_GIT_BASH = join(tmpdir(), "dsh-gitbash-missing", "bash.exe");
+	const captures = { mounted: [], warnings: [] };
+	const ctx = { ...makeContext(captures), logger: { warn: (line) => captures.warnings.push(line) } };
+	try {
+		apply(ctx);
+		assert.deepEqual(captures.mounted, [], "no half-mounted realm");
+		assert.equal(captures.warnings.length, 1);
+		assert.match(captures.warnings[0], /DSH_GIT_BASH/u);
+	} finally {
+		if (previous === undefined) delete process.env.DSH_GIT_BASH;
+		else process.env.DSH_GIT_BASH = previous;
+	}
 });
 
 test("apply mounts the executor and the host bash tool, in that order", () => {

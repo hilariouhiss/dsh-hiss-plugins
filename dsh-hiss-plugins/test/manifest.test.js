@@ -20,7 +20,7 @@ const HOST_PROVIDED = [
 ];
 
 /** The runtime generation this bundle is built and tested against. */
-const RUNTIME_GENERATION = "0.3.0-alpha.1";
+const RUNTIME_GENERATION = "0.3.0-rc.1";
 
 /** The six features, each exported as a subpath and mounted by the bundle patch. */
 const FEATURES = ["project-mcp", "gitbash", "superpowers", "ponytail", "extend", "openspec"];
@@ -51,6 +51,27 @@ test("peer ranges declare the compatible floor and devDependencies pin the exact
 			`${name} must pin the exact version this repo installs and tests against`,
 		);
 	}
+});
+
+test("the manifest declares the host and Node generations it runs on", () => {
+	assert.equal(manifest.engines?.dsh, `^${RUNTIME_GENERATION}`, "the host checks engines.dsh alone");
+	assert.match(manifest.engines?.node ?? "", /24\.22\.3/u, "DSH requires Node 24.22.3+ in the 24.x line");
+});
+
+test("the display icon is exported for the bundle and every row", () => {
+	assert.equal(manifest.exports?.["./icon"], "./icon.svg");
+	for (const feature of FEATURES) {
+		assert.equal(manifest.exports?.[`./${feature}/icon`], "./icon.svg", `the ${feature} row resolves its own <specifier>/icon`);
+	}
+	assert.ok(manifest.files.includes("icon.svg"), "the icon must be in the packed file list");
+	assert.ok(existsSync(shipped("icon.svg")), "the exported icon must exist");
+});
+
+test("the icon is a self-contained 36x36 SVG within the display limits", () => {
+	const svg = readFileSync(shipped("icon.svg"), "utf8");
+	assert.match(svg, /^<svg[^>]*viewBox="0 0 36 36"/u);
+	assert.doesNotMatch(svg, /<script|<foreignObject|<image|<style/u, "the icon must stay self-contained");
+	assert.ok(Buffer.byteLength(svg) < 256 * 1024, "icons are limited to 256 KiB");
 });
 
 test("the bundle patch is declared and shipped", () => {

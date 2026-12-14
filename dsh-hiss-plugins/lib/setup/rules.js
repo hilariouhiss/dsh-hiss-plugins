@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -73,7 +74,7 @@ export function readRulesSync(path) {
  */
 export async function writeRules(path, rules) {
 	await mkdir(dirname(path), { recursive: true });
-	const temporary = `${path}.${String(process.pid)}.${String(Date.now())}.tmp`;
+	const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`;
 	try {
 		await writeFile(temporary, `${JSON.stringify(normalizeRules(rules), null, 2)}\n`);
 		await rename(temporary, path);
@@ -94,6 +95,19 @@ function isWithin(workspacePath, cwd) {
 	const target = pathKey(cwd);
 	const rest = relative(root, target);
 	return rest === "" || (!rest.startsWith(".." + sep) && rest !== ".." && !isAbsolute(rest));
+}
+
+/**
+ * The key one project rule is stored under: an existing equivalent spelling
+ * first, so a store written by hand or by another registry spelling is edited
+ * in place instead of duplicated.
+ * @param {Record<string, string>} projects - the stored project rules.
+ * @param {string} path - the workspace path.
+ * @returns {string} the key to read, write, or delete.
+ */
+function projectKey(projects, path) {
+	const wanted = pathKey(path);
+	return Object.keys(projects).find((key) => pathKey(key) === wanted) ?? path;
 }
 
 /**
@@ -202,7 +216,7 @@ export function applyRulesPrompt(ctx, getRules) {
 }
 
 /** Readable text for anything a rejected promise throws. */
-function messageOf(error) {
+export function messageOf(error) {
 	return error instanceof Error ? error.message : String(error);
 }
 
@@ -220,7 +234,7 @@ function refusal(code, message) {
  * @returns {object} the response value.
  */
 function viewOf(scope, rules, storePath, workspace) {
-	const content = scope === "global" ? rules.global : (rules.projects[workspace.path] ?? "");
+	const content = scope === "global" ? rules.global : (rules.projects[projectKey(rules.projects, workspace.path)] ?? "");
 	return {
 		scope,
 		content,
@@ -259,8 +273,8 @@ export async function dispatchRules(body, deps) {
 	if (Buffer.byteLength(content, "utf8") > MAX_RULE_BYTES) return refusal("too-large", `rule content exceeds ${String(MAX_RULE_BYTES)} bytes`);
 	const next = normalizeRules(current);
 	if (scope === "global") next.global = content;
-	else if (content.trim() === "") delete next.projects[workspace.path];
-	else next.projects[workspace.path] = content;
+	else if (content.trim() === "") delete next.projects[projectKey(next.projects, workspace.path)];
+	else next.projects[projectKey(next.projects, workspace.path)] = content;
 	try {
 		await deps.saveRules(next);
 	} catch (error) {

@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**，把六个功能装在一个包里：**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**extend**（宿主扩展命令：`/init` 写 `AGENTS.md`、`/fix` 先查根因再修、`/feat` 先出方案再实现）、**openspec**（检测宿主 `openspec` CLI，把规格驱动流程接进会话）。六个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。载体行另有两个自动初始化设置与插件自持的全局/项目规则（都在 **Settings 页**的 `dsh-hiss-plugins` 一节里编辑），规则作为 system prompt 注入，不写入 `AGENTS.md`。
+一个 DeepSeek Harness **bundle 插件**，把六个功能装在一个包里：**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**extend**（宿主扩展命令：`/init` 写 `AGENTS.md`、`/fix` 先查根因再修、`/feat` 先出方案再实现、`/review` 只读审查）、**openspec**（检测宿主 `openspec` CLI，把规格驱动流程接进会话）。六个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。载体行另有两个自动初始化设置与插件自持的全局/项目规则（都在 **Settings 页**的 `dsh-hiss-plugins` 一节里编辑），规则作为 system prompt 注入，不写入 `AGENTS.md`。
 
 安装后对 `web`、`headless` 等任意 profile 的**所有 preset、所有会话**生效。
 
@@ -15,14 +15,18 @@
 | `dsh-hiss-plugins-gitbash` | `dsh-hiss-plugins/gitbash` | Windows 上接入 Git Bash：提供 `ctx.shell` + 宿主 `bash` 工具 | 非 Windows 关 |
 | `dsh-hiss-plugins-superpowers` | `dsh-hiss-plugins/superpowers` | superpowers 技能常驻引导：任何回复前先检查有没有适用的技能，有就先加载（技能集本身由 DSH 原生发现） | 开 |
 | `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | ponytail 采纳提示（随等级变化）+ 宿主 `/ponytail` 等级命令 | 开 |
-| `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | 宿主扩展命令：`/init`、`/fix`、`/feat` 共用一个开关 | 开 |
+| `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | 宿主扩展命令：`/init`、`/fix`、`/feat`、`/review` 共用一个开关 | 开 |
 | `dsh-hiss-plugins-openspec` | `dsh-hiss-plugins/openspec` | OpenSpec 常驻引导 + `/openspec` 命令；用宿主已安装的 `openspec` CLI，未安装则提醒 | 开 |
 
 **六条功能行就是 Plugins 页里那六个开关。** 载体行不在标签的开关列表里 —— 它让浏览器半被送进页面并执行自动初始化设置；关掉它，管理标签、设置页（含规则编辑）和自动初始化都会消失。
 
+包图标 `icon.svg` 同时通过 `exports["./icon"]`（载体行）与 `exports["./<feature>/icon"]`（六条功能行）导出：Plugins 页的包卡片和每一行显示同一枚家族徽标（六边形外壳 + 六个功能节点 + 中心载体节点）。
+
 **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；CodeGraph 的 MCP server 改为在 profile 的 `mcp-manager` 里声明（`codegraph serve --mcp`），由 `/mcp` 全局栏和 Connectors 管理。
 
 **4.1.0 起** 新增 `openspec` 功能行，载体行新增两个设置（自动执行 `openspec init` 与 `codegraph init`，默认都关）；旧 `@hilariouhiss/dsh-openspec` 包不再需要，`openspec` 的 workflow 由宿主 CLI 与项目自己的 `.agents/skills` 提供。
+
+**5.0.0 起** 面向 DSH `0.3.0-rc.1`（`engines.dsh`，Node 24.22.3+）；`.mcp.json` 不再展开 `${VAR}`，改用宿主的 `${credential:REF}`；`locale/*.json` 只保留 Plugins 页的 `meta`，界面字典内联在浏览器半；补了包图标。
 
 **4.2.0 起** 全局/项目规则编辑入口合并到 **Settings 页**的 `dsh-hiss-plugins` 一节：项目规则先用下拉框选择一个已注册 workspace（默认第一个），再编辑；左侧边栏“全局设定”与 workspace 菜单“项目设定”已移除。规则存储、workspace 路径匹配与 system prompt 注入的行为不变。
 
@@ -91,9 +95,9 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 
 - **按会话加载**：会话的 `session.header.cwd` 决定读哪份 `.mcp.json`；只在会话自己的 scope 里挂载（`agent.ctx.plugin(McpClient, config)`），会话结束即拆除。
 - **零冲突**：`serverName` 只在一个 agent scope 内要求唯一，所以两个项目可以有同名 server，不需要改名、不需要引用计数。
-- **子 agent 自动继承**：subagent 的 scope 挂在父 agent 下，项目 MCP 工具对它自然可见，不会重复起进程。
+- **子 agent 各自挂载**：宿主的 agent scope 是一个个兄弟（都挂在 loop context 下），子 agent 不会继承父 agent 的 agent-scope 工具，所以它会在自己的会话里重新读一遍 `.mcp.json` 并重新挂载（同一项目 N 个子 agent 就有 N 份连接；工具仍按 agent scope 隔离）。
 - **首轮即生效**：挂载发生在 `agent/created`（宿主会 await 这个监听器）里，会话第一次对话就能看到工具；插件 reload 时也会给已经活着的 agent 补挂一次。
-- **${VAR} 展开**：`${TOKEN}` / `${TOKEN:-默认值}` 在挂载时用宿主进程环境求值，`.mcp.json` 里不必写明文密钥。
+- **凭据走宿主模板**：条目里可用宿主的 `${credential:REF}`（凭据由 DSH 凭据服务保存、按需替换），`toSpec` 会打开 `expandTemplates`；插件**不再**展开 `${VAR}`（那会把宿主环境变量无提示地塞进不可信仓库文件），写了 `${VAR}` 的条目会被宿主 schema 拒绝并按 `unusable` 报告。
 - **失败不致命**：坏 JSON、不支持的 transport、起不来的 server 都只影响它自己，打一条 warn，会话照常开。
 - **`/mcp` 看状态（文本报告）**：在本项目的会话里执行 `/mcp`，逐条列出 `.mcp.json` 声明的 server 与其实时状态 —— `connected, N tools`（MCP 桥连上并同步工具后才注册工具）、`no tools`（没连上，或 server 本身不暴露工具）、`skipped`（条目映射不了）、`unusable`（宿主 MCP 桥的 schema 拒绝）；另外报告本会话里来自项目外配置的 MCP 工具总数。状态读的是当前 agent 自己的工具表（0.2.3 起的 `ctx.tools.getAll(agent)`；旧的 `schemas()` 已移除），所以列的是**此刻真正可用**的工具；命令不接受参数。
 - **新会话里立即显示**：DSH 的 Web 客户端在会话还没有任何 turn 时把整段对话当 blank 隐藏（只有 `turn/start` 会清 `sessionListMetadata.blank`），而 `/mcp` 只写 `command/run`/`command/done`。浏览器半因此给 `/mcp` 注册了一个非 `command` 的**伴随节点**（`hiss-mcp-command`，零尺寸），chat 视图立即激活——不必再先发一条消息。
@@ -108,12 +112,12 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 		"fs": {
 			"command": "npx",
 			"args": ["-y", "@modelcontextprotocol/server-filesystem", "."],
-			"env": { "ROOT": "${PWD:-.}" }
+			"env": { "ROOT": "." }
 		},
 		"web": {
 			"type": "http",
 			"url": "https://example.com/mcp",
-			"headers": { "Authorization": "Bearer ${MCP_TOKEN}" }
+			"headers": { "Authorization": "Bearer ${credential:MCP_TOKEN}" }
 		}
 	}
 }
@@ -191,10 +195,10 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 | `DSH_GIT_BASH` | 直接指定要执行的 `bash.exe`（最高优先级） |
 | `GIT_ROOT` / `GIT_INSTALL_ROOT` | 指定 Git for Windows 安装根目录 |
 
-**工作原理**（细节见 `cordis.patch.yml` 与该行的模块）：`lib/gitbash/index.js` 是一个组合根 —— 它把执行器（`createGitBashExecutor(SandboxBashExecutor)`，注册 `ctx.shell`）与宿主 `bash` 工具（`@deepseek-ai/dsh-tool-bash`，消费 `ctx.shell`）一起挂进这一行自己的 realm。执行器继承 `dsh-bash-sandbox` 的 `SandboxBashExecutor`（复用 DSH 自己的沙箱分类、后台进程事实、超时/溢出/清理机制），只覆写三处（接缝名自 0.1.7 起为 `execute` / `executeArgv`，`confine` 为异步三参；`test/gitbash/` 打到真实基类，把这三个接缝钉在当前运行时代次 `0.3.0-alpha.1` 上）：
+**工作原理**（细节见 `cordis.patch.yml` 与该行的模块）：`lib/gitbash/index.js` 是一个组合根 —— 它把执行器（`createGitBashExecutor(SandboxBashExecutor)`，注册 `ctx.shell`）与宿主 `bash` 工具（`@deepseek-ai/dsh-tool-bash`，消费 `ctx.shell`）一起挂进这一行自己的 realm。执行器继承 `dsh-bash-sandbox` 的 `SandboxBashExecutor`（复用 DSH 自己的沙箱分类、后台进程事实、超时/溢出/清理机制），只覆写三处（`program` getter、`execute`、`confine`；`confine` 为异步三参；`test/gitbash/` 打到真实基类，把接缝钉在当前运行时代次 `0.3.0-rc.1` 上）：
 
 - `confine()`：把继承来的 `bash` 换成解析出的绝对路径，并把 MSYS2 启动失败追加进 `denialSignatures`。提供方的 `ctx.sandbox.confine` 是**异步**的且接受取消信号，所以这里必须 `await` 并把信号透传（把 Promise 当对象展开会丢掉整个 argv）；前台与后台都经这条路径分类，判定一致。
-- `executeArgv()`：`danger-full-access` 下父类**不走** `confine()`，而是自己拼一个字面量 `bash -c` 的 argv —— Windows 上那正是 WSL 启动器，所以在这个 argv 接缝上把裸 `bash` 换成解析出的路径（只重写数组形状的 `["bash","-c",cmd]`；受限路径交给 `confine()` 的是准备回调，原样通过）。
+- `program` getter：父类的非受限路径用 `this.program.executable` 拼 `bash -c` —— Windows 上那正是 WSL 启动器。返回 `{ dialect: "bash", executable: <解析出的 bash.exe> }` 就把 argv 形状留给基类，宿主多拼一个参数或改变准备回调都不会再静默退回 PATH。
 - `execute()`：公开入口解析出的是**进程句柄**而非结算结果，所以给受限模式的启动失败补成因说明要包在 `result()` 上。
 
 **`0.2.1-alpha.4` 起的新依赖**：同一 realm 内消费 `ctx.shell` 的 `@deepseek-ai/dsh-tool-bash` 在这一代把 `workingDirectory` 加进了 `inject`（`resolveWorkdir` 改从 `await ctx.workingDirectory.ensure(agent, signal)` 取 cwd，工具输出 DTO 多了 `cwd`）。这一行只隔离 `shell` / `settings`，所以该服务仍从根 realm 解析（`dsh-base` 的 `working-directory` 行）—— 根 realm 里没有它时，`bash` 工具会**静默不激活**（`inject` 不满足的行只是不启动，不报错）。
@@ -255,9 +259,9 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 
 验证：`/ponytail ultra` 后给一个编码任务，模型应加载 `ponytail` 技能并按 ultra 档执行；`/ponytail off` 后该提示词段变空。
 
-## 功能：extend（扩展命令：/init、/fix、/feat）
+## 功能：extend（扩展命令：/init、/fix、/feat、/review）
 
-一个功能行、一个开关注册三条宿主命令。三条命令都只把一段固定的、非 user 来源的指令经 `invocation.agent.followup(createUserMessage(...))` 交给模型（聊天里显示为折叠的 turn-trigger 卡片，展开可见完整指令）；插件本身不读文件、不改代码，阅读/检索/写入都走智能体已有的工具。指令留在会话历史里（resume/fork 可重读），但默认折叠，不会变成一大段用户气泡。`/init` 需要会话工作目录，用**可选**的 `ctx.inject(["workingDirectory"])` 注册：profile 缺这个服务时只丢 `/init`，`/fix` 与 `/feat` 照常。
+一个功能行、一个开关注册四条宿主命令。四条命令都只把一段固定的、非 user 来源的指令经 `invocation.agent.followup(createUserMessage(...))` 交给模型（聊天里显示为折叠的 turn-trigger 卡片，展开可见完整指令）；插件本身不读文件、不改代码，阅读/检索/写入都走智能体已有的工具。指令留在会话历史里（resume/fork 可重读），但默认折叠，不会变成一大段用户气泡。`/init` 需要会话工作目录，用**可选**的 `ctx.inject(["workingDirectory"])` 注册：profile 缺这个服务时只丢 `/init`，`/fix`、`/feat` 与 `/review` 照常。
 
 ### `/init`：读项目生成 AGENTS.md
 
@@ -285,9 +289,18 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 - **确认门槛**：本轮禁止编辑/写入文件、装依赖、跑格式化或代码生成、改 git 状态、实施功能；只读检查可以跑。报告后结束回合，问是否按方案开工，等明确确认；问题或评论不算确认。确认后才按方案实现（测试先行）、跑检查、汇报改动。
 - 指令在 `lib/extend/feat-prompt.js`（纯逻辑、无宿主导入），命令接缝在 `lib/extend/index.js`（source 为 `{ kind: "feat", form: "notice", summary: "Plan the feature before implementing" }`）。
 
+### `/review [<target>]`：只读审查，报告发现
+
+- **可选参数**：`/review <target>` 把目标写进指令（branch、commit range、PR 链接、文件或目录）；不带参数时审查未提交改动（staged/unstaged/相关 untracked），没有改动时审查最后一个提交；会话里已有讨论中的改动则用它。
+- **本轮只审查**：先声明范围与基线，再读 diff 之外的调用方、测试、配置与文档；按正确性、风险、规模、缺测试、设计与文档、lean 的顺序找问题；每条发现必须有具体失败案例，并区分已验证与怀疑；没有证据不报。
+- **报告格式**：`What this change does:` 两三句；`Must fix` / `Should fix` / `Nice to have` 分组、编号、`file:line`、问题、具体案例、最小修复、跳过后果；结尾 `Verdict`、适用时 `Lean`、`Not checked`；无发现则 `Looks good. Ship.`。
+- **确认门槛**：本轮禁止编辑/写入文件、跑格式化或代码生成、改 git 状态、实施修复；只读检查与测试可以跑。报告后结束回合，问是否应用修复并等明确确认；问题或评论不算确认。
+- **审查技能/子 agent 可选**：技能目录里有 `ponytail-review`、`requesting-code-review` 等审查技能时先加载；大 diff 可交给 fresh reviewer 子 agent（给 base/head SHA 与需求），主 agent 复核其发现；覆盖不了时如实写 `Not checked`。
+- 指令在 `lib/extend/review-prompt.js`（纯逻辑、无宿主导入），命令接缝在 `lib/extend/index.js`（source 为 `{ kind: "review", form: "notice", summary: "Review the changes without editing them" }`）。
+
 前置要求：无 —— 只用宿主已有的 `commands` 服务与 `@deepseek-ai/dsh-llm` 的 `createUserMessage`；`/init` 另用可选的 `workingDirectory`。
 
-验证：`/init` 在任意项目里读仓库并写出 `AGENTS.md`；`/fix` 先给根因报告且不修改文件，回复“修吧”后才修；`/feat` 先给方案与验收标准且不修改文件，回复“按这个做”后才实现并跑检查。
+验证：`/init` 在任意项目里读仓库并写出 `AGENTS.md`；`/fix` 先给根因报告且不修改文件，回复“修吧”后才修；`/feat` 先给方案与验收标准且不修改文件，回复“按这个做”后才实现并跑检查；`/review` 只给发现与 `Verdict`、前后工作区不变，带 target 时审查该范围。
 
 ## 功能：openspec（宿主 CLI 集成）
 
@@ -323,7 +336,7 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 - **存储**：`~/.dsh/hiss-rules.json`，`{ "global": "...", "projects": { "<canonical workspace path>": "..." } }`；原子写；单条规则上限 1 MiB。
 - **注入**：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`。project 文本按 session 的 `header.cwd` 匹配最长 workspace 路径。
 - **生效**：store 常驻内存，路由保存后下一次 prompt assembly 读到新文本；不需要重启。
-- **边界**：项目规则只对已注册 workspace 的 session 生效；store 在用户 home，不随仓库分发；手改 store 不热重载；两窗口保存以后写为准；原生 `AGENTS.md` 仍由 DSH 加载，和插件规则并存。
+- **边界**：项目规则只对已注册 workspace 的 session 生效；store 在用户 home，不随仓库分发；手改 store 不热重载；同一进程内的保存已串行化，两个 DSH 进程同时写仍是后写为准；原生 `AGENTS.md` 仍由 DSH 加载，和插件规则并存。
 
 ## 开发与测试
 
@@ -343,20 +356,20 @@ lib/project-mcp/      lib/config.js 纯逻辑（无宿主依赖）+ lib/index.js
 lib/gitbash/          lib/resolve.js 纯逻辑 + lib/gitbash-executor.js 执行器 + lib/index.js 组合根
 lib/superpowers/      常驻引导提示词段（只注册 systemPrompt 段，不导入宿主包）
 lib/ponytail/         lib/mode.js 纯逻辑（等级解析与默认值）+ lib/index.js 提示词段与 /ponytail 命令
-lib/extend/           lib/*-prompt.js 纯逻辑（/init、/fix、/feat 指令正文）+ lib/index.js 命令接缝
+lib/extend/           lib/*-prompt.js 纯逻辑（/init、/fix、/feat、/review 指令正文）+ lib/index.js 命令接缝
 lib/openspec/         lib/detect.js 纯逻辑（PATH/PATHEXT 查找）+ lib/prompt.js 纯逻辑（引导与指令正文）+ lib/index.js 命令接缝
 lib/setup/            lib/rules.js 纯逻辑（规则 store、路径匹配、prompt 文本、分发与 workspace 列表）+ lib/settings.js 纯逻辑（开关文档）+ lib/plan.js 纯逻辑（项目根与初始化计划）+ lib/actions.js 纯逻辑（设置路由分发）+ lib/index.js 接线（规则 prompt/路由、设置路由 + 自动初始化）
 locale/*.json         管理标签、设置页与规则编辑器的文案字典
 test/                 node:test：<feature>/ 六个目录 + setup/（含 rules）+ manifest / patch / client 三个契约测试
 ```
 
-`lib/project-mcp/config.js`、`lib/gitbash/resolve.js`、`lib/ponytail/mode.js`、`lib/extend/init-prompt.js`、`lib/extend/fix-prompt.js`、`lib/extend/feat-prompt.js` 与 `lib/setup/rules.js` 刻意不导入任何宿主包，所以这些纯逻辑分支可以在没有 dsh 安装的环境里完整跑测试；宿主接缝由各功能的 `index.js` 承担。浏览器半用 fake `window.__ModuleLoader__` + fake `ctx` 测注册与远程调用，不启动浏览器。测试全部离线，不联网、不依赖外部 CLI。
+`lib/project-mcp/config.js`、`lib/gitbash/resolve.js`、`lib/ponytail/mode.js`、`lib/extend/init-prompt.js`、`lib/extend/fix-prompt.js`、`lib/extend/feat-prompt.js`、`lib/extend/review-prompt.js` 与 `lib/setup/rules.js` 刻意不导入任何宿主包，所以这些纯逻辑分支可以在没有 dsh 安装的环境里完整跑测试；宿主接缝由各功能的 `index.js` 承担。浏览器半用 fake `window.__ModuleLoader__` + fake `ctx` 测注册与远程调用，不启动浏览器。测试全部离线，不联网、不依赖外部 CLI。
 
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@4.2.0        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@4.2.0
+git tag dsh-hiss-plugins@5.0.0        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@5.0.0
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。

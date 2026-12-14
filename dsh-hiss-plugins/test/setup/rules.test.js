@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import {
 	GLOBAL_SECTION,
 	PROJECT_SECTION,
@@ -172,6 +172,20 @@ test("read and write project rules use the resolved workspace path", async () =>
 	const write = await dispatchRules({ action: "write-rules", scope: "project", workspaceId: "w1", content: "new project" }, deps);
 	assert.equal(write.ok, true);
 	assert.equal(deps.state.rules.projects[resolve("/repo")], "new project");
+});
+
+test("a stored project key with another spelling is still edited in place", async () => {
+	const base = resolve("/mixed");
+	const stored = base + sep;
+	const deps = fakeDeps({ projects: { [stored]: "old" } });
+	deps.workspaceRegistry = () => ({ get: () => ({ id: "w1", title: "Repo", path: base }) });
+	const read = await dispatchRules({ action: "read-rules", scope: "project", workspaceId: "w1" }, deps);
+	assert.equal(read.ok, true);
+	assert.equal(read.value.content, "old", "the editor reads the rule the matcher would inject");
+	const write = await dispatchRules({ action: "write-rules", scope: "project", workspaceId: "w1", content: "new" }, deps);
+	assert.equal(write.ok, true);
+	assert.deepEqual(Object.keys(deps.state.rules.projects), [stored], "the existing key is updated instead of duplicated");
+	assert.equal(deps.state.rules.projects[stored], "new");
 });
 
 test("an empty project rule removes the key", async () => {

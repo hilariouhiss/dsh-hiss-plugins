@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { access, chmod, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 
 /**
@@ -38,34 +38,26 @@ export async function findConfigPath(cwd) {
 	}
 }
 
-/** `${VAR}` with an optional `:-default`, as Claude Code writes them. */
-const VARIABLE = /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}/g;
+/** The initial connect budget; the host mcp-manager uses the same default. */
+export const STARTUP_TIMEOUT_MS = 30_000;
 
 /**
- * Interpolate `${VAR}` / `${VAR:-default}` in a string. An unset variable with
- * no default becomes the empty string, matching shell defaults closely enough
- * that a missing token fails visibly at the server rather than silently
- * launching with a literal `${TOKEN}`.
- *
- * @param {string} value - raw string from the config file.
- * @returns {string} the interpolated string.
+ * Parse one JSON document, tolerating the UTF-8 BOM that PowerShell 5.1 and
+ * "UTF-8 with BOM" editors prepend.
+ * @param {string} raw - file text.
+ * @param {string} configPath - the file the text came from, for the error.
+ * @returns {unknown} the parsed value.
  */
-export function expand(value) {
-	return value.replace(VARIABLE, (_match, name, fallback) => process.env[name] ?? fallback ?? "");
-}
-
-/** Expand every string in a nested value; non-strings pass through. */
-function expandDeep(value) {
-	if (typeof value === "string") return expand(value);
-	if (Array.isArray(value)) return value.map(expandDeep);
-	if (value !== null && typeof value === "object") {
-		return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, expandDeep(entry)]));
+function parseDocument(raw, configPath) {
+	try {
+		return JSON.parse(raw.replace(/^\uFEFF/u, ""));
+	} catch (error) {
+		throw new Error(`${configPath} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
 	}
-	return value;
 }
 
 /** True for a plain object, so arrays and null are rejected as records. */
-function isRecord(value) {
+export function isRecord(value) {
 	return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -100,6 +92,8 @@ function toSpec(serverName, entry, projectDir) {
 			serverName,
 			url: entry.url,
 			...(headers === undefined ? {} : { headers }),
+			expandTemplates: true,
+			startupTimeoutMs: STARTUP_TIMEOUT_MS,
 		};
 	}
 	if (type !== "stdio") throw new Error(`"${serverName}": unsupported transport "${String(type)}"`);
@@ -119,6 +113,8 @@ function toSpec(serverName, entry, projectDir) {
 		args,
 		...(env === undefined ? {} : { env }),
 		cwd: resolve(projectDir, entry.cwd ?? "."),
+		expandTemplates: true,
+		startupTimeoutMs: STARTUP_TIMEOUT_MS,
 	};
 }
 
@@ -128,19 +124,13 @@ function toSpec(serverName, entry, projectDir) {
  * dropped: a silently missing tool is indistinguishable from a broken one.
  *
  * @param {string} configPath - absolute path to the `.mcp.json`.
- * @param {string} cwd - the session directory the config was found for.
  * @returns {Promise<{ servers: { serverName: string, spec: Record<string, unknown> }[], skipped: { serverName: string, reason: string }[] }>}
  *   the servers to mount, and the entries that could not be used.
  * @throws when the file is unreadable, is not JSON, or has a malformed `mcpServers`.
  */
-export async function loadServers(configPath, cwd) {
+export async function loadServers(configPath) {
 	const raw = await readFile(configPath, "utf8");
-	let parsed;
-	try {
-		parsed = JSON.parse(raw);
-	} catch (error) {
-		throw new Error(`${configPath} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
-	}
+	const parsed = parseDocument(raw, configPath);
 	if (!isRecord(parsed)) throw new Error(`${configPath} must contain a JSON object`);
 	const declared = parsed.mcpServers;
 	if (declared === undefined) return { servers: [], skipped: [] };
@@ -150,7 +140,7 @@ export async function loadServers(configPath, cwd) {
 	const skipped = [];
 	for (const [serverName, entry] of Object.entries(declared)) {
 		try {
-			servers.push({ serverName, spec: toSpec(serverName, expandDeep(entry), projectDir) });
+			servers.push({ serverName, spec: toSpec(serverName, entry, projectDir) });
 		} catch (error) {
 			skipped.push({ serverName, reason: error instanceof Error ? error.message : String(error) });
 		}
@@ -191,12 +181,7 @@ export async function readConfig(configPath) {
 		if (error?.code === "ENOENT") return {};
 		throw error;
 	}
-	let parsed;
-	try {
-		parsed = JSON.parse(raw);
-	} catch (error) {
-		throw new Error(`${configPath} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`);
-	}
+	const parsed = parseDocument(raw, configPath);
 	if (!isRecord(parsed)) throw new Error(`${configPath} must contain a JSON object`);
 	return parsed;
 }
@@ -211,11 +196,10 @@ export async function writeConfig(configPath, parsed) {
 	await mkdir(dirname(resolve(configPath)), { recursive: true });
 	// A token-bearing .mcp.json must not lose its mode to the rename, and a
 	// failed write must not leave a tmp file in the project directory.
-	const mode = await stat(configPath).then((info) => info.mode & 0o777, () => undefined);
+	const mode = await stat(configPath).then((info) => info.mode & 0o777, () => 0o600);
 	const temporary = `${configPath}.${randomUUID()}.tmp`;
 	try {
-		await writeFile(temporary, `${JSON.stringify(parsed, null, 2)}\n`);
-		if (mode !== undefined) await chmod(temporary, mode);
+		await writeFile(temporary, `${JSON.stringify(parsed, null, 2)}\n`, { mode });
 		await rename(temporary, configPath);
 	} finally {
 		await unlink(temporary).catch(() => {});

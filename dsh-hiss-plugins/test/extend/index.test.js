@@ -1,7 +1,7 @@
 /**
- * The extend row's contract: one host half registers `/init`, `/fix` and
- * `/feat`; `/init`'s working-directory service is optional, and every command
- * injects its prompt through `agent.followup` as non-user context.
+ * The extend row's contract: one host half registers `/init`, `/fix`, `/feat`
+ * and `/review`; `/init`'s working-directory service is optional, and every
+ * command injects its prompt through `agent.followup` as non-user context.
  *
  * @module dsh-hiss-plugins/test/extend
  */
@@ -11,6 +11,7 @@ import { apply, inject, name } from "../../lib/extend/index.js";
 import { buildInitPrompt } from "../../lib/extend/init-prompt.js";
 import { buildFixPrompt } from "../../lib/extend/fix-prompt.js";
 import { buildFeatPrompt } from "../../lib/extend/feat-prompt.js";
+import { buildReviewPrompt } from "../../lib/extend/review-prompt.js";
 
 /**
  * A fake host context holding the command registry and, optionally, the
@@ -81,31 +82,36 @@ test("the row declares only the commands service", () => {
 	assert.deepEqual(inject, ["commands"]);
 });
 
-test("apply registers /init, /fix and /feat through one host half", () => {
+test("apply registers /init, /fix, /feat and /review through one host half", () => {
 	const { calls, command } = setup();
-	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "init"]);
+	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "init", "review"]);
 	assert.deepEqual(calls.injected, [["workingDirectory"]], "the optional lookup is the one injected service");
 	const init = command("init");
 	const fix = command("fix");
 	const feat = command("feat");
+	const review = command("review");
 	assert.match(init.description, /AGENTS\.md/u);
 	assert.match(fix.description, /root cause/u);
 	assert.match(feat.description, /feature/u);
+	assert.match(review.description, /review/iu);
 	assert.equal(init.input, undefined, "/init stays argument-free");
 	assert.deepEqual(fix.input, { hint: "[<symptom>]" });
 	assert.deepEqual(feat.input, { hint: "[<feature>]" });
+	assert.deepEqual(review.input, { hint: "[<target>]" });
 	assert.deepEqual(Object.keys(init).sort(), ["description", "handler", "name"]);
 	assert.deepEqual(Object.keys(fix).sort(), ["description", "handler", "input", "name"]);
 	assert.deepEqual(Object.keys(feat).sort(), ["description", "handler", "input", "name"]);
+	assert.deepEqual(Object.keys(review).sort(), ["description", "handler", "input", "name"]);
 });
 
-test("a missing workingDirectory keeps /fix and /feat and drops only /init", () => {
+test("a missing workingDirectory keeps the other commands and drops only /init", () => {
 	const { calls, sent, run } = setup({ workingDirectory: false });
-	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix"]);
+	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "review"]);
 	assert.deepEqual(calls.injected, [["workingDirectory"]]);
 	assert.equal(run("fix", "").kind, "success");
 	assert.equal(run("feat", "").kind, "success");
-	assert.equal(sent.length, 2, "both commands still inject their prompts");
+	assert.equal(run("review", "").kind, "success");
+	assert.equal(sent.length, 3, "the registered commands still inject their prompts");
 });
 
 test("a bare /init sends the prompt as collapsed context and succeeds", async () => {
@@ -134,12 +140,12 @@ test("extra /init input is refused with usage and injects nothing", async () => 
 	assert.equal(sent.length, 0, "a refused invocation injects nothing");
 });
 
-test("a failed /init lookup still starts the run without a path", async () => {
+test("a failed /init lookup is reported instead of pretending to run", async () => {
 	const { command, sent, agent } = setup({ ensureError: new Error("workspace unavailable") });
 	const result = await command("init").handler({ agent, rawInput: "", signal: new AbortController().signal });
-	assert.equal(result.kind, "success");
-	assert.equal(sent.length, 1, "the command is not refused over a bookkeeping lookup");
-	assert.equal(sent[0].content[0].text, buildInitPrompt(undefined));
+	assert.equal(result.kind, "error");
+	assert.match(result.text, /workspace unavailable/u);
+	assert.equal(sent.length, 0, "a prompt without a workspace is not enqueued");
 });
 
 test("a cancellation during the /init lookup is not swallowed", async () => {
@@ -190,10 +196,28 @@ test("a /feat request is trimmed and passed into the prompt", () => {
 	assert.equal(sent[0].content[0].text, buildFeatPrompt("add CSV export to the report page"));
 });
 
+test("a bare /review sends the review prompt and succeeds", () => {
+	const { run, sent } = setup();
+	assert.deepEqual(run("review"), {
+		kind: "success",
+		text: "Reviewing the current changes. I'll report findings and change nothing.",
+	});
+	assert.equal(sent.length, 1);
+	assert.deepEqual(sent[0].source, { kind: "review", form: "notice", summary: "Review the changes without editing them" });
+	assert.equal(sent[0].content[0].text, buildReviewPrompt(""));
+});
+
+test("a /review target is trimmed and passed into the prompt", () => {
+	const { run, sent } = setup();
+	run("review", "  origin/main...HEAD  ");
+	assert.equal(sent.length, 1);
+	assert.equal(sent[0].content[0].text, buildReviewPrompt("origin/main...HEAD"));
+});
+
 test("a missing followup seam fails loudly for every command", async () => {
 	const { command } = setup();
 	const signal = new AbortController().signal;
-	for (const commandName of ["fix", "feat"]) {
+	for (const commandName of ["fix", "feat", "review"]) {
 		assert.throws(() => command(commandName).handler({ agent: {}, rawInput: "", signal }), (error) => {
 			assert.equal(error.constructor, TypeError, "a missing seam fails loudly");
 			assert.match(error.message, /followup/u, "the seam is the method the row calls by name");
