@@ -1,12 +1,12 @@
 # dsh-hiss-plugins
 
-DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，得到六个可以单独开关的功能，外加 Plugins 页里的一个管理标签、Settings 页里的两个自动初始化设置，以及左侧边栏“全局设定”与项目菜单“项目设定”里的插件自持规则。
+DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，得到六个可以单独开关的功能，外加 Plugins 页里的一个管理标签，以及 Settings 页里的两个自动初始化设置与插件自持的全局/项目规则编辑器。
 
 ## 插件
 
 | 包 | 说明 |
 |---|---|
-| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v4.1.0） | 一个 bundle，七条顶层行：一条载体行 + 六条功能行；六个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置（Settings 页）与插件自持的全局/项目规则（system prompt） |
+| [dsh-hiss-plugins](dsh-hiss-plugins)（npm: `dsh-hiss-plugins`，v4.2.0） | 一个 bundle，七条顶层行：一条载体行 + 六条功能行；六个功能各有一个开关，Plugins 页里逐行启停；载体行另带两个自动初始化设置与插件自持的全局/项目规则（都在 Settings 页，system prompt） |
 
 六个功能（行 id 就是开关的持久化地址）：
 
@@ -25,7 +25,7 @@ DeepSeek Harness (dsh) 插件仓库（pnpm workspace 单仓）：装一个包，
 >
 > **4.1.0 起** 载体行带两个设置（自动执行 `openspec init` 与 `codegraph init`），在 **Settings** 页的 `dsh-hiss-plugins` 里编辑，默认都关；`openspec` 功能行不内置任何技能或 CLI。
 >
-> **规则**：载体行还提供插件自持的全局/项目规则（`~/.dsh/hiss-rules.json`），在左侧边栏“全局设定”和 workspace 菜单“项目设定”里编辑，作为 system prompt 段注入；不读写 `AGENTS.md`。
+> **4.2.0 起** 全局/项目规则编辑入口合并进 **Settings** 页的 `dsh-hiss-plugins` 一节（项目规则先用下拉框选择已注册 workspace）；左侧边栏“全局设定”与 workspace 菜单“项目设定”已移除，规则存储与注入不变。
 
 细节（每个功能的前置要求、参数、限制）见 [dsh-hiss-plugins/README.md](dsh-hiss-plugins/README.md)。
 
@@ -41,13 +41,13 @@ dsh plugin --profile web add dsh-hiss-plugins
 dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
-装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@4.1.0`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
+装完重启 dsh。注意 profile 的 `pnpm-workspace.yaml` 带供应链策略（`minimumReleaseAge`）：**不写版本号时，刚发布的版本会被挡住**，解析到上一代。要立刻用新版本就显式写版本号（`dsh-hiss-plugins@4.2.0`），或把该版本加进 profile 的 `minimumReleaseAgeExclude`。
 
 卸载用 `dsh plugin --profile web remove dsh-hiss-plugins`，然后重启。装坏的 profile 怎么救见 [AGENTS.md](AGENTS.md) §8。
 
 ## 管理标签（Plugins 页）
 
-侧边栏 **Plugins**（插件）页里多出一个 `dsh-hiss-plugins` 标签，列出六条功能行和它们的开关；**Settings** 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置；左侧边栏还有 **“全局设定”** 面板，每个 workspace 的菜单里还有 **“项目设定”**：
+侧边栏 **Plugins**（插件）页里多出一个 `dsh-hiss-plugins` 标签，列出六条功能行和它们的开关；**Settings** 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置与全局/项目规则（项目规则用 workspace 下拉选择）：
 
 - 开关经 host 的 `pluginManager` 远程写入 **profile 自己的** `cordis.patch.yml`（一条 `{ id, disabled }` 覆盖），只影响这个 profile；
 - profile 带 HMR 时立即生效；没有 HMR 时接口返回 `restart-required`，重启 dsh 生效；
@@ -57,8 +57,10 @@ dsh plugin --profile web add link:./dsh-hiss-plugins
 
 规则由本插件自己保存并注入 system prompt，**不写 `AGENTS.md`**：
 
-- **全局设定**：左侧边栏的 global panel，编辑一条全局规则；对所有会话生效。
-- **项目设定**：workspace 右键/省略号菜单里的项，打开弹窗编辑该 workspace 的项目规则；只对工作目录在该 workspace 下的会话生效，嵌套 workspace 取最长路径。
+- **入口**：Settings 页 → `dsh-hiss-plugins`（Plugins 页的载体行详情也渲染同一节）；同一页里有“全局设定”和“项目设定”两个编辑器。
+- **全局设定**：编辑一条全局规则；对所有会话生效。
+- **项目设定**：下拉选择一个已注册 workspace（默认第一个），编辑该 workspace 的项目规则；只对工作目录在该 workspace 下的会话生效，嵌套 workspace 取最长路径；没有已注册 workspace 时显示空状态。
+- 路由：同一 `POST /hiss-plugins/settings` 路由的 `read-rules` / `write-rules` / `list-workspaces`；`list-workspaces` 从宿主的 `workspaceRegistry.list()` 返回 `{ id, title, path }`。
 - 存储：`~/.dsh/hiss-rules.json`，形如 `{ "global": "...", "projects": { "<workspace path>": "..." } }`；原子写，单条规则上限 1 MiB。
 - 注入：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`，每次 assembly 重新读取内存 store；保存后下一次 assembly 生效。
 - 原生 `AGENTS.md` 仍由 DSH 自己加载，和插件规则并存；插件规则是 system prompt，不是 `AGENTS.md` 的替代。
@@ -94,12 +96,12 @@ policy, signal)`、`ctx.sandboxPolicy.resolve`、`ctx.tools.register`/`defineToo
 跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token/secret）** 发布这一个包。
 
 ```powershell
-git tag dsh-hiss-plugins@4.1.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@4.1.0
+git tag dsh-hiss-plugins@4.2.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@4.2.0
 ```
 
 tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败
-（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@4.1.0`）。
+（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@4.2.0`）。
 
 **首次使用前**，在 npmjs.com 上为 `dsh-hiss-plugins` 配置 trusted publisher：
 Package → Settings → Trusted Publisher → GitHub Actions，填组织 `hilariouhiss`、仓库 `dsh-hiss-plugins`、

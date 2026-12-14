@@ -18,6 +18,7 @@ import {
 	ruleSectionDefinitions,
 	rulesPath,
 	writeRules,
+	workspaceList,
 } from "../../lib/setup/rules.js";
 
 const dirs = [];
@@ -124,6 +125,27 @@ function fakeDeps(initial = emptyRules()) {
 		}),
 	};
 }
+
+test("workspaceList projects the registry into id, title and path", () => {
+	const deps = {
+		workspaceRegistry: () => ({
+			list: () => [
+				{ id: "w1", title: "Repo", path: resolve("/repo") },
+				{ id: "w2", title: undefined, path: resolve("/other") },
+			],
+		}),
+	};
+	assert.deepEqual(workspaceList(deps), [
+		{ id: "w1", title: "Repo", path: resolve("/repo") },
+		{ id: "w2", title: "", path: resolve("/other") },
+	]);
+});
+
+test("workspaceList is empty without a usable registry", () => {
+	assert.deepEqual(workspaceList({}), []);
+	assert.deepEqual(workspaceList({ workspaceRegistry: () => undefined }), []);
+	assert.deepEqual(workspaceList({ workspaceRegistry: () => ({ get() {} }) }), []);
+});
 
 test("read-rules returns the global rule", async () => {
 	const deps = fakeDeps({ global: "be brief" });

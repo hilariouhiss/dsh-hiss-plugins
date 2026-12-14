@@ -1,7 +1,7 @@
 {
 	"meta": {
 		"title": "dsh-hiss-plugins",
-		"description": "一个 DeepSeek Harness 组合包，携带 project-mcp、git-bash、superpowers、ponytail、扩展命令、OpenSpec 六个可独立开关的插件，并在插件页提供管理标签、在设置页提供两个自动初始化开关、在左侧边栏与项目菜单提供插件自持的全局/项目规则编辑入口。"
+		"description": "一个 DeepSeek Harness 组合包，携带 project-mcp、git-bash、superpowers、ponytail、扩展命令、OpenSpec 六个可独立开关的插件，并在插件页提供管理标签、在设置页提供两个自动初始化开关与插件自持的全局/项目规则编辑入口。"
 	},
 	"loading": "正在读取插件…",
 	"error": "暂时无法读取插件：{error}",
@@ -64,11 +64,9 @@
 	"mcpCollapse": "收起",
 	"mcpExpandAria": "展开 {name} 的工具",
 	"mcpCollapseAria": "收起 {name} 的工具",
-	"globalSettingsLabel": "全局设定",
 	"globalSettingsHeading": "全局设定",
 	"globalRulesTitle": "全局规则",
 	"globalRulesIntro": "这些规则会注入每个会话的系统提示词。保存在插件的规则文件里，不写入 AGENTS.md。",
-	"projectSettingsMenu": "项目设定",
 	"projectSettingsHeading": "项目设定",
 	"projectRulesTitle": "项目规则",
 	"projectRulesIntro": "这些规则只注入当前项目的会话。保存在插件的规则文件里，不写入 AGENTS.md。",
@@ -81,7 +79,8 @@
 	"rulesSaveFailed": "保存规则失败：{error}",
 	"rulesSaved": "已保存。",
 	"rulesPlaceholder": "写 Markdown 规则…",
-	"rulesClose": "关闭",
+	"rulesWorkspaceLabel": "工作区",
+	"rulesWorkspaceEmpty": "没有已注册的工作区，项目规则不可用。",
 	"rulesGlobalSaveAria": "保存全局规则",
 	"rulesProjectSaveAria": "保存项目规则"
 }

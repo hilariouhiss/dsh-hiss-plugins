@@ -1,7 +1,7 @@
 /**
  * The bundle's browser half: one management tab in the Plugins page with a switch per
- * feature, the automatic-initialization settings page, the global-settings sidebar panel,
- * and the workspace-menu project-settings dialog.
+ * feature, the plugin settings page (automatic initialization plus the global and project
+ * rule editors), and the /mcp dialog.
  *
  * Hand-written lazy-CJS bundle, no build step: executing this file only registers a factory, and the
  * module body below runs when the client module system materializes the bundle. Only `react` and
@@ -39,11 +39,6 @@ window.__ModuleLoader__.load({
 		];
 		/** The same features keyed by the name a card shows. */
 		const FEATURE_BY_KEY = new Map(FEATURES.map((feature) => [feature.key, feature]));
-		/** The global panel row and its matching main-panel key. */
-		const GLOBAL_PANEL_ID = "hiss-global-settings";
-		/** The workspace-menu project-settings dialog overlay. */
-		const PROJECT_DIALOG_ID = "hiss-project-settings";
-
 		/** Host theme tokens keep the tab inside the page's look without a stylesheet. */
 		const SECTION_STYLE = { display: "flex", flexDirection: "column", gap: "12px", maxWidth: "760px", color: "var(--dsw-alias-label-primary)" };
 		const LIST_STYLE = { display: "flex", flexDirection: "column", gap: "10px", margin: 0, padding: 0, listStyle: "none" };
@@ -55,14 +50,34 @@ window.__ModuleLoader__.load({
 		const FAILURE_STYLE = { display: "flex", alignItems: "center", gap: "10px" };
 		const NOTICE_STYLE = { margin: 0, color: "var(--dsw-alias-label-secondary, var(--dsw-alias-label-tertiary))", fontSize: "13px", lineHeight: "20px" };
 		/** The bundle settings page heading; the shell owns the navigation label. */
-		const SETTINGS_HEADING_STYLE = { margin: 0, fontSize: "16px", fontWeight: 500, lineHeight: "24px" };
+		const SETTINGS_HEADING_STYLE = { margin: "0 0 -4px", fontSize: "18px", lineHeight: "28px", fontWeight: 500 };
+		/** The plugin settings page reproduces Settings' native section rhythm, cards and typography. */
+		const SETTINGS_PAGE_STYLE = { display: "flex", flexDirection: "column", gap: "28px", width: "100%", minWidth: 0, padding: "8px 0", boxSizing: "border-box", color: "var(--dsw-alias-label-primary)" };
+		const SETTINGS_GROUP_STYLE = { display: "flex", flexDirection: "column", gap: "10px", minWidth: 0 };
+		const SETTINGS_GROUP_TITLE_STYLE = { margin: 0, fontSize: "13px", lineHeight: "22px", fontWeight: 500, color: "var(--dsw-alias-label-primary)" };
+		const SETTINGS_GROUP_INTRO_STYLE = { margin: 0, fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-secondary)" };
+		const SETTINGS_CARD_STYLE = { minWidth: 0, padding: "0 16px", border: "0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3))", borderRadius: "var(--dsw-radius-xl, 16px)", background: "var(--dsw-alias-settings-card-fill, transparent)" };
+		const SETTINGS_ROW_STYLE = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "24px", padding: "16px 0" };
+		const SETTINGS_ROW_TEXT_STYLE = { flex: "1 1 auto", minWidth: 0 };
+		const SETTINGS_ROW_TITLE_STYLE = { fontSize: "14px", lineHeight: "20px" };
+		const SETTINGS_ROW_DESCRIPTION_STYLE = { marginTop: "4px", color: "var(--dsw-alias-label-secondary)", fontSize: "12px", lineHeight: "18px" };
+		const SETTINGS_DIVIDER_STYLE = { borderBottom: "0.5px solid var(--dsw-alias-border-l2)" };
+		const SETTINGS_TOGGLE_STYLE = { boxSizing: "border-box", position: "relative", flex: "0 0 auto", width: "36px", height: "20px", padding: "2px", border: 0, borderRadius: "999px", background: "var(--dsw-alias-border-l3)", cursor: "pointer" };
+		const SETTINGS_TOGGLE_ON_STYLE = { ...SETTINGS_TOGGLE_STYLE, background: "var(--dsw-alias-brand-primary)" };
+		const SETTINGS_TOGGLE_THUMB_STYLE = { display: "block", width: "16px", height: "16px", borderRadius: "50%", background: "var(--dsw-alias-switch-thumb, var(--dsw-alias-label-primary-foreground))", transition: "transform 120ms ease" };
+		const SETTINGS_FIELD_STYLE = { display: "flex", flexDirection: "column", gap: "6px", padding: "12px 0" };
+		const SETTINGS_FIELD_TITLE_STYLE = { fontSize: "13px", fontWeight: 500, lineHeight: "1.5", color: "var(--dsw-alias-label-primary)" };
+		const SETTINGS_FIELD_HINT_STYLE = { margin: 0, fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-secondary)" };
+		const SETTINGS_INPUT_STYLE = { boxSizing: "border-box", width: "100%", height: "34px", padding: "0 12px", border: "0.5px solid var(--dsw-alias-border-l4)", borderRadius: "var(--dsw-radius-md, 8px)", background: "var(--dsw-alias-bg-layer-3)", color: "var(--dsw-alias-label-primary)", font: "inherit", fontSize: "13px", lineHeight: "1.5" };
+		const SETTINGS_FOOTER_STYLE = { display: "flex", alignItems: "center", gap: "8px", padding: "16px 0 20px" };
+		const SETTINGS_SAVE_STYLE = { appearance: "none", border: "1px solid transparent", borderRadius: "var(--dsw-radius-md, 8px)", padding: "5px 14px", font: "inherit", fontSize: "13px", lineHeight: "1.5", cursor: "pointer", background: "var(--dsw-alias-label-primary)", color: "var(--dsw-alias-bg-layer-3)" };
+		const SETTINGS_STATUS_STYLE = { margin: 0, fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-tertiary)" };
+		const SETTINGS_ERROR_STYLE = { margin: 0, fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-error)" };
 		const REASON_STYLE = { color: "var(--dsw-alias-label-tertiary)", fontSize: "12px", lineHeight: "18px", maxWidth: "220px" };
 		const BUTTON_STYLE = { border: "0.5px solid var(--dsw-alias-border-l3)", borderRadius: "6px", color: "var(--dsw-alias-label-primary)", font: "inherit", cursor: "pointer", background: "none", padding: "4px 10px" };
 		/** Frame-wide click-catcher for dialogs; the mask token follows the active theme. */
 		const OVERLAY_STYLE = { position: "fixed", inset: "0", zIndex: 2147483000, display: "flex", alignItems: "center", justifyContent: "center", background: "var(--dsw-alias-bg-mask-1, rgba(0, 0, 0, 0.45))", pointerEvents: "auto" };
 		const DIALOG_HEADER_STYLE = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px" };
-		/** The font the shell uses for controls and prose; explicit so textareas do not fall back to monospace. */
-		const RULES_FONT_FAMILY = "var(--dsw-font-family, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif)";
 		/** The MCP dialog: overlay, header and one column of servers inside. */
 		const MCP_DIALOG_STYLE = { width: "880px", maxWidth: "calc(100vw - 32px)", maxHeight: "calc(100vh - 48px)", overflow: "auto", display: "flex", flexDirection: "column", gap: "14px", padding: "16px", borderRadius: "12px", background: "var(--dsw-alias-bg-layer-2, #1f1f1f)", border: "0.5px solid var(--dsw-alias-border-l3)", color: "var(--dsw-alias-label-primary)", boxShadow: "0 18px 48px rgba(0, 0, 0, 0.28)" };
 		/** Two columns: global on the left, the workspace on the right. */
@@ -77,15 +92,8 @@ window.__ModuleLoader__.load({
 		const MCP_FIELD_STYLE = { display: "flex", flexDirection: "column", gap: "2px" };
 		const MCP_INPUT_STYLE = { font: "inherit", fontSize: "13px", padding: "4px 6px", borderRadius: "6px", border: "0.5px solid var(--dsw-alias-border-l3)", background: "transparent", color: "var(--dsw-alias-label-primary)" };
 		const MCP_FORM_STYLE = { display: "flex", flexDirection: "column", gap: "8px", paddingTop: "8px", borderTop: "0.5px solid var(--dsw-alias-border-l3)" };
-		/** Rules pages: a readable column with one card per scope. */
-		const RULES_PAGE_STYLE = { display: "flex", flexDirection: "column", gap: "16px", padding: "calc(var(--dsh-frame-top-clearance, 0px) + 24px) 24px 32px", maxWidth: "860px", boxSizing: "border-box", fontFamily: RULES_FONT_FAMILY, color: "var(--dsw-alias-label-primary)" };
-		const RULES_PAGE_HEADING_STYLE = { margin: 0, fontSize: "20px", fontWeight: 600, lineHeight: "28px" };
-		const RULES_CARD_STYLE = { display: "flex", flexDirection: "column", gap: "10px", padding: "16px", border: "0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3))", borderRadius: "12px", background: "var(--dsw-alias-bg-layer-1, var(--dsw-alias-settings-card-fill, transparent))" };
-		const RULES_CARD_TITLE_STYLE = { fontSize: "15px", fontWeight: 600, lineHeight: "22px", color: "var(--dsw-alias-label-primary)" };
-		const RULES_DIALOG_TITLE_STYLE = { fontSize: "16px", fontWeight: 600, lineHeight: "24px" };
 		const RULES_PATH_STYLE = { margin: 0, fontFamily: "var(--dsw-font-family-code, ui-monospace, SFMono-Regular, Menlo, monospace)", fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-tertiary)", wordBreak: "break-all" };
-		const RULES_TEXTAREA_STYLE = { width: "100%", minHeight: "220px", boxSizing: "border-box", resize: "vertical", fontFamily: RULES_FONT_FAMILY, fontSize: "14px", lineHeight: "22px", padding: "10px", borderRadius: "8px", border: "0.5px solid var(--dsw-alias-border-l3)", background: "var(--dsw-alias-bg-base, transparent)", color: "var(--dsw-alias-label-primary)" };
-		const PROJECT_DIALOG_STYLE = { width: "720px", maxWidth: "calc(100vw - 32px)", maxHeight: "calc(100vh - 48px)", overflow: "auto", display: "flex", flexDirection: "column", gap: "14px", padding: "18px", borderRadius: "12px", background: "var(--dsw-alias-bg-layer-2, #1f1f1f)", border: "0.5px solid var(--dsw-alias-border-l3)", fontFamily: RULES_FONT_FAMILY, color: "var(--dsw-alias-label-primary)", boxShadow: "0 18px 48px rgba(0, 0, 0, 0.28)" };
+		const RULES_TEXTAREA_STYLE = { boxSizing: "border-box", width: "100%", minHeight: "140px", padding: "6px 12px", border: "0.5px solid var(--dsw-alias-border-l4)", borderRadius: "var(--dsw-radius-md, 8px)", background: "var(--dsw-alias-bg-layer-3)", color: "var(--dsw-alias-label-primary)", font: "inherit", fontSize: "13px", lineHeight: "1.6", resize: "vertical" };
 
 		/**
 		 * Copy for the management tab; the `locale/*.json` files carry the same entries, where the
@@ -122,11 +130,9 @@ window.__ModuleLoader__.load({
 			settingCodegraphDescription: "项目没有 .codegraph/ 时运行 codegraph init -y（构建索引，可能耗时）。",
 			settingToggleAria: "切换 {name}",
 			settingSaveFailed: "保存 {name} 失败：{error}",
-			globalSettingsLabel: "全局设定",
 			globalSettingsHeading: "全局设定",
 			globalRulesTitle: "全局规则",
 			globalRulesIntro: "这些规则会注入每个会话的系统提示词。保存在插件的规则文件里，不写入 AGENTS.md。",
-			projectSettingsMenu: "项目设定",
 			projectSettingsHeading: "项目设定",
 			projectRulesTitle: "项目规则",
 			projectRulesIntro: "这些规则只注入当前项目的会话。保存在插件的规则文件里，不写入 AGENTS.md。",
@@ -139,7 +145,8 @@ window.__ModuleLoader__.load({
 			rulesSaveFailed: "保存规则失败：{error}",
 			rulesSaved: "已保存。",
 			rulesPlaceholder: "写 Markdown 规则…",
-			rulesClose: "关闭",
+			rulesWorkspaceLabel: "工作区",
+			rulesWorkspaceEmpty: "没有已注册的工作区，项目规则不可用。",
 			rulesGlobalSaveAria: "保存全局规则",
 			rulesProjectSaveAria: "保存项目规则",
 			mcpTitle: "MCP 服务器",
@@ -206,11 +213,9 @@ window.__ModuleLoader__.load({
 			settingCodegraphDescription: "Runs codegraph init -y when the project has no .codegraph/ (builds the index; may take a while).",
 			settingToggleAria: "Toggle {name}",
 			settingSaveFailed: "Saving {name} failed: {error}",
-			globalSettingsLabel: "Global settings",
 			globalSettingsHeading: "Global settings",
 			globalRulesTitle: "Global rules",
 			globalRulesIntro: "These rules are injected into every session's system prompt. They live in the plugin's rules file, not in AGENTS.md.",
-			projectSettingsMenu: "Project settings",
 			projectSettingsHeading: "Project settings",
 			projectRulesTitle: "Project rules",
 			projectRulesIntro: "These rules are injected only into sessions in this project. They live in the plugin's rules file, not in AGENTS.md.",
@@ -223,7 +228,8 @@ window.__ModuleLoader__.load({
 			rulesSaveFailed: "Saving rules failed: {error}",
 			rulesSaved: "Saved.",
 			rulesPlaceholder: "Write Markdown rules…",
-			rulesClose: "Close",
+			rulesWorkspaceLabel: "Workspace",
+			rulesWorkspaceEmpty: "No registered workspaces; project rules are unavailable.",
 			rulesGlobalSaveAria: "Save global rules",
 			rulesProjectSaveAria: "Save project rules",
 			mcpTitle: "MCP servers",
@@ -480,277 +486,253 @@ window.__ModuleLoader__.load({
 			});
 		}
 
-		/** The bundle settings page: the two opt-in automatic initializations. */
+		/** The bundle settings page: automatic initialization, the global rule and the project rule. */
 		function HissSettingsPage(props) {
 			const t = typeof props.t === "function" ? props.t : (key) => key;
 			const load = props.load;
 			const save = props.save;
-			const [state, setState] = React.useState({ status: "loading" });
+			const loadGlobal = props.loadGlobalRules;
+			const saveGlobal = props.saveGlobalRules;
+			const loadWorkspaces = props.loadWorkspaces;
+			const loadProject = props.loadProjectRules;
+			const saveProject = props.saveProjectRules;
+			const [page, setPage] = React.useState({ kind: "loading" });
 			const [busy, setBusy] = React.useState(null);
 			const [notice, setNotice] = React.useState(null);
+			const [global, setGlobal] = React.useState({ kind: "loading" });
+			const [globalDraft, setGlobalDraft] = React.useState("");
+			const [globalBusy, setGlobalBusy] = React.useState(false);
+			const [globalNotice, setGlobalNotice] = React.useState(null);
+			const [workspaces, setWorkspaces] = React.useState([]);
+			const [selected, setSelected] = React.useState(undefined);
+			const [project, setProject] = React.useState({ kind: "idle" });
+			const [projectDraft, setProjectDraft] = React.useState("");
+			const [projectBusy, setProjectBusy] = React.useState(false);
+			const [projectNotice, setProjectNotice] = React.useState(null);
 			React.useEffect(() => {
 				let current = true;
-				Promise.resolve().then(() => load()).then((value) => {
-					if (current) setState({ status: "ready", value });
+				Promise.all([load(), loadGlobal(), loadWorkspaces()]).then(([settings, globalRules, workspaceAnswer]) => {
+					if (!current) return;
+					setPage({ kind: "ready", value: settings });
+					setGlobal({ kind: "ready", value: globalRules });
+					setGlobalDraft(globalRules.content);
+					const list = Array.isArray(workspaceAnswer?.workspaces) ? workspaceAnswer.workspaces : [];
+					setWorkspaces(list);
+					setSelected((old) => old ?? list[0]?.id);
 				}, (error) => {
-					if (current) setState({ status: "error", message: messageOf(error) });
+					if (current) setPage({ kind: "error", message: messageOf(error) });
 				});
 				return () => {
 					current = false;
 				};
-			}, [load]);
+			}, [load, loadGlobal, loadWorkspaces]);
+			React.useEffect(() => {
+				if (selected === undefined) return undefined;
+				let current = true;
+				setProject({ kind: "loading" });
+				setProjectDraft("");
+				setProjectNotice(null);
+				Promise.resolve().then(() => loadProject(selected)).then((value) => {
+					if (!current) return;
+					setProject({ kind: "ready", value });
+					setProjectDraft(value.content);
+				}, (error) => {
+					if (current) setProject({ kind: "error", message: messageOf(error) });
+				});
+				return () => {
+					current = false;
+				};
+			}, [selected, loadProject]);
 			const toggle = (key, value) => {
 				setBusy(key);
 				Promise.resolve().then(() => save(key, value)).then((next) => {
-					setState({ status: "ready", value: next });
+					setPage({ kind: "ready", value: next });
 					setNotice(null);
 				}, (error) => {
 					setNotice({ key, message: messageOf(error) });
 				}).finally(() => setBusy(null));
 			};
+			const commitGlobal = () => {
+				setGlobalBusy(true);
+				setGlobalNotice(null);
+				Promise.resolve().then(() => saveGlobal(globalDraft)).then((value) => {
+					setGlobal({ kind: "ready", value });
+					setGlobalDraft(value.content);
+					setGlobalNotice(t("rulesSaved"));
+				}, (error) => {
+					setGlobalNotice(t("rulesSaveFailed", { error: messageOf(error) }));
+				}).finally(() => { setGlobalBusy(false); });
+			};
+			const commitProject = () => {
+				if (selected === undefined) return;
+				setProjectBusy(true);
+				setProjectNotice(null);
+				Promise.resolve().then(() => saveProject(selected, projectDraft)).then((value) => {
+					setProject({ kind: "ready", value });
+					setProjectDraft(value.content);
+					setProjectNotice(t("rulesSaved"));
+				}, (error) => {
+					setProjectNotice(t("rulesSaveFailed", { error: messageOf(error) }));
+				}).finally(() => { setProjectBusy(false); });
+			};
+			const settings = page.kind === "ready" ? page.value : undefined;
+			const globalValue = global.kind === "ready" ? global.value : undefined;
+			const projectValue = project.kind === "ready" ? project.value : undefined;
 			const rows = [
 				{ key: "autoInitOpenspec", title: t("settingOpenspecTitle"), description: t("settingOpenspecDescription") },
 				{ key: "autoInitCodegraph", title: t("settingCodegraphTitle"), description: t("settingCodegraphDescription") },
 			];
-			const value = state.status === "ready" ? state.value : undefined;
-			return jsxs("section", {
-				style: SECTION_STYLE,
-				"data-settings": "hiss-plugins",
-				"aria-busy": state.status === "loading",
-				children: [
-					jsx("h2", { style: SETTINGS_HEADING_STYLE, children: t("settingsHeading") }),
-					jsx("p", { style: DESCRIPTION_STYLE, children: t("settingsIntro") }),
-					state.status === "loading" ? jsx("p", { role: "status", style: STATUS_STYLE, children: t("settingsLoading") }) : null,
-					state.status === "error" ? jsx("p", { role: "alert", style: STATUS_STYLE, children: t("settingsError", { error: state.message }) }) : null,
-					value === undefined ? null : jsx("ul", {
-						style: LIST_STYLE,
-						children: rows.map((row) => {
-							const enabled = value[row.key] === true;
-							return jsxs("li", {
-								style: CARD_STYLE,
-								"data-setting": row.key,
-								children: [
-									jsxs("span", { style: TEXT_STYLE, children: [
-										jsx("strong", { children: row.title }),
-										jsx("span", { style: DESCRIPTION_STYLE, children: row.description }),
-									] }),
-									jsx("label", { style: SWITCH_STYLE, children: [
-										jsx("input", {
-											type: "checkbox",
-											checked: enabled,
-											disabled: busy === row.key,
-											"aria-label": t("settingToggleAria", { name: row.title }),
-											onChange: (event) => {
-												toggle(row.key, event.currentTarget.checked);
-											},
-										}),
-										jsx("span", { children: enabled ? t("enabledTag") : t("disabledTag") }),
-									] }),
-								],
-							}, row.key);
-						}),
-					}),
-					notice === null ? null : jsx("p", { role: "status", style: NOTICE_STYLE, children: t("settingSaveFailed", { name: notice.key, error: notice.message }) }),
-				],
-			});
-		}
-
-		/** One rule editor card shared by the global page and the project dialog. */
-		function RulesEditor(props) {
-			const { t, title, description, storePath, workspace, value, onChange, onSave, busy, notice, saveAria } = props;
-			return jsxs("div", { style: RULES_CARD_STYLE, children: [
-				jsxs("div", { style: TEXT_STYLE, children: [
-					jsx("strong", { style: RULES_CARD_TITLE_STYLE, children: title }),
-					jsx("span", { style: DESCRIPTION_STYLE, children: description }),
-				] }),
-				workspace === undefined || workspace === null ? null : jsx("span", { style: DESCRIPTION_STYLE, children: t("rulesWorkspace", { name: workspace.title, path: workspace.path }) }),
-				jsx("span", { style: RULES_PATH_STYLE, children: t("rulesStorePath", { path: storePath }) }),
-				jsx("textarea", {
-					value,
-					style: RULES_TEXTAREA_STYLE,
-					placeholder: t("rulesPlaceholder"),
-					"aria-label": title,
-					onChange: (event) => onChange(event.currentTarget.value),
-				}),
-				jsx("div", { style: MCP_ACTIONS_STYLE, children: jsx("button", {
-					type: "button",
-					style: BUTTON_STYLE,
-					disabled: busy === true,
-					"aria-label": saveAria,
-					onClick: onSave,
-					children: busy === true ? t("rulesSaving") : t("rulesSave"),
-				}) }),
-				notice === null || notice === undefined ? null : jsx("p", { role: "alert", style: DESCRIPTION_STYLE, children: notice }),
-			] });
-		}
-
-		/** The global settings panel: one global rule. */
-		function GlobalSettingsPage(props) {
-			const { t, load, save } = props;
-			const [state, setState] = React.useState({ kind: "loading" });
-			const [draft, setDraft] = React.useState("");
-			const [busy, setBusy] = React.useState(false);
-			const [notice, setNotice] = React.useState(null);
-			React.useEffect(() => {
-				let current = true;
-				Promise.resolve().then(() => load()).then((value) => {
-					if (!current) return;
-					setState({ kind: "ready", value });
-					setDraft(value.content);
-				}, (error) => {
-					if (current) setState({ kind: "error", message: messageOf(error) });
-				});
-				return () => { current = false; };
-			}, [load]);
-			const commit = () => {
-				setBusy(true);
-				setNotice(null);
-				Promise.resolve().then(() => save(draft)).then((value) => {
-					setState({ kind: "ready", value });
-					setDraft(value.content);
-					setNotice(t("rulesSaved"));
-				}, (error) => {
-					setNotice(t("rulesSaveFailed", { error: messageOf(error) }));
-				}).finally(() => { setBusy(false); });
-			};
-			return jsxs("section", { style: RULES_PAGE_STYLE, "data-settings": "hiss-rules", children: [
-				jsx("h1", { style: RULES_PAGE_HEADING_STYLE, children: t("globalSettingsHeading") }),
-				state.kind === "loading" ? jsx("p", { role: "status", style: DESCRIPTION_STYLE, children: t("rulesLoading") }) : null,
-				state.kind === "error" ? jsx("p", { role: "alert", style: DESCRIPTION_STYLE, children: t("rulesLoadFailed", { error: state.message }) }) : null,
-				state.kind === "ready" ? jsx(RulesEditor, {
-					t,
-					title: t("globalRulesTitle"),
-					description: t("globalRulesIntro"),
-					storePath: state.value.storePath,
-					value: draft,
-					onChange: setDraft,
-					onSave: commit,
-					busy,
-					notice,
-					saveAria: t("rulesGlobalSaveAria"),
-				}) : null,
-			] });
-		}
-
-		/** A small gear for the global panel row; plain SVG keeps the bundle dependency-free. */
-		function GlobalSettingsIcon(props) {
-			const size = typeof props?.size === "number" ? props.size : 16;
-			return jsx("svg", {
-				width: size,
-				height: size,
-				viewBox: "0 0 16 16",
-				fill: "none",
-				stroke: "currentColor",
-				strokeWidth: "1.3",
-				"aria-hidden": "true",
-				children: [
-					jsx("circle", { cx: "8", cy: "8", r: "2.2" }),
-					jsx("path", { d: "M8 1.5v1.2M8 13.3v1.2M1.5 8h1.2M13.3 8h1.2M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9" }),
-				],
-			});
-		}
-
-		/** State shared by the workspace-menu action and the project settings overlay. */
-		function createProjectDialogStore() {
-			let current = { open: false, workspace: null };
-			const listeners = new Set();
-			const set = (next) => {
-				if (next.open === current.open && next.workspace === current.workspace) return;
-				current = next;
-				for (const listener of [...listeners]) listener();
-			};
-			return {
-				get: () => current,
-				open(workspace) { set({ open: true, workspace }); },
-				close() { set({ open: false, workspace: current.workspace }); },
-				listen(listener) {
-					listeners.add(listener);
-					return () => { listeners.delete(listener); };
-				},
-			};
-		}
-
-		/** The project settings dialog: one project rule, opened from the workspace menu. */
-		function ProjectSettingsDialog(props) {
-			const { t, store, load, save } = props;
-			const dialog = useDialog(store);
-			const [state, setState] = React.useState({ kind: "idle" });
-			const [draft, setDraft] = React.useState("");
-			const [busy, setBusy] = React.useState(false);
-			const [notice, setNotice] = React.useState(null);
-			const workspaceId = dialog.workspace?.workspaceId;
-			React.useEffect(() => {
-				if (!dialog.open) return undefined;
-				let current = true;
-				setState({ kind: "loading" });
-				setDraft("");
-				Promise.resolve().then(() => load(workspaceId)).then((value) => {
-					if (!current) return;
-					setState({ kind: "ready", value });
-					setDraft(value.content);
-				}, (error) => {
-					if (current) setState({ kind: "error", message: messageOf(error) });
-				});
-				return () => { current = false; };
-			}, [dialog.open, workspaceId, load]);
-			React.useEffect(() => {
-				if (!dialog.open) return undefined;
-				const onKey = (event) => {
-					if (event.key === "Escape") store.close();
-				};
-				globalThis.window?.addEventListener?.("keydown", onKey);
-				return () => globalThis.window?.removeEventListener?.("keydown", onKey);
-			}, [dialog.open, store]);
-			if (!dialog.open) return null;
-			const commit = () => {
-				setBusy(true);
-				setNotice(null);
-				Promise.resolve().then(() => save(workspaceId, draft)).then((value) => {
-					setState({ kind: "ready", value });
-					setDraft(value.content);
-					setNotice(t("rulesSaved"));
-				}, (error) => {
-					setNotice(t("rulesSaveFailed", { error: messageOf(error) }));
-				}).finally(() => { setBusy(false); });
-			};
-			const value = state.kind === "ready" ? state.value : undefined;
-			const workspace = value?.workspace ?? (dialog.workspace === null ? undefined : {
-				title: dialog.workspace.displayTitle,
-				path: dialog.workspace.path,
-			});
-			return jsx("div", {
-				role: "presentation",
-				style: OVERLAY_STYLE,
-				onClick: () => store.close(),
-				children: jsxs("div", {
-					role: "dialog",
-					"aria-modal": "true",
-					"aria-label": t("projectSettingsHeading"),
-					style: PROJECT_DIALOG_STYLE,
-					onClick: (event) => event.stopPropagation(),
+			const autoInitRow = (row, index) => {
+				const enabled = settings[row.key] === true;
+				return jsxs("div", {
+					"data-setting": row.key,
+					style: index === rows.length - 1 ? SETTINGS_ROW_STYLE : { ...SETTINGS_ROW_STYLE, ...SETTINGS_DIVIDER_STYLE },
 					children: [
-						jsxs("div", { style: DIALOG_HEADER_STYLE, children: [
-							jsx("strong", { style: RULES_DIALOG_TITLE_STYLE, children: t("projectSettingsHeading") }),
-							jsx("button", { type: "button", style: BUTTON_STYLE, onClick: () => store.close(), children: t("rulesClose") }),
+						jsxs("div", { style: SETTINGS_ROW_TEXT_STYLE, children: [
+							jsx("div", { style: SETTINGS_ROW_TITLE_STYLE, children: row.title }),
+							jsx("div", { style: SETTINGS_ROW_DESCRIPTION_STYLE, children: row.description }),
 						] }),
-						state.kind === "loading" ? jsx("p", { role: "status", style: DESCRIPTION_STYLE, children: t("rulesLoading") }) : null,
-						state.kind === "error" ? jsx("p", { role: "alert", style: DESCRIPTION_STYLE, children: t("rulesLoadFailed", { error: state.message }) }) : null,
-						value === undefined ? null : jsx(RulesEditor, {
-							t,
-							title: t("projectRulesTitle"),
-							description: t("projectRulesIntro"),
-							storePath: value.storePath,
-							workspace,
-							value: draft,
-							onChange: setDraft,
-							onSave: commit,
-							busy,
-							notice,
-							saveAria: t("rulesProjectSaveAria"),
+						jsx("button", {
+							type: "button",
+							role: "switch",
+							"aria-checked": enabled,
+							"aria-label": t("settingToggleAria", { name: row.title }),
+							disabled: busy === row.key,
+							style: {
+								...(enabled ? SETTINGS_TOGGLE_ON_STYLE : SETTINGS_TOGGLE_STYLE),
+								opacity: busy === row.key ? 0.5 : 1,
+								cursor: busy === row.key ? "default" : "pointer",
+							},
+							onClick: () => {
+								toggle(row.key, !enabled);
+							},
+							children: jsx("span", {
+								style: {
+									...SETTINGS_TOGGLE_THUMB_STYLE,
+									background: enabled ? "var(--dsw-alias-label-primary-foreground)" : "var(--dsw-alias-switch-thumb, var(--dsw-alias-label-primary-foreground))",
+									transform: enabled ? "translateX(16px)" : "none",
+								},
+							}),
 						}),
 					],
-				}),
+				});
+			};
+			return jsxs("div", {
+				style: SETTINGS_PAGE_STYLE,
+				"data-settings": "hiss-plugins",
+				"aria-busy": page.kind === "loading",
+				children: [
+					jsx("h2", { style: SETTINGS_HEADING_STYLE, children: t("settingsLabel") }),
+					page.kind === "loading" ? jsx("p", { role: "status", style: SETTINGS_STATUS_STYLE, children: t("settingsLoading") }) : null,
+					page.kind === "error" ? jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingsError", { error: page.message }) }) : null,
+					settings === undefined ? null : jsxs("section", {
+						style: SETTINGS_GROUP_STYLE,
+						children: [
+							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("settingsHeading") }),
+							jsx("p", { style: SETTINGS_GROUP_INTRO_STYLE, children: t("settingsIntro") }),
+							jsx("div", { style: SETTINGS_CARD_STYLE, children: rows.map(autoInitRow) }),
+							notice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingSaveFailed", { name: notice.key, error: notice.message }) }),
+						],
+					}),
+					settings === undefined || globalValue === undefined ? null : jsxs("section", {
+						style: SETTINGS_GROUP_STYLE,
+						children: [
+							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("globalSettingsHeading") }),
+							jsx("div", { style: SETTINGS_CARD_STYLE, children: jsx(RulesEditor, {
+								t,
+								title: t("globalRulesTitle"),
+								description: t("globalRulesIntro"),
+								storePath: globalValue.storePath,
+								value: globalDraft,
+								onChange: setGlobalDraft,
+								onSave: commitGlobal,
+								busy: globalBusy,
+								notice: globalNotice,
+								saveAria: t("rulesGlobalSaveAria"),
+							}) }),
+						],
+					}),
+					settings === undefined ? null : jsxs("section", {
+						style: SETTINGS_GROUP_STYLE,
+						children: [
+							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("projectSettingsHeading") }),
+							workspaces.length === 0 ? jsx("p", { style: SETTINGS_GROUP_INTRO_STYLE, children: t("rulesWorkspaceEmpty") }) : jsxs("div", {
+								style: SETTINGS_CARD_STYLE,
+								children: [
+									jsxs("div", {
+										style: { ...SETTINGS_FIELD_STYLE, ...SETTINGS_DIVIDER_STYLE },
+										children: [
+											jsx("strong", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("rulesWorkspaceLabel") }),
+											jsx("select", {
+												value: selected,
+												style: SETTINGS_INPUT_STYLE,
+												"aria-label": t("rulesWorkspaceLabel"),
+												onChange: (event) => {
+													setSelected(event.currentTarget.value);
+												},
+												children: workspaces.map((workspace) => jsx("option", { value: workspace.id, children: workspace.title || workspace.path }, workspace.id)),
+											}),
+										],
+									}),
+									project.kind === "loading" ? jsx("p", { role: "status", style: { ...SETTINGS_STATUS_STYLE, padding: "12px 0" }, children: t("rulesLoading") }) : null,
+									project.kind === "error" ? jsx("p", { role: "alert", style: { ...SETTINGS_ERROR_STYLE, padding: "12px 0" }, children: t("rulesLoadFailed", { error: project.message }) }) : null,
+									projectValue === undefined ? null : jsx(RulesEditor, {
+										t,
+										title: t("projectRulesTitle"),
+										description: t("projectRulesIntro"),
+										storePath: projectValue.storePath,
+										workspace: projectValue.workspace,
+										value: projectDraft,
+										onChange: setProjectDraft,
+										onSave: commitProject,
+										busy: projectBusy,
+										notice: projectNotice,
+										saveAria: t("rulesProjectSaveAria"),
+									}),
+								],
+							}),
+						],
+					}),
+				],
 			});
+		}
+
+		/** One rule editor body shared by the global and project editors. */
+		function RulesEditor(props) {
+			const { t, title, description, storePath, workspace, value, onChange, onSave, busy, notice, saveAria } = props;
+			return jsxs("div", { style: { display: "flex", flexDirection: "column" }, children: [
+				jsxs("div", { style: SETTINGS_FIELD_STYLE, children: [
+					jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "2px" }, children: [
+						jsx("strong", { style: SETTINGS_FIELD_TITLE_STYLE, children: title }),
+						jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: description }),
+					] }),
+					workspace === undefined || workspace === null ? null : jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("rulesWorkspace", { name: workspace.title, path: workspace.path }) }),
+					jsx("span", { style: RULES_PATH_STYLE, children: t("rulesStorePath", { path: storePath }) }),
+					jsx("textarea", {
+						rows: 6,
+						value,
+						style: RULES_TEXTAREA_STYLE,
+						placeholder: t("rulesPlaceholder"),
+						"aria-label": title,
+						onChange: (event) => onChange(event.currentTarget.value),
+					}),
+				] }),
+				jsxs("div", { style: SETTINGS_FOOTER_STYLE, children: [
+					jsx("button", {
+						type: "button",
+						style: {
+							...SETTINGS_SAVE_STYLE,
+							opacity: busy === true ? 0.4 : 1,
+							cursor: busy === true ? "default" : "pointer",
+						},
+						disabled: busy === true,
+						"aria-label": saveAria,
+						onClick: onSave,
+						children: busy === true ? t("rulesSaving") : t("rulesSave"),
+					}),
+					notice === null || notice === undefined ? null : jsx("p", { role: "alert", style: SETTINGS_FIELD_HINT_STYLE, children: notice }),
+				] }),
+			] });
 		}
 
 		/** Values the `/mcp` dialog needs from apply(): its store, the bound lookup and the host call. */
@@ -759,9 +741,6 @@ window.__ModuleLoader__.load({
 			t: (key) => key,
 			post: async () => ({}),
 		};
-
-		/** State shared by the workspace-menu action and the project settings overlay. */
-		const projectUi = { store: null };
 
 		/**
 		 * Dialog state shared by the decorator that opens it and the overlay that draws it.
@@ -1134,6 +1113,7 @@ window.__ModuleLoader__.load({
 			const saveGlobalRules = (content) => settingsRequest({ action: "write-rules", scope: "global", content });
 			const loadProjectRules = (workspaceId) => settingsRequest({ action: "read-rules", scope: "project", workspaceId });
 			const saveProjectRules = (workspaceId, content) => settingsRequest({ action: "write-rules", scope: "project", workspaceId, content });
+			const loadWorkspaces = () => settingsRequest({ action: "list-workspaces" });
 			ctx.slots.inject("settings.section", () => ctx.slots.register({
 				name: "settings.section",
 				id: "dsh-hiss-plugins",
@@ -1143,31 +1123,14 @@ window.__ModuleLoader__.load({
 				inject: () => ({
 					t,
 					load: loadSettings,
-					save: saveSettings
+					save: saveSettings,
+					loadGlobalRules,
+					saveGlobalRules,
+					loadWorkspaces,
+					loadProjectRules,
+					saveProjectRules,
 				})
 			}, HissSettingsPage));
-			ctx.slots.inject("main", () => ctx.slots.register({
-				name: "main",
-				key: GLOBAL_PANEL_ID,
-				locale: NS,
-				inject: () => ({
-					t,
-					load: loadGlobalRules,
-					save: saveGlobalRules
-				})
-			}, GlobalSettingsPage));
-			ctx.slots.inject("sidebar.panellist", () => ctx.slots.register({
-				name: "sidebar.panellist",
-				id: GLOBAL_PANEL_ID,
-				order: 20,
-				label: () => t("globalSettingsLabel"),
-				locale: NS
-			}, GlobalSettingsIcon));
-			ctx.slots.inject("contextMenu.icon", () => ctx.slots.register({
-				name: "contextMenu.icon",
-				key: "hiss.projectSettings"
-			}, GlobalSettingsIcon));
-			projectUi.store = createProjectDialogStore();
 			mcpUi.store = createDialogStore();
 			mcpUi.t = t;
 			/**
@@ -1204,38 +1167,12 @@ window.__ModuleLoader__.load({
 					},
 				},
 			}));
-			// Optional: a host without the workspace menu surface keeps the panel.
-			if (typeof ctx.inject === "function") ctx.inject(["contextMenus"], (menuCtx) => menuCtx.effect(() => menuCtx.contextMenus.register({
-				id: "hiss-project-settings",
-				target: "workspace",
-				order: 200,
-				resolve: ({ workspaceId, path, displayTitle }) => [{
-					id: "open",
-					label: t("projectSettingsMenu"),
-					icon: { key: "hiss.projectSettings" },
-					run: () => {
-						projectUi.store.open({ workspaceId, path, displayTitle });
-					},
-				}],
-			}), "hiss-plugins: project settings menu"));
 			ctx.slots.inject("shell.overlay", () => ctx.slots.register({
 				name: "shell.overlay",
 				id: "mcp.dialog",
 				order: 901,
 				locale: NS,
 			}, McpDialog));
-			ctx.slots.inject("shell.overlay", () => ctx.slots.register({
-				name: "shell.overlay",
-				id: PROJECT_DIALOG_ID,
-				order: 902,
-				locale: NS,
-				inject: () => ({
-					t,
-					store: projectUi.store,
-					load: loadProjectRules,
-					save: saveProjectRules
-				})
-			}, ProjectSettingsDialog));
 		}
 
 		exports.apply = apply;

@@ -1,7 +1,7 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "4.1.0",
-	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, extension commands, OpenSpec), a management tab in the Plugins page, automatic-initialization settings, and plugin-owned global/project rules injected through the system prompt.",
+	"version": "4.2.0",
+	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying six independently switchable plugins (project-mcp, git-bash, superpowers, ponytail, extension commands, OpenSpec), a management tab in the Plugins page, automatic-initialization settings and plugin-owned global/project rules in its Settings page, injected through the system prompt.",
 	"keywords": [
 		"dsh",
 		"deepseek-harness",

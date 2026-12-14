@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**，把六个功能装在一个包里：**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**extend**（宿主扩展命令：`/init` 写 `AGENTS.md`、`/fix` 先查根因再修、`/feat` 先出方案再实现）、**openspec**（检测宿主 `openspec` CLI，把规格驱动流程接进会话）。六个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。载体行另有两个自动初始化设置（在 **Settings 页**的 `dsh-hiss-plugins` 里编辑），以及插件自持的全局/项目规则（左侧边栏“全局设定”与 workspace 菜单“项目设定”），规则作为 system prompt 注入，不写入 `AGENTS.md`。
+一个 DeepSeek Harness **bundle 插件**，把六个功能装在一个包里：**project-mcp**（项目 `.mcp.json`）、**git-bash**（Windows 上的 Git Bash shell）、**superpowers**（superpowers 技能常驻引导）、**ponytail**（ponytail 采纳提示与 `/ponytail` 等级切换）、**extend**（宿主扩展命令：`/init` 写 `AGENTS.md`、`/fix` 先查根因再修、`/feat` 先出方案再实现）、**openspec**（检测宿主 `openspec` CLI，把规格驱动流程接进会话）。六个功能各占一条顶层行，可以在 **Plugins 页**里单独开关；包还带一个管理标签，就挂在那个页面上。载体行另有两个自动初始化设置与插件自持的全局/项目规则（都在 **Settings 页**的 `dsh-hiss-plugins` 一节里编辑），规则作为 system prompt 注入，不写入 `AGENTS.md`。
 
 安装后对 `web`、`headless` 等任意 profile 的**所有 preset、所有会话**生效。
 
@@ -18,11 +18,13 @@
 | `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | 宿主扩展命令：`/init`、`/fix`、`/feat` 共用一个开关 | 开 |
 | `dsh-hiss-plugins-openspec` | `dsh-hiss-plugins/openspec` | OpenSpec 常驻引导 + `/openspec` 命令；用宿主已安装的 `openspec` CLI，未安装则提醒 | 开 |
 
-**六条功能行就是 Plugins 页里那六个开关。** 载体行不在标签的开关列表里 —— 它让浏览器半被送进页面并执行自动初始化设置；关掉它，管理标签、设置页和自动初始化都会消失。
+**六条功能行就是 Plugins 页里那六个开关。** 载体行不在标签的开关列表里 —— 它让浏览器半被送进页面并执行自动初始化设置；关掉它，管理标签、设置页（含规则编辑）和自动初始化都会消失。
 
 **3.0.0 起** colgrep 与 codegraph 两个功能行已移除；CodeGraph 的 MCP server 改为在 profile 的 `mcp-manager` 里声明（`codegraph serve --mcp`），由 `/mcp` 全局栏和 Connectors 管理。
 
 **4.1.0 起** 新增 `openspec` 功能行，载体行新增两个设置（自动执行 `openspec init` 与 `codegraph init`，默认都关）；旧 `@hilariouhiss/dsh-openspec` 包不再需要，`openspec` 的 workflow 由宿主 CLI 与项目自己的 `.agents/skills` 提供。
+
+**4.2.0 起** 全局/项目规则编辑入口合并到 **Settings 页**的 `dsh-hiss-plugins` 一节：项目规则先用下拉框选择一个已注册 workspace（默认第一个），再编辑；左侧边栏“全局设定”与 workspace 菜单“项目设定”已移除。规则存储、workspace 路径匹配与 system prompt 注入的行为不变。
 
 **4.0.0 起** init 与 fix 合并为 `extend`（`/init`、`/fix`、`/feat` 共用一个开关）；旧的 `dsh-hiss-plugins-init` / `-fix` 行与 `./init` / `./fix` 导出子路径已移除。升级前若在 Plugins 页关过 init 或 fix，profile 的 `cordis.patch.yml` 里会留下指向旧行的 `{ id: dsh-hiss-plugins-init|dsh-hiss-plugins-fix, disabled: … }` 覆盖：删掉它（否则启动时有一条 `patch: entry … not found` 警告），三条命令会随 `dsh-hiss-plugins-extend` 回到开启；若仍要保持关闭，改为关掉 `dsh-hiss-plugins-extend`。
 
@@ -55,7 +57,7 @@ dsh plugin --profile web remove dsh-hiss-plugins
 
 ## 管理标签（浏览器半）
 
-Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签，列出上面六条功能行与它们的开关。Settings 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置。浏览器半还注册左侧边栏的 **“全局设定”** global panel，以及 workspace 菜单里的 **“项目设定”** 动作与弹窗。
+Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签，列出上面六条功能行与它们的开关。Settings 页里另有 `dsh-hiss-plugins` 一节，编辑载体行的两个自动初始化设置与插件自持的全局/项目规则（项目规则用 workspace 下拉选择）；这一节也出现在本包的插件详情页。
 
 - 浏览器半是 **`lib/client.js`** —— 手写的 lazy-CJS bundle，没有构建步骤：`window.__ModuleLoader__.load({ id: "dsh-hiss-plugins", factory })` 只注册工厂，模块体（slot 注册、locale 字典）在首次被 require 时执行。`id` 必须逐字等于包名（客户端图里的行 id 就是包名）。
 - `package.json` 里 `dsh.client.platform = "web"`、`exports["./client"]` 指向 `lib/client.js`；客户端模块系统按 Loader 行扫描，**只有本包有行挂载，这个文件才会被送进浏览器**。
@@ -307,7 +309,7 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 - **自动初始化 OpenSpec**：新会话打开的项目没有 `openspec/` 时，后台执行 `openspec init --tools dsh --no-animation --scope project`（写入 `openspec/` 与 `.agents/skills/`）。
 - **自动初始化 CodeGraph**：项目没有 `.codegraph/` 时，后台执行 `codegraph init -y` 构建索引（可能耗时）。
 
-行为：两个开关默认都关；每个项目每个进程只尝试一次；在 `agent/created` 里只做计划，命令在后台跑，**不阻塞会话创建**；用会话自己的沙箱策略执行（只读会话直接跳过），失败只写日志。设置页是浏览器半注册的 `settings.section`（Settings 页里的 `dsh-hiss-plugins` 一节，也出现在本包的 bundle 页），读写走同源 `POST /hiss-plugins/settings`；宿主侧在 `lib/setup/`，纯逻辑（`settings.js`、`plan.js`、`actions.js`、`rules.js`）可离线测试。
+行为：两个开关默认都关；每个项目每个进程只尝试一次；在 `agent/created` 里只做计划，命令在后台跑，**不阻塞会话创建**；用会话自己的沙箱策略执行（只读会话直接跳过），失败只写日志。设置页是浏览器半注册的 `settings.section`（Settings 页里的 `dsh-hiss-plugins` 一节，也出现在本包的插件详情页），读写走同源 `POST /hiss-plugins/settings`；宿主侧在 `lib/setup/`，纯逻辑（`settings.js`、`plan.js`、`actions.js`、`rules.js`）可离线测试。
 
 前置要求：Web 服务器（没有 `webServer` 时设置页不可用，自动初始化照常）；`openspec` / `codegraph` 各自要求 CLI 在宿主 PATH 上（设置不会替你安装）。
 
@@ -315,8 +317,9 @@ Plugins 页（侧边栏 **插件**）里多出一个 `dsh-hiss-plugins` 标签�
 
 规则由插件自己保存，不读写 `AGENTS.md`：
 
-- **全局设定**：左侧边栏新增的 global panel（`main` + `sidebar.panellist`），编辑一条全局规则。
-- **项目设定**：workspace 右键/省略号菜单里的 `项目设定` 项，打开 `shell.overlay` 弹窗，编辑该 workspace 的项目规则。
+- **入口**：Settings 页 → `dsh-hiss-plugins`（本包的 `settings.section`，Plugins 页的载体行详情也渲染同一节）。同一页里有“全局设定”和“项目设定”两个编辑器。
+- **项目设定**：先用下拉框选择一个已注册 workspace（默认第一个），再编辑该 workspace 的项目规则；没有已注册 workspace 时显示空状态，不提供项目编辑器。
+- **路由**：同一 `POST /hiss-plugins/settings` 路由的 `read-rules` / `write-rules` / `list-workspaces`；`list-workspaces` 从宿主的 `workspaceRegistry.list()` 返回 `{ id, title, path }`，客户端不传任意路径。
 - **存储**：`~/.dsh/hiss-rules.json`，`{ "global": "...", "projects": { "<canonical workspace path>": "..." } }`；原子写；单条规则上限 1 MiB。
 - **注入**：`hiss-rules:global`（order 6）与 `hiss-rules:project`（order 7），`interpolate: false`。project 文本按 session 的 `header.cwd` 匹配最长 workspace 路径。
 - **生效**：store 常驻内存，路由保存后下一次 prompt assembly 读到新文本；不需要重启。
@@ -335,15 +338,15 @@ pnpm test      # 在包目录内也可：node --test-isolation=none --test
 package.json          七条行的 bundle 声明（dsh.bundle.patch）+ 浏览器半声明（dsh.client）+ exports/files
 cordis.patch.yml      七条顶层行（载体 + 六个功能）
 lib/index.js          载体行：挂 setup（规则 store/prompt、设置路由、自动初始化）
-lib/client.js         浏览器半：Plugins 页管理标签、Settings 页、全局设定 panel、项目设定弹窗（手写 lazy-CJS，无构建步骤）
+lib/client.js         浏览器半：Plugins 页管理标签、Settings 页（自动初始化 + 全局/项目规则与 workspace 选择器）、/mcp 弹窗（手写 lazy-CJS，无构建步骤）
 lib/project-mcp/      lib/config.js 纯逻辑（无宿主依赖）+ lib/index.js 接线
 lib/gitbash/          lib/resolve.js 纯逻辑 + lib/gitbash-executor.js 执行器 + lib/index.js 组合根
 lib/superpowers/      常驻引导提示词段（只注册 systemPrompt 段，不导入宿主包）
 lib/ponytail/         lib/mode.js 纯逻辑（等级解析与默认值）+ lib/index.js 提示词段与 /ponytail 命令
 lib/extend/           lib/*-prompt.js 纯逻辑（/init、/fix、/feat 指令正文）+ lib/index.js 命令接缝
 lib/openspec/         lib/detect.js 纯逻辑（PATH/PATHEXT 查找）+ lib/prompt.js 纯逻辑（引导与指令正文）+ lib/index.js 命令接缝
-lib/setup/            lib/rules.js 纯逻辑（规则 store、路径匹配、prompt 文本与分发）+ lib/settings.js 纯逻辑（开关文档）+ lib/plan.js 纯逻辑（项目根与初始化计划）+ lib/actions.js 纯逻辑（设置路由分发）+ lib/index.js 接线（规则 prompt/路由、设置路由 + 自动初始化）
-locale/*.json         管理标签与设置页的文案字典
+lib/setup/            lib/rules.js 纯逻辑（规则 store、路径匹配、prompt 文本、分发与 workspace 列表）+ lib/settings.js 纯逻辑（开关文档）+ lib/plan.js 纯逻辑（项目根与初始化计划）+ lib/actions.js 纯逻辑（设置路由分发）+ lib/index.js 接线（规则 prompt/路由、设置路由 + 自动初始化）
+locale/*.json         管理标签、设置页与规则编辑器的文案字典
 test/                 node:test：<feature>/ 六个目录 + setup/（含 rules）+ manifest / patch / client 三个契约测试
 ```
 
@@ -352,8 +355,8 @@ test/                 node:test：<feature>/ 六个目录 + setup/（含 rules�
 ## 发布（给维护者）
 
 ```powershell
-git tag dsh-hiss-plugins@4.1.0        # 必须与本目录 package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@4.1.0
+git tag dsh-hiss-plugins@4.2.0        # 必须与本目录 package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@4.2.0
 ```
 
 CI（`.github/workflows/publish.yml`，Windows runner）解析 tag、跑全量测试，再用 **npm trusted publishing（OIDC，无需任何 token）** 发布；包内 `prepublishOnly` 会再跑一次 `npm test`。手工发布：`npm publish`（`publishConfig.access` 已设为 public），发版前先 `node ../scripts/smoke-profile.mjs` 走一遍真实安装 + 真启动。发布新版本前记得递增 `package.json` 的 `version`。

@@ -268,3 +268,19 @@ export async function dispatchRules(body, deps) {
 	}
 	return { ok: true, value: viewOf(scope, next, deps.storePath, workspace) };
 }
+
+/**
+ * The registered workspaces the project editor can target, in registry order.
+ * A profile without a workspace registry answers an empty list so the page still loads.
+ * @param {object} deps - the route dependencies.
+ * @returns {{ id: string, title: string, path: string }[]} one row per registered workspace.
+ */
+export function workspaceList(deps) {
+	const registry = deps?.workspaceRegistry?.();
+	if (registry === undefined || typeof registry.list !== "function") return [];
+	return registry.list().map((workspace) => ({
+		id: String(workspace.id),
+		title: String(workspace.title ?? ""),
+		path: String(workspace.path),
+	}));
+}

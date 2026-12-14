@@ -308,3 +308,21 @@ test("an unknown workspace is refused without touching the store", async () => {
 	assert.equal(JSON.parse(response.out.body).error.code, "workspace-not-found");
 	assert.deepEqual(readRulesSync(rulesFile), { global: "", projects: {} });
 });
+
+test("the settings route lists the registered workspaces", async () => {
+	const root = resolve("/repo");
+	const { calls, ctx } = makeContext({
+		workspaceRegistry: {
+			get() { return undefined; },
+			list() { return [{ id: "w1", title: "Repo", path: root }]; },
+		},
+	});
+	applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json"), rulesPath: join(workspace(), "rules.json") });
+	const response = fakeResponse();
+	await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "list-workspaces" })), response);
+	assert.equal(response.out.status, 200);
+	assert.deepEqual(JSON.parse(response.out.body), {
+		ok: true,
+		value: { workspaces: [{ id: "w1", title: "Repo", path: root }] },
+	});
+});

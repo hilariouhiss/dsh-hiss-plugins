@@ -1,7 +1,7 @@
 {
 	"meta": {
 		"title": "dsh-hiss-plugins",
-		"description": "One DeepSeek Harness bundle carrying six switchable plugins — project-mcp, git-bash, superpowers, ponytail, extension commands and OpenSpec — managed from a tab in the Plugins page, with two automatic-initialization switches in Settings and plugin-owned global/project rules injected through the system prompt."
+		"description": "One DeepSeek Harness bundle carrying six switchable plugins — project-mcp, git-bash, superpowers, ponytail, extension commands and OpenSpec — managed from a tab in the Plugins page, with two automatic-initialization switches and plugin-owned global/project rule editors in Settings, injected through the system prompt."
 	},
 	"loading": "Reading plugins…",
 	"error": "Plugins are unavailable: {error}",
@@ -64,11 +64,9 @@
 	"mcpCollapse": "Collapse",
 	"mcpExpandAria": "Expand the tools of {name}",
 	"mcpCollapseAria": "Collapse the tools of {name}",
-	"globalSettingsLabel": "Global settings",
 	"globalSettingsHeading": "Global settings",
 	"globalRulesTitle": "Global rules",
 	"globalRulesIntro": "These rules are injected into every session's system prompt. They live in the plugin's rules file, not in AGENTS.md.",
-	"projectSettingsMenu": "Project settings",
 	"projectSettingsHeading": "Project settings",
 	"projectRulesTitle": "Project rules",
 	"projectRulesIntro": "These rules are injected only into sessions in this project. They live in the plugin's rules file, not in AGENTS.md.",
@@ -81,7 +79,8 @@
 	"rulesSaveFailed": "Saving rules failed: {error}",
 	"rulesSaved": "Saved.",
 	"rulesPlaceholder": "Write Markdown rules…",
-	"rulesClose": "Close",
+	"rulesWorkspaceLabel": "Workspace",
+	"rulesWorkspaceEmpty": "No registered workspaces; project rules are unavailable.",
 	"rulesGlobalSaveAria": "Save global rules",
 	"rulesProjectSaveAria": "Save project rules"
 }

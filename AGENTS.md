@@ -16,7 +16,7 @@
 
 | 路径 | 提供 |
 |---|---|
-| `dsh-hiss-plugins/` | 唯一的包（v4.1.0）：六个功能 + Plugins 页里的管理标签 + Settings 页里的两个自动初始化设置 + 插件自持的全局/项目规则与 system prompt 注入 |
+| `dsh-hiss-plugins/` | 唯一的包（v4.2.0）：六个功能 + Plugins 页里的管理标签 + Settings 页里的两个自动初始化设置 + 插件自持的全局/项目规则编辑器与 system prompt 注入 |
 | `dsh-hiss-plugins/lib/index.js` | 载体行：让浏览器半被送出，并挂 `setup`（规则 store/prompt + 设置路由 + 自动初始化） |
 | `dsh-hiss-plugins/lib/project-mcp/` | 读会话项目根的 `.mcp.json`，挂进该 agent 自己的 scope（按会话隔离、子 agent 继承）；`config.js` 定位/解析/映射/原子写、`state.js` 按工作区的开关状态、`view.js` 弹窗数据（工具归属）、`actions.js` 弹窗动作分发、`status.js` 是 `/mcp` 文本报告；`index.js` 注册宿主 `/mcp` 命令、按工作区用 `tools.restrict` 屏蔽工具、并提供 `/hiss-mcp/action` 同源 POST 路由给浏览器半的弹窗 |
 | `dsh-hiss-plugins/lib/gitbash/` | Windows 上接入 Git Bash：行自带 realm 隔离，同一 realm 内提供 `ctx.shell` 与宿主 `bash` 工具 |
@@ -24,12 +24,12 @@
 | `dsh-hiss-plugins/lib/ponytail/` | ponytail 采纳提示段 + 宿主 `/ponytail` 等级命令；`lib/ponytail/mode.js` 管等级语法、默认值解析与按 agent 的等级表 |
 | `dsh-hiss-plugins/lib/extend/` | 宿主扩展命令（一个开关）：`init-prompt.js` / `fix-prompt.js` / `feat-prompt.js` 是指令正文（纯逻辑），`index.js` 把三条指令作为非 user 来源的上下文消息经 `agent.followup` 交给模型；`/init` 读项目写 `AGENTS.md`，`/fix` 先查根因、确认后修，`/feat` 先出方案、确认后实现 |
 | `dsh-hiss-plugins/lib/openspec/` | openspec 功能行：`detect.js` 纯逻辑（PATH/PATHEXT 查宿主 CLI）、`prompt.js` 纯逻辑（引导段与 `/openspec` 指令正文）、`index.js` 注册提示段与命令；不 spawn 进程、不安装 |
-| `dsh-hiss-plugins/lib/setup/` | 载体行的规则、设置与自动初始化：`rules.js` 纯逻辑（`~/.dsh/hiss-rules.json`、workspace 路径匹配、section 文本与分发）、`settings.js` 纯逻辑（`~/.dsh/hiss-plugins.json`）、`plan.js` 纯逻辑（项目根 + 初始化计划）、`actions.js` 纯逻辑（设置路由分发），`index.js` 注册 `hiss-rules:global`/`hiss-rules:project` 段、扩展 `/hiss-plugins/settings` 路由并在 `agent/created` 后台跑 `openspec init` / `codegraph init -y` |
-| `dsh-hiss-plugins/lib/client.js` | 浏览器半（手写 lazy-CJS）：Plugins 页管理标签、Settings 页的 `settings.section` 自动初始化页、左侧边栏“全局设定”global panel（`main` + `sidebar.panellist`）、workspace 菜单“项目设定”与 `shell.overlay` 弹窗、`/mcp` 的 chat 节点投影、裸 `/mcp` 的 MCP 管理弹窗（`commandUi.decorate` + `shell.overlay` 的 `mcp.dialog`） |
-| `dsh-hiss-plugins/locale/` | 管理标签、设置页、全局设定与项目设定的中 / 英文字典；`meta` 是 Plugins 页显示的包信息 |
+| `dsh-hiss-plugins/lib/setup/` | 载体行的规则、设置与自动初始化：`rules.js` 纯逻辑（`~/.dsh/hiss-rules.json`、workspace 路径匹配、section 文本、分发与 workspace 列表）、`settings.js` 纯逻辑（`~/.dsh/hiss-plugins.json`）、`plan.js` 纯逻辑（项目根 + 初始化计划）、`actions.js` 纯逻辑（设置路由分发），`index.js` 注册 `hiss-rules:global`/`hiss-rules:project` 段、扩展 `/hiss-plugins/settings` 路由并在 `agent/created` 后台跑 `openspec init` / `codegraph init -y` |
+| `dsh-hiss-plugins/lib/client.js` | 浏览器半（手写 lazy-CJS）：Plugins 页管理标签、Settings 页的 `settings.section` 页（自动初始化 + 全局/项目规则编辑器，项目规则带 workspace 下拉）、`/mcp` 的 chat 节点投影、裸 `/mcp` 的 MCP 管理弹窗（`commandUi.decorate` + `shell.overlay` 的 `mcp.dialog`） |
+| `dsh-hiss-plugins/locale/` | 管理标签、设置页与规则编辑器的中 / 英文字典；`meta` 是 Plugins 页显示的包信息 |
 | `dsh-hiss-plugins/test/` | node:test 单测：六个 `<feature>/` 目录 + `setup/` + `manifest.test.js` + `patch.test.js` + `client.test.js` |
 
-功能与宿主 peer 的对应：`project-mcp` → `dsh-mcp-client`（`/mcp` 另用 `commands` / `tools` 两个 ctx 服务，经 `ctx.inject` 注册：缺服务只丢命令，不影响挂载）；`gitbash` → `dsh-bash-sandbox` + `dsh-tool-bash`；注意 project-mcp 另用**可选**的 `webServer`（经 `ctx.inject`；缺它只丢 `/mcp` 弹窗，MCP 挂载与文本命令照常）；`ponytail` → `dsh-llm` + `dsh-skill`（`createUserMessage` 与 `renderSkillContent`）；`extend` → `dsh-llm`（`createUserMessage`），另用 `commands` 服务；其中 `/init` 另用**可选**的 `workingDirectory`（经 `ctx.inject`，缺它只丢 `/init`，`/fix` 与 `/feat` 照常）；`openspec` → `dsh-llm`（`createUserMessage`），另用 `commands` / `systemPrompt` 两个 ctx 服务；`setup` 不导入宿主包，用 `systemPrompt`（可选，规则段）、`webServer`（可选，设置/规则路由）、`agents`/`shell`/`sandboxPolicy`（可选，自动初始化）与 `workspaceRegistry`（可选，项目规则路径）这些 ctx 服务；`superpowers` 只用 ctx 服务、不导入宿主包。这五个 `@deepseek-ai/*` 都是**宿主提供的 peer**，见 §3.4。
+功能与宿主 peer 的对应：`project-mcp` → `dsh-mcp-client`（`/mcp` 另用 `commands` / `tools` 两个 ctx 服务，经 `ctx.inject` 注册：缺服务只丢命令，不影响挂载）；`gitbash` → `dsh-bash-sandbox` + `dsh-tool-bash`；注意 project-mcp 另用**可选**的 `webServer`（经 `ctx.inject`；缺它只丢 `/mcp` 弹窗，MCP 挂载与文本命令照常）；`ponytail` → `dsh-llm` + `dsh-skill`（`createUserMessage` 与 `renderSkillContent`）；`extend` → `dsh-llm`（`createUserMessage`），另用 `commands` 服务；其中 `/init` 另用**可选**的 `workingDirectory`（经 `ctx.inject`，缺它只丢 `/init`，`/fix` 与 `/feat` 照常）；`openspec` → `dsh-llm`（`createUserMessage`），另用 `commands` / `systemPrompt` 两个 ctx 服务；`setup` 不导入宿主包，用 `systemPrompt`（可选，规则段）、`webServer`（可选，设置/规则路由）、`agents`/`shell`/`sandboxPolicy`（可选，自动初始化）与 `workspaceRegistry`（可选，项目规则路径与 workspace 列表）这些 ctx 服务；`superpowers` 只用 ctx 服务、不导入宿主包。这五个 `@deepseek-ai/*` 都是**宿主提供的 peer**，见 §3.4。
 
 > 历史：原有六块功能各自是一个独立发布的 bundle 包（superpowers 与 ponytail 那两个技能包在合并前先被删掉，现在以功能行的形式回到同一个包里；每个旧包各有自己的 `package.json`、`cordis.patch.yml`、`test/manifest.test.js` 和发布 tag）。openspec 技能也曾在独立包里逐字内置、后来整包删除；4.1.0 起以“用宿主 CLI、不内置技能”的轻量功能行回来。现在只有上面的一个包、一条发布线；旧包名、旧目录名不要再出现在代码或文档里。
 
@@ -67,8 +67,8 @@ profile 的每个 bundle 各贡献一层 patch，本包的 `cordis.patch.yml` �
 - `exports.inject` 写的是**浏览器侧服务名**（`slots`、`locale`、`remote`、`remote.<命名空间>`、`uiConversation`），少列一个 → 该浏览器插件静默不激活。它与 `dsh.client.inject`（包名）不是一回事。
 - 远程调用走 `ctx.remote.<命名空间>.<方法>`，命名空间就是 host 侧服务名。管理标签用 `await ctx.remote.pluginManager.listPlugins()` 取行、`await ctx.remote.pluginManager.setPluginEnabled(entryId, enabled)` 写开关。
 - 标签注册进 Plugins 页（`dsh-client-ui-plugin-manager`）声明的 `plugins.tab` list slot：`ctx.slots.inject("plugins.tab", () => ctx.slots.register({ name: "plugins.tab", id, order, label, locale }, 渲染函数))`，条目按 `order` 排在该页自己的「已安装」标签之后。
-- 浏览器半还注册 **`settings.section`**（Settings 页的 `dsh-hiss-plugins` 一节，plugin-manager 的 bundle 页也会渲染）：页面用注入的 `load`/`save` 调同源 `POST /hiss-plugins/settings`（载体行的 `webServer` 可选路由），读写 `~/.dsh/hiss-plugins.json` 的两个自动初始化开关。
-- 浏览器半还注册 **全局设定 global panel**（`main` keyed panel + `sidebar.panellist` 行，同一个 id）和 **项目设定**（`contextMenus` 的 `workspace` target + `shell.overlay` 弹窗）；两者用同一路由的 `read-rules`/`write-rules` 动作读写 `~/.dsh/hiss-rules.json`。宿主侧 `lib/setup/rules.js` 提供 store、workspace 路径匹配、section 文本与分发；`lib/setup/index.js` 注册 `hiss-rules:global`（order 6）/`hiss-rules:project`（order 7），`interpolate: false`，按 session `header.cwd` 匹配最长 workspace 路径。
+- 浏览器半还注册 **`settings.section`**（Settings 页的 `dsh-hiss-plugins` 一节，plugin-manager 的 bundle 页也会渲染）：页面用注入的 `load`/`save` 调同源 `POST /hiss-plugins/settings`（载体行的 `webServer` 可选路由），读写 `~/.dsh/hiss-plugins.json` 的两个自动初始化开关、`~/.dsh/hiss-rules.json` 的全局/项目规则，并用新的 `list-workspaces` 动作列出已注册 workspace 供项目规则选择。
+- 浏览器半在同一个 `settings.section` 页面里提供 **全局/项目规则编辑器**（项目规则用 workspace 下拉选择）；页面用同一路由的 `read-rules`/`write-rules`/`list-workspaces` 动作读写 `~/.dsh/hiss-rules.json`。宿主侧 `lib/setup/rules.js` 提供 store、workspace 路径匹配、section 文本、分发与 workspace 列表；`lib/setup/index.js` 注册 `hiss-rules:global`（order 6）/`hiss-rules:project`（order 7），`interpolate: false`，按 session `header.cwd` 匹配最长 workspace 路径。
 - 浏览器半用 **`ctx.commandUi.decorate({ name: "mcp", ui: { kind: "action", run } })`** 接管**不带参数**的 `/mcp`：吃掉 token、不发消息，打开 `shell.overlay` 里的 `mcp.dialog`（`POST /hiss-mcp/action` 读写状态）。`commandUi` 走可选 `ctx.inject`：宿主没有这个服务时只有弹窗消失，Plugins 标签不受影响；`package.json` 的 `dsh.client.inject` 因此要列 `@deepseek-ai/dsh-client-ui-commands`。弹窗左右两栏（全局 / 当前工作区），服务器默认折叠，两种服务器都有整台开关（全局写 mcp-manager 的 `enabled`，工作区即时挂载/卸载），`promote` 后同名服务器同时出现在全局栏；开关按工作区记在 `~/.dsh/hiss-mcp.json`，工具屏蔽用 `agent.ctx.tools.restrict({deny})`（只对全局层工具有效）。
 - 浏览器半还注册一个 **Conversation 投影**：`ctx.uiConversation.events.register(...)` 把宿主 `/mcp` 的 `command/run` 投影成 chat 节点 `hiss-mcp-command`，并在 `conversation.chat.node` 注册它的零尺寸渲染器。原因是 DSH 在会话**还没有 turn** 时把整段对话当 blank 隐藏（chat 视图的 `isActive` 只认非 `command` 节点，只有 `turn/start` 清 `sessionListMetadata.blank`），只写 command 事件的命令在新会话里会“看不见”——`/goal` 用同一招。报告本身仍由通用 command 卡片渲染。
 - 开关的落地：host 把 `{ id, disabled }` 覆盖写进 **profile 自己的** `cordis.patch.yml`（保留注释、原子写，`mode 0600`）。带 HMR 的 profile 立即重算并返回 `applied`；没有 HMR 时接口返回 `application: "restart-required"`（`restartReason: "no-hmr"`），重启 dsh 生效。`readOnlyReason`（`unaddressable` / `management-required`）表示该行没有开关。
@@ -127,13 +127,13 @@ profile 的每个 bundle 各贡献一层 patch，本包的 `cordis.patch.yml` �
 推一个 `dsh-hiss-plugins@<版本>` tag 即可（CI 见 [`.github/workflows/publish.yml`](.github/workflows/publish.yml)）：
 
 ```powershell
-git tag dsh-hiss-plugins@4.1.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
-git push origin dsh-hiss-plugins@4.1.0
+git tag dsh-hiss-plugins@4.2.0        # 必须与 dsh-hiss-plugins/package.json 的 version 逐字一致
+git push origin dsh-hiss-plugins@4.2.0
 ```
 
 - 工作流在 **Windows runner** 上跑（git-bash 只在 Windows 上解析得出来，测试固件也按 Windows 路径语义断言；ubuntu 上这些断言不可能通过），CI 固定 pnpm 12.3.4 / Node 24：解析 tag → `pnpm install --frozen-lockfile` → `pnpm test` → registry 上没有该版本时，在 tag 指向的目录里 `npm publish`（**npm trusted publishing / OIDC，无需任何 token/secret**；包内 `prepublishOnly` 还会再跑一次该包自己的测试）。已发布的版本会跳过发布（幂等）。
 - tag 已存在但需要重跑：`gh workflow run publish.yml --ref <tag>`（`workflow_dispatch`）。
-- tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@4.1.0`）。
+- tag 名里没有的包不会被发布；tag 与 manifest 不一致、或目录不存在时，工作流在发布前就失败（可先本地验一遍：`node scripts/resolve-tag.mjs dsh-hiss-plugins@4.2.0`）。
 - **首次使用前**，在 npmjs.com 上为 `dsh-hiss-plugins` 配置一次 trusted publisher：Package → Settings → Trusted Publisher → GitHub Actions，填组织 `hilariouhiss`、仓库 `dsh-hiss-plugins`、workflow 文件名 `publish.yml`。配好之后 CI 不再需要 `NPM_TOKEN`。
 - 手工发布（不走 CI，需先 `npm login`）：`pnpm run publish:dsh-hiss-plugins`。
 

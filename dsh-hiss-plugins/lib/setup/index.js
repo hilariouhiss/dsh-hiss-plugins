@@ -2,7 +2,7 @@ import { homedir } from "node:os";
 import { dispatch } from "./actions.js";
 import { planInits } from "./plan.js";
 import { readSettings, settingsPath, writeSettings } from "./settings.js";
-import { applyRulesPrompt, dispatchRules, readRulesSync, rulesPath, writeRules } from "./rules.js";
+import { applyRulesPrompt, dispatchRules, readRulesSync, rulesPath, workspaceList, writeRules } from "./rules.js";
 
 /**
  * Bundle-level setup: the plugin-owned rules store and system-prompt sections,
@@ -102,7 +102,9 @@ async function serveSettings(path, request, response, rules) {
 	}
 	let answer;
 	try {
-		if (body?.action === "read-rules" || body?.action === "write-rules") {
+		if (body?.action === "list-workspaces") {
+			answer = { ok: true, value: { workspaces: workspaceList(rules) } };
+		} else if (body?.action === "read-rules" || body?.action === "write-rules") {
 			if (rules === undefined) {
 				respond(response, 500, { ok: false, error: { code: "rules-unavailable", message: "this profile has no rules store" } });
 				return;
