@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v6.1.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
 
 ## 五条顶层行、四个功能开关
 

@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.1.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
+DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.0.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
 
 | 功能 | 行 id | 说明 |
 |---|---|---|
@@ -14,7 +14,7 @@ DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.
 ## 安装与升级
 
 ```powershell
-dsh plugin --profile web add dsh-hiss-plugins@6.1.0
+dsh plugin --profile web add dsh-hiss-plugins@6.0.0
 # 或从 checkout：dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v6.1.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
+> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v6.0.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
 
 ## 检查
 
