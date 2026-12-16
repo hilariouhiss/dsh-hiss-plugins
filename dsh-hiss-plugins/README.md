@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v6.1.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v5.1.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
 
 ## 五条顶层行、四个功能开关
 
@@ -14,7 +14,7 @@
 | `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | ponytail 提示段与 `/ponytail` 等级命令 |
 | `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | `/init`、`/fix`、`/feat`、`/review`、`/simplify` |
 
-6.0.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为 `dsh-hiss-plugins-workflow`，移除 `./superpowers`、`./openspec` 导出。旧 profile 覆盖已找不到目标行：升级后应删除这两条覆盖；原先关闭任一旧行的用户应关闭新的 workflow 开关（默认开启）。旧开关状态不自动迁移。
+v5.1.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为 `dsh-hiss-plugins-workflow`，移除 `./superpowers`、`./openspec` 导出。旧 profile 覆盖已找不到目标行：升级后应删除这两条覆盖；原先关闭任一旧行的用户应关闭新的 workflow 开关（默认开启）。旧开关状态不自动迁移。
 
 ## workflow：按任务复杂度选择流程
 

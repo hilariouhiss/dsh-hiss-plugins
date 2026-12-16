@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v6.1.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
+> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v5.1.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
 
 ## 检查
 
@@ -38,7 +38,7 @@
 | `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | 开 |
 | `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | 开 |
 
-6.0.0 已删旧行 `dsh-hiss-plugins-superpowers`、`dsh-hiss-plugins-openspec` 及导出 `./superpowers`、`./openspec`。不要恢复：用户状态合并不了，升级说明要求删除旧覆盖并手动关闭新 workflow（默认开）。旧产物不自动迁移/删除。
+v5.1.0 已删旧行 `dsh-hiss-plugins-superpowers`、`dsh-hiss-plugins-openspec` 及导出 `./superpowers`、`./openspec`。不要恢复：用户状态合并不了，升级说明要求删除旧覆盖并手动关闭新 workflow（默认开）。旧产物不自动迁移/删除。
 
 ### 不变量
 
@@ -88,6 +88,7 @@
 
 ## 发布
 
+- 版本策略：大变动只升次版本号（`5.1.0 → 5.2.0`，依次递增，不因大变动跳到 `6.0.0`）；修复和小改动升补丁号。减缓版本号增长，发布前同步 README、测试与 `package.json`。
 - 版本由 `dsh-hiss-plugins/package.json` 决定；tag 必须逐字匹配，CI 在 Windows 跑测试后 npm trusted publishing。
 - 提交用 Conventional Commits（英文）。
 - 发布前运行离线全量测试、`pnpm check:upstream` 与真实 `pnpm smoke`；未验证的事项如实说明。

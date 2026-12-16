@@ -1,6 +1,6 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "6.1.0",
+	"version": "5.1.0",
 	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying four independently switchable plugins (git-bash, unified workflow, ponytail, extension commands), with a bundled pinned OpenSpec CLI and adaptive engineering workflow, a management tab, automatic-initialization settings and plugin-owned rules.",
 	"keywords": [
 		"dsh",

@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.1.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
+DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v5.1.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
 
 | 功能 | 行 id | 说明 |
 |---|---|---|
@@ -9,12 +9,12 @@ DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.
 | ponytail | `dsh-hiss-plugins-ponytail` | ponytail 采纳提示与 `/ponytail` 级别切换 |
 | extend | `dsh-hiss-plugins-extend` | `/init`、`/fix`、`/feat`、`/review`、`/simplify`；workflow 同时开启时 `/fix`、`/feat` 联动统一工作流，关闭时退回独立提示 |
 
-6.0.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为顶层 `dsh-hiss-plugins-workflow`。旧 profile 的两条覆盖成为孤儿，升级时删除；原先关闭任一旧功能的用户应关闭新的 workflow 开关（默认开）。行 ID 与导出变更见包内 README。
+v5.1.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为顶层 `dsh-hiss-plugins-workflow`。旧 profile 的两条覆盖成为孤儿，升级时删除；原先关闭任一旧功能的用户应关闭新的 workflow 开关（默认开）。行 ID 与导出变更见包内 README。
 
 ## 安装与升级
 
 ```powershell
-dsh plugin --profile web add dsh-hiss-plugins@6.1.0
+dsh plugin --profile web add dsh-hiss-plugins@5.1.0
 # 或从 checkout：dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
