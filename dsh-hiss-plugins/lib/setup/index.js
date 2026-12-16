@@ -7,6 +7,7 @@ import { planInits } from "./plan.js";
 import { createQueue } from "./queue.js";
 import { readSettings, settingsPath, writeSettings } from "./settings.js";
 import { applyRulesPrompt, dispatchRules, messageOf, readRulesSync, rulesPath, workspaceList, writeRules } from "./rules.js";
+import { currentWorkflowLink } from "../workflow/link.js";
 
 /**
  * Bundle-level setup: the plugin-owned rules store and system-prompt sections,
@@ -39,6 +40,7 @@ const INIT_TIMEOUT_MS = 10 * 60 * 1000;
  * @param {string} [options.settingsPath] - the settings document to read and write.
  * @param {string} [options.rulesPath] - the rules store to read and write.
  * @param {Function} [options.writeRules] - the rules writer, replaced by tests to hold a save in flight.
+ * @param {() => boolean} [options.workflowActive] - whether the workflow row is active; defaults to the live link.
  */
 export function applySetup(ctx, options = {}) {
 	const path = options.settingsPath ?? settingsPath(homedir());
@@ -55,7 +57,7 @@ export function applySetup(ctx, options = {}) {
 		},
 		workspaceRegistry: () => serviceOf(ctx, "workspaceRegistry"),
 	}, createQueue());
-	registerAutoInit(ctx, path);
+	registerAutoInit(ctx, path, options.workflowActive);
 }
 
 /** A host service when this profile has one, without requiring it. */
@@ -177,7 +179,8 @@ async function runInit(autoCtx, agent, plan, controllers, policy, release) {
 }
 
 /** Run one project's initializations in the background when a session opens. */
-function registerAutoInit(ctx, path) {
+function registerAutoInit(ctx, path, isWorkflowActive) {
+	const workflowActive = isWorkflowActive ?? (() => currentWorkflowLink() !== undefined);
 	if (typeof ctx.inject !== "function") return;
 	ctx.inject(["agents", "shell", "sandboxPolicy"], (autoCtx) => {
 		const started = new Set();
@@ -193,6 +196,9 @@ function registerAutoInit(ctx, path) {
 				try {
 					const settings = await readSettings(path);
 					for (const plan of planInits({ cwd, settings })) {
+						// OpenSpec initialization belongs to the workflow switch: when that row is
+						// absent, the carrier still handles CodeGraph but never starts OpenSpec.
+						if (plan.key === "openspec" && !workflowActive()) continue;
 						let policy;
 						try {
 							policy = autoCtx.sandboxPolicy.resolve({ session: agent.session });

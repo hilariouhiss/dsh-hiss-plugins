@@ -21,8 +21,8 @@ const HOST_PROVIDED = [
 /** The runtime generation this bundle is built and tested against. */
 const RUNTIME_GENERATION = "0.3.0-rc.1";
 
-/** The five features, each exported as a subpath and mounted by the bundle patch. */
-const FEATURES = ["gitbash", "superpowers", "ponytail", "extend", "openspec"];
+/** The four features, each exported as a subpath and mounted by the bundle patch. */
+const FEATURES = ["gitbash", "workflow", "ponytail", "extend"];
 
 test("harness packages are host-provided peers, never bundled dependencies", () => {
 	const dependencies = Object.keys(manifest.dependencies ?? {});
@@ -78,7 +78,7 @@ test("the bundle patch is declared and shipped", () => {
 	// resolves, and the plugin simply never activates.
 	assert.equal(manifest.dsh?.bundle?.patch, "./cordis.patch.yml");
 	assert.ok(existsSync(shipped("cordis.patch.yml")), "the declared patch must exist");
-	for (const entry of ["lib/", "locale/", "cordis.patch.yml", "README.md", "LICENSE"]) {
+	for (const entry of ["lib/", "locale/", "vendor/", "upstream.lock.json", "THIRD_PARTY_NOTICES.md", "cordis.patch.yml", "README.md", "LICENSE"]) {
 		assert.ok(manifest.files.includes(entry), `files must ship ${entry}`);
 	}
 });
@@ -103,6 +103,15 @@ test("every feature subpath is exported and resolves to an existing file", () =>
 test("the retired init and fix subpaths stay removed", () => {
 	assert.equal(manifest.exports?.["./init"], undefined, "the init feature was merged into ./extend");
 	assert.equal(manifest.exports?.["./fix"], undefined, "the fix feature was merged into ./extend");
+});
+
+test("the two old planning rows are replaced by the single workflow export", () => {
+	assert.equal(manifest.version, "6.0.0");
+	assert.equal(manifest.exports?.["./workflow"], "./lib/workflow/index.js");
+	for (const retired of ["superpowers", "openspec"]) {
+		assert.equal(manifest.exports?.[`./${retired}`], undefined);
+		assert.equal(manifest.exports?.[`./${retired}/icon`], undefined);
+	}
 });
 
 test("the retired project-mcp feature and its host dependency stay removed", () => {

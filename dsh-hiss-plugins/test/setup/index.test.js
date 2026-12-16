@@ -129,7 +129,7 @@ function project() {
 
 /** Apply setup with an isolated rules store, so tests never read the real home. */
 function applyWithRules(ctx, options = {}) {
-	return applySetup(ctx, { rulesPath: join(workspace(), "rules.json"), ...options });
+	return applySetup(ctx, { rulesPath: join(workspace(), "rules.json"), workflowActive: () => true, ...options });
 }
 
 /** The agent shape the event carries. */
@@ -193,6 +193,16 @@ test("a missing session directory never starts an initialization", async () => {
 	created.listener({ agent: { session: {} } });
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	assert.equal(calls.specs.length, 0);
+});
+
+test("OpenSpec auto-init is skipped when the workflow row is not active", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: true });
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path, workflowActive: () => false });
+	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
+	await until(() => calls.specs.length > 0);
+	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.codegraph]);
 });
 
 test("an enabled switch initializes a missing artifact once per project", async () => {

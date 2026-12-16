@@ -1,0 +1,171 @@
+/**
+ * Command Reference Utilities
+ *
+ * Utilities for transforming command references to tool-specific formats.
+ */
+// Value import of a pure, dependency-free helper: invocation.ts imports only
+// `path` and a type, so this does not close the cycle the note above guards.
+import { formatCommandInvocation } from '../core/command-generation/invocation.js';
+/**
+ * Rewrites the canonical `/opsx:<command>` references that command bodies and
+ * skill templates are authored with into the form one tool actually registers
+ * — `/opsx-<command>` for tools that name the command by filename,
+ * `@opsx-<command>` for Amazon Q's prompt library.
+ *
+ * Only known command ids are rewritten, matching how
+ * `transformToSkillReferences` leaves unrecognized references alone, so a
+ * mistyped or invented `/opsx:<something>` is left as written rather than
+ * silently reshaped into a command that does not exist either.
+ *
+ * @param text - The text containing command references
+ * @param invocation - The tool's invocation, from resolveCommandInvocation()
+ * @returns Text with command references spelled the tool's way
+ *
+ * @example
+ * transformCommandInvocations('/opsx:new', { style: 'flat', prefix: '/' }) // '/opsx-new'
+ * transformCommandInvocations('/opsx:new', { style: 'flat', prefix: '@' }) // '@opsx-new'
+ */
+export function transformCommandInvocations(text, invocation) {
+    return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId) => commandId in COMMAND_TO_SKILL_NAME
+        ? formatCommandInvocation(invocation, commandId)
+        : match);
+}
+/**
+ * Maps command short names to their skill names.
+ * Keep in sync with WORKFLOW_TO_SKILL_DIR, which exists in both
+ * src/core/profile-sync-drift.ts (exported) and src/core/init.ts (local copy).
+ */
+const COMMAND_TO_SKILL_NAME = {
+    'explore': 'openspec-explore',
+    'new': 'openspec-new-change',
+    'continue': 'openspec-continue-change',
+    'apply': 'openspec-apply-change',
+    'update': 'openspec-update-change',
+    'ff': 'openspec-ff-change',
+    'sync': 'openspec-sync-specs',
+    'archive': 'openspec-archive-change',
+    'bulk-archive': 'openspec-bulk-archive-change',
+    'verify': 'openspec-verify-change',
+    'onboard': 'openspec-onboard',
+    'propose': 'openspec-propose',
+    'router': 'openspec',
+};
+/**
+ * Tools whose skill invocation uses a non-default prefix. The default is `/`
+ * (e.g. `/openspec-propose`); Kimi Code invokes skills as `/skill:<name>` and
+ * Codex CLI as `$<name>` — a `/<name>` form Codex does not recognize
+ * (see docs/supported-tools.md).
+ */
+const SKILL_INVOCATION_PREFIX = {
+    kimi: '/skill:',
+    codex: '$',
+};
+/**
+ * Tools with no documented slash invocation for skills: use automatic
+ * matching or natural-language prompts instead. SourceCraft Code Assistant
+ * supports separate command files, but its skills use description matching.
+ * Rovo Dev's `/skills` only manages skills (see docs/supported-tools.md).
+ * Skill references for these tools are spelled as prose ("the openspec-propose
+ * skill") so skills-only delivery does not advertise unregistered commands.
+ */
+const NATURAL_LANGUAGE_SKILL_TOOLS = new Set(['gsd', 'rovodev', 'codeassistant']);
+/**
+ * Whether a tool references skills by natural language rather than a slash
+ * command (see NATURAL_LANGUAGE_SKILL_TOOLS).
+ */
+export function usesNaturalLanguageSkillReferences(toolId) {
+    return NATURAL_LANGUAGE_SKILL_TOOLS.has(toolId);
+}
+function replaceCommandsWithNaturalLanguageSkillReferences(text) {
+    return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId) => {
+        const skillName = COMMAND_TO_SKILL_NAME[commandId];
+        return skillName === undefined ? match : `the ${skillName} skill`;
+    });
+}
+function replaceCommandsWithSkillReferences(text, prefix) {
+    return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId) => {
+        const skillName = COMMAND_TO_SKILL_NAME[commandId];
+        return skillName === undefined ? match : `${prefix}${skillName}`;
+    });
+}
+/**
+ * Keeps Codex's `$<name>` spelling first while making its canonical shared
+ * `.agents` tree usable by agents that invoke the same skills with `/<name>`.
+ */
+export function transformToCodexCompatibleSkillReferences(text) {
+    return text.replace(/\/opsx:([a-z-]+)/g, (match, commandId) => {
+        const skillName = COMMAND_TO_SKILL_NAME[commandId];
+        return skillName === undefined
+            ? match
+            : `$${skillName} (Codex) or /${skillName} (other agents)`;
+    });
+}
+/**
+ * The wording of the one shared copy in `.agents/skills/`, which every tool
+ * reads: `/opsx:<command>` becomes the bare skill name (`openspec-propose`).
+ * Each tool invokes a skill by name in its own syntax (`/`, `$`, `/skill:`, or
+ * by asking), so the name alone is the one form that is right in all of them.
+ */
+export function transformToSharedSkillReferences(text) {
+    return replaceCommandsWithSkillReferences(text, '');
+}
+/**
+ * Transforms command references to skill references using the default `/`
+ * invocation prefix. Converts `/opsx:<command>` patterns to
+ * `/openspec-<skill>` so that generated skills do not reference commands
+ * that were never generated. Used for channels that are not tied to one
+ * tool (e.g. the skills.sh distribution); tool-targeted generation should
+ * go through getSkillReferenceTransformer instead.
+ *
+ * Unknown command references are left unchanged.
+ *
+ * @param text - The text containing command references
+ * @returns Text with command references transformed to skill references
+ *
+ * @example
+ * transformToSkillReferences('/opsx:apply') // returns '/openspec-apply-change'
+ * transformToSkillReferences('Use /opsx:archive next') // returns 'Use /openspec-archive-change next'
+ */
+export function transformToSkillReferences(text) {
+    return replaceCommandsWithSkillReferences(text, '/');
+}
+/**
+ * Returns the skill-reference transformer for a specific tool, honoring the
+ * tool's documented skill invocation syntax (e.g. Kimi Code's
+ * `/skill:openspec-propose`). Tools with no slash surface (e.g. Rovo Dev) get
+ * natural-language references ("the openspec-propose skill"); everything else
+ * falls back to the default `/openspec-*` form.
+ *
+ * @param toolId - The AI tool identifier (e.g. 'kimi', 'vibe', 'rovodev')
+ * @returns A transformer converting `/opsx:*` references to skill invocations
+ */
+export function getSkillReferenceTransformer(toolId) {
+    if (usesNaturalLanguageSkillReferences(toolId)) {
+        return replaceCommandsWithNaturalLanguageSkillReferences;
+    }
+    const prefix = SKILL_INVOCATION_PREFIX[toolId];
+    if (prefix === undefined) {
+        return transformToSkillReferences;
+    }
+    return (text) => replaceCommandsWithSkillReferences(text, prefix);
+}
+/**
+ * Selects the command-reference transformer for a skill generation target.
+ *
+ * OpenSpec 2.0 generates no command files, so every skill refers to the other
+ * workflows as skills, in the spelling the tool invokes skills with (Codex's
+ * `$openspec-*`, a slash name elsewhere). A skill never points at an `/opsx:*`
+ * command that does not exist.
+ *
+ * @param toolId - The AI tool identifier (e.g. 'claude', 'opencode', 'pi')
+ * @param _delivery - The `delivery` setting, which no longer changes anything
+ * @param _capability - The tool's command surface capability, likewise
+ * @param _invocation - How the tool's commands were invoked, likewise
+ * @returns The transformer to pass to generateSkillContent
+ */
+export function getTransformerForTool(toolId, _delivery, _capability, _invocation) {
+    return toolId === 'codex'
+        ? transformToCodexCompatibleSkillReferences
+        : getSkillReferenceTransformer(toolId);
+}
+//# sourceMappingURL=command-references.js.map

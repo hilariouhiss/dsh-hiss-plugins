@@ -1,4 +1,5 @@
 node_modules/
+!dsh-hiss-plugins/vendor/openspec/node_modules/
 .pnpm-store/
 .npm-cache/
 *.tgz

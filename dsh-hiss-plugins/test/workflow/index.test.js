@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { currentWorkflowLink, registerWorkflowLink } from "../../lib/workflow/link.js";
+import { apply, inject, name } from "../../lib/workflow/index.js";
+import { bundledOpenspec } from "../../lib/workflow/openspec-cli.js";
+const portable = (value) => value.replaceAll("\\", "/");
+
+function makeContext() {
+	const calls = { sections: [], skills: [], commands: [], disposers: [], effects: [] };
+	const ctx = {
+		systemPrompt: { section(entry) { calls.sections.push(entry); } },
+		skills: { register(skill) { calls.skills.push(skill); const dispose = () => calls.disposers.push(skill.name); return dispose; } },
+		commands: { register(definition) { calls.commands.push(definition); } },
+		effect(callback) { const dispose = callback(); calls.effects.push(dispose); return dispose; },
+	};
+	return { ctx, calls };
+}
+
+test("the merged row declares commands, skills and systemPrompt", () => {
+	assert.equal(name, "workflow");
+	assert.deepEqual(inject, ["commands", "skills", "systemPrompt"]);
+});
+
+test("one apply registers the sole prompt, bundled OpenSpec command and unified skill pack", () => {
+	const { ctx, calls } = makeContext();
+	apply(ctx);
+	assert.equal(calls.sections.length, 1);
+	assert.equal(calls.sections[0].name, "workflow:adoption");
+	assert.equal(calls.sections[0].order, 5);
+	assert.ok(portable(calls.sections[0].text).includes(portable(bundledOpenspec())));
+	assert.deepEqual(calls.commands.map((entry) => entry.name), ["openspec"]);
+	const names = calls.skills.map((entry) => entry.name);
+	for (const expected of ["hiss-workflow", "using-superpowers", "brainstorming", "writing-plans", "executing-plans", "subagent-driven-development", "test-driven-development", "systematic-debugging", "verification-before-completion", "requesting-code-review", "receiving-code-review", "using-git-worktrees", "finishing-a-development-branch"]) {
+		assert.ok(names.includes(expected), expected);
+	}
+	assert.equal(new Set(names).size, names.length);
+	for (const skill of calls.skills) {
+		assert.match(skill.name, /^[a-z0-9-]+$/u);
+		assert.ok(skill.description.length > 0, skill.name);
+		assert.ok(skill.content.length > 50, skill.name);
+	}
+	assert.ok(currentWorkflowLink(), "the optional extend link is live while the row is applied");
+	assert.equal(calls.effects.length, 1, "the link is owned by a context effect");
+	calls.effects[0]();
+	assert.equal(currentWorkflowLink(), undefined);
+});
+
+test("the /openspec command hands over a full workflow and does not spawn the CLI itself", () => {
+	const { ctx, calls } = makeContext();
+	apply(ctx);
+	try {
+		const sent = [];
+		const result = calls.commands[0].handler({ rawInput: "  add login  ", agent: { followup(message) { sent.push(message); } } });
+		assert.equal(result.kind, "success");
+		assert.equal(sent.length, 1);
+		assert.equal(sent[0].source.kind, "openspec");
+		assert.match(sent[0].content[0].text, /add login/u);
+		assert.ok(portable(sent[0].content[0].text).includes(portable(bundledOpenspec())));
+	} finally {
+		calls.effects[0]();
+	}
+});
+
+test("registerWorkflowLink returns a removable link and prefers the newest live row", () => {
+	const first = registerWorkflowLink({ commandPrompt: () => "first" });
+	const second = registerWorkflowLink({ commandPrompt: () => "second" });
+	assert.equal(currentWorkflowLink().commandPrompt(), "second");
+	second();
+	assert.equal(currentWorkflowLink().commandPrompt(), "first");
+	first();
+	assert.equal(currentWorkflowLink(), undefined);
+});
+
+test("planning-chain replacements route to OpenSpec rather than a second plan, while retained methods stay upstream", () => {
+	const { ctx, calls } = makeContext();
+	apply(ctx);
+	try {
+		const byName = new Map(calls.skills.map((skill) => [skill.name, skill]));
+		for (const name of ["brainstorming", "writing-plans"]) {
+			assert.match(byName.get(name).content, /docs\/superpowers\/(specs|plans)/u);
+			assert.match(byName.get(name).content, /Do not|do not|sole owner/u);
+		}
+		assert.match(byName.get("hiss-workflow").content, /Direct.*Focused.*Full change/su);
+		assert.match(byName.get("test-driven-development").content, /^# Test-Driven Development/u);
+		assert.equal(byName.get("test-driven-development").resourceBase.includes("upstream"), true);
+	} finally {
+		calls.effects[0]();
+	}
+});

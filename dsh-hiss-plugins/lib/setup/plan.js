@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { openspecCommand } from "../workflow/openspec-cli.js";
 
 /**
  * Plan the automatic project initializations a new session may trigger.
@@ -14,7 +15,7 @@ import { dirname, join, resolve } from "node:path";
 
 /** The command each initialization runs. */
 export const INIT_COMMANDS = {
-	openspec: "openspec init --tools dsh --no-animation --scope project",
+	openspec: openspecCommand(["init", "--tools", "none", "--no-animation", "--scope", "project"]),
 	codegraph: "codegraph init -y",
 };
 

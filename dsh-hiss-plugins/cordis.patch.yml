@@ -1,18 +1,12 @@
-# dsh-hiss-plugins bundle patch: one package, six top-level rows.
+# dsh-hiss-plugins bundle patch: one package, five top-level rows.
 #
-# The carrier row (`dsh-hiss-plugins`) exists so the package holds a Loader row, which is
-# what the client module system serves the browser half (`lib/client.js`, the Plugins-page
-# management tab and the Settings-page automatic-initialization section) for. The same row
-# mounts `setup`: the settings route and the two opt-in project initializations.
+# The carrier row (`dsh-hiss-plugins`) mounts the browser half, settings route,
+# rules and automatic project initialization. The four feature rows are deliberate
+# TOP-LEVEL rows, never a `cordis:group`: the plugin manager can only persist
+# enablement for an addressable top-level entry. `test/patch.test.js` guards this.
 #
-# The five feature rows are deliberate TOP-LEVEL rows, never a `cordis:group` with
-# children: the plugin manager can only persist enablement for an entry whose parent
-# tree is the profile's include and that it can address by row id (see
-# `dsh-plugin-manager`'s `listPlugins()`), so a nested row can never be switched from
-# the Plugins page. `test/patch.test.js` guards that shape.
-#
-# The git-bash row therefore carries its realm isolation itself (`isolate`), and its
-# module mounts the host `bash` tool inside that same realm.
+# 6.0 row migration: the former `-superpowers` and `-openspec` rows became the
+# single `-workflow` row. Old overrides no longer address an entry; remove them.
 - insert:
     - id: dsh-hiss-plugins
       name: 'dsh-hiss-plugins'
@@ -24,14 +18,11 @@
         shell: true
         settings: true
 
-    - id: dsh-hiss-plugins-superpowers
-      name: 'dsh-hiss-plugins/superpowers'
+    - id: dsh-hiss-plugins-workflow
+      name: 'dsh-hiss-plugins/workflow'
 
     - id: dsh-hiss-plugins-ponytail
       name: 'dsh-hiss-plugins/ponytail'
 
     - id: dsh-hiss-plugins-extend
       name: 'dsh-hiss-plugins/extend'
-
-    - id: dsh-hiss-plugins-openspec
-      name: 'dsh-hiss-plugins/openspec'

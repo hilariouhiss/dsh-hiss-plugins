@@ -16,6 +16,7 @@ import { buildInitPrompt } from "./init-prompt.js";
 import { buildFixPrompt } from "./fix-prompt.js";
 import { buildFeatPrompt } from "./feat-prompt.js";
 import { buildReviewPrompt } from "./review-prompt.js";
+import { currentWorkflowLink } from "../workflow/link.js";
 
 export const name = "extend";
 export const inject = ["commands"];
@@ -101,7 +102,8 @@ async function runInit(ctx, invocation) {
  */
 function runFix(invocation) {
 	const symptom = invocation.rawInput.trim();
-	enqueue(invocation, buildFixPrompt(symptom), { kind: "fix", form: "notice", summary: "Diagnose the root cause before fixing" });
+	const linked = currentWorkflowLink();
+	enqueue(invocation, linked ? linked.commandPrompt("fix", symptom) : buildFixPrompt(symptom), { kind: "fix", form: "notice", summary: "Diagnose the root cause before fixing" });
 	return {
 		kind: "success",
 		text: "Investigating the root cause. I'll report before changing anything; confirm the fix after the report.",
@@ -116,7 +118,8 @@ function runFix(invocation) {
  */
 function runFeat(invocation) {
 	const request = invocation.rawInput.trim();
-	enqueue(invocation, buildFeatPrompt(request), { kind: "feat", form: "notice", summary: "Plan the feature before implementing" });
+	const linked = currentWorkflowLink();
+	enqueue(invocation, linked ? linked.commandPrompt("feat", request) : buildFeatPrompt(request), { kind: "feat", form: "notice", summary: "Plan the feature before implementing" });
 	return {
 		kind: "success",
 		text: "Planning the feature. I'll report the plan and wait for confirmation before changing anything.",

@@ -1,0 +1,162 @@
+import { mkdir } from 'node:fs/promises';
+import path from 'path';
+import { FileSystemUtils } from './file-system.js';
+import { writeChangeMetadata, validateSchemaName } from './change-metadata.js';
+import { formatLocalDate } from './date.js';
+import { readProjectConfig } from '../core/project-config.js';
+import { isKebabId } from '../core/id.js';
+import { loadSchemaFromDir, resolveSchemaDir } from '../core/artifact-graph/resolver.js';
+import { isNodeErrorCode } from '../core/file-state.js';
+import { isSpecsArtifactPath } from '../core/artifact-graph/outputs.js';
+const DEFAULT_SCHEMA = 'spec-driven';
+/**
+ * Validates that a change name follows kebab-case conventions.
+ *
+ * Uses OpenSpec's shared kebab-id grammar (the same one store ids and change
+ * metadata ids use), so a change name may:
+ * - Start with a lowercase letter or a digit
+ * - Contain only lowercase letters, numbers, and hyphens
+ * - Not start or end with a hyphen
+ * - Not contain consecutive hyphens
+ *
+ * A leading digit is allowed so ordering conventions like `100-add-feature` or
+ * `00001-add-auth` work; archive already treats such prefixes as a supported
+ * convention (see ARCHIVE_DATE_PREFIX_PATTERN).
+ *
+ * @param name - The change name to validate
+ * @returns Validation result with `valid: true` or `valid: false` with an error message
+ *
+ * @example
+ * validateChangeName('add-auth') // { valid: true }
+ * validateChangeName('100-add-feature') // { valid: true }
+ * validateChangeName('Add-Auth') // { valid: false, error: '...' }
+ */
+export function validateChangeName(name) {
+    if (!name) {
+        return { valid: false, error: 'Change name cannot be empty' };
+    }
+    // Filesystem directory components cap at 255 bytes and archive prepends a
+    // date prefix; bounding here turns the failure into a validation message
+    // instead of a raw ENAMETOOLONG from mkdir.
+    if (name.length > 200) {
+        return { valid: false, error: 'Change name is too long (200 characters max)' };
+    }
+    if (!isKebabId(name)) {
+        // Provide specific error messages for common mistakes
+        if (/[A-Z]/.test(name)) {
+            return { valid: false, error: 'Change name must be lowercase (use kebab-case)' };
+        }
+        if (/\s/.test(name)) {
+            return { valid: false, error: 'Change name cannot contain spaces (use hyphens instead)' };
+        }
+        if (/_/.test(name)) {
+            return { valid: false, error: 'Change name cannot contain underscores (use hyphens instead)' };
+        }
+        if (name.startsWith('-')) {
+            return { valid: false, error: 'Change name cannot start with a hyphen' };
+        }
+        if (name.endsWith('-')) {
+            return { valid: false, error: 'Change name cannot end with a hyphen' };
+        }
+        if (/--/.test(name)) {
+            return { valid: false, error: 'Change name cannot contain consecutive hyphens' };
+        }
+        if (/[^a-z0-9-]/.test(name)) {
+            return { valid: false, error: 'Change name can only contain lowercase letters, numbers, and hyphens' };
+        }
+        return { valid: false, error: 'Change name must follow kebab-case convention (e.g., add-auth, refactor-db)' };
+    }
+    return { valid: true };
+}
+/**
+ * Creates a new change directory with metadata file.
+ *
+ * @param projectRoot - The root directory of the project (where `openspec/` lives)
+ * @param name - The change name (must be valid kebab-case)
+ * @param options - Optional settings for the change
+ * @throws Error if the change name is invalid
+ * @throws Error if the schema name is invalid
+ * @throws Error if the change directory already exists
+ *
+ * @returns Result containing the resolved schema name
+ *
+ * @example
+ * // Creates openspec/changes/add-auth/ with default schema
+ * const result = await createChange('/path/to/project', 'add-auth')
+ * console.log(result.schema) // 'spec-driven' or value from config
+ *
+ * @example
+ * // Creates openspec/changes/add-auth/ with custom schema
+ * const result = await createChange('/path/to/project', 'add-auth', { schema: 'my-workflow' })
+ * console.log(result.schema) // 'my-workflow'
+ */
+export async function createChange(projectRoot, name, options = {}) {
+    // Validate the name first
+    const validation = validateChangeName(name);
+    if (!validation.valid) {
+        throw new Error(validation.error);
+    }
+    const defaultSchema = options.defaultSchema ?? DEFAULT_SCHEMA;
+    // Determine schema: preset → explicit option → project config → supplied default
+    let schemaName;
+    if (options.preset) {
+        schemaName = options.preset.schema.name;
+    }
+    else if (options.schema) {
+        schemaName = options.schema;
+    }
+    else {
+        // Try to read from project config
+        try {
+            const config = readProjectConfig(projectRoot);
+            schemaName = config?.schema ?? defaultSchema;
+        }
+        catch {
+            // If config read fails, use default
+            schemaName = defaultSchema;
+        }
+    }
+    // Validate the resolved schema. A preset's was checked when it was read.
+    if (!options.preset) {
+        validateSchemaName(schemaName, projectRoot);
+    }
+    const schema = loadSchemaFromDir(options.preset?.schema.dir ?? resolveSchemaDir(schemaName, projectRoot));
+    const skipsSpecs = !schema.artifacts.some(artifact => isSpecsArtifactPath(artifact.generates));
+    // Creating a change may scaffold or complete the root itself (an
+    // implicit root, or a config-only/incomplete clone). Never leave a
+    // half-root behind that doctor immediately calls unhealthy: ensure
+    // specs/ and changes/archive/ exist, and write a config only when
+    // none exists. The config records the PROJECT default schema, never
+    // a one-change --schema override.
+    const openspecDir = path.join(projectRoot, 'openspec');
+    const changesDir = options.changesDir ?? path.join(openspecDir, 'changes');
+    const changeDir = path.join(changesDir, name);
+    await FileSystemUtils.createDirectory(changesDir);
+    // Only the caller that creates the change may report a successful scaffold.
+    try {
+        await mkdir(changeDir);
+    }
+    catch (error) {
+        if (isNodeErrorCode(error, 'EEXIST') && await FileSystemUtils.directoryExists(changeDir)) {
+            throw new Error(`Change '${name}' already exists at ${changeDir}`);
+        }
+        throw error;
+    }
+    await FileSystemUtils.createDirectory(path.join(openspecDir, 'specs'));
+    await FileSystemUtils.createDirectory(path.join(openspecDir, 'changes', 'archive'));
+    const configPath = path.join(openspecDir, 'config.yaml');
+    const configYmlPath = path.join(openspecDir, 'config.yml');
+    if (!(await FileSystemUtils.fileExists(configPath)) &&
+        !(await FileSystemUtils.fileExists(configYmlPath))) {
+        await FileSystemUtils.writeFile(configPath, `schema: ${defaultSchema}\n`);
+    }
+    // Write metadata file with preset or schema, and creation date
+    writeChangeMetadata(changeDir, {
+        ...(options.preset ? { preset: options.preset.name } : { schema: schemaName }),
+        created: formatLocalDate(),
+        ...(skipsSpecs ? { skip_specs: true } : {}),
+        ...options.metadata,
+    }, projectRoot);
+    return { schema: schemaName, changeDir };
+}
+//# sourceMappingURL=change-utils.js.map

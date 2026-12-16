@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { apply } from "../../lib/extend/index.js";
+import { registerWorkflowLink } from "../../lib/workflow/link.js";
+import { buildReviewPrompt } from "../../lib/extend/review-prompt.js";
+
+function setup() {
+	const commands = [];
+	const ctx = { commands: { register(definition) { commands.push(definition); } }, inject() {} };
+	apply(ctx);
+	const sent = [];
+	const agent = { followup(message) { sent.push(message); } };
+	const run = (name, input = "") => commands.find((entry) => entry.name === name).handler({ agent, rawInput: input, signal: new AbortController().signal });
+	return { run, sent };
+}
+
+test("/feat and /fix use the live workflow link while /review stays independent", () => {
+	const seen = [];
+	const unregister = registerWorkflowLink({ commandPrompt(kind, input) { seen.push([kind, input]); return `linked:${kind}:${input}`; } });
+	try {
+		const { run, sent } = setup();
+		run("feat", "  add export  ");
+		run("fix", "  crash on save  ");
+		run("review", "HEAD~1..HEAD");
+		assert.deepEqual(seen, [["feat", "add export"], ["fix", "crash on save"]]);
+		assert.equal(sent[0].content[0].text, "linked:feat:add export");
+		assert.equal(sent[1].content[0].text, "linked:fix:crash on save");
+		assert.equal(sent[2].content[0].text, buildReviewPrompt("HEAD~1..HEAD"));
+	} finally {
+		unregister();
+	}
+});
+
+test("removing the workflow link immediately restores the standalone extend prompts", () => {
+	const unregister = registerWorkflowLink({ commandPrompt: () => "linked" });
+	const linked = setup();
+	linked.run("feat", "add export");
+	assert.equal(linked.sent[0].content[0].text, "linked");
+	unregister();
+	const standalone = setup();
+	standalone.run("feat", "add export");
+	assert.match(standalone.sent[0].content[0].text, /smallest change/u);
+	assert.notEqual(standalone.sent[0].content[0].text, "linked");
+});

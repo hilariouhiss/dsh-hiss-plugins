@@ -5,6 +5,8 @@
   "description": "DeepSeek Harness (dsh) 插件集合仓库。",
   "scripts": {
     "test": "pnpm -r test && node --test scripts/resolve-tag.test.mjs",
+    "check:upstream": "node scripts/sync-upstream.mjs --check",
+    "sync:upstream": "node scripts/sync-upstream.mjs",
     "smoke": "node scripts/smoke-profile.mjs",
     "publish:dsh-hiss-plugins": "pnpm --filter dsh-hiss-plugins publish"
   }

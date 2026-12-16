@@ -1,0 +1,541 @@
+/**
+ * Migration Utilities
+ *
+ * One-time migration logic for existing projects when profile system is introduced.
+ * Called by both init and update commands before profile resolution.
+ */
+import { AI_TOOLS } from './config.js';
+import { getGlobalConfig, getGlobalConfigPath, isGlobalConfigUnreadable, saveGlobalConfig } from './global-config.js';
+import { CommandAdapterRegistry } from './command-generation/index.js';
+import { WORKFLOW_TO_SKILL_DIR } from './profile-sync-drift.js';
+import { COMMAND_IDS } from './shared/tool-detection.js';
+import { ALL_WORKFLOWS, CORE_WORKFLOWS, SKILL_WORKFLOWS } from './profiles.js';
+import { getSkillReferenceTransformer } from '../utils/command-references.js';
+import { FileSystemUtils } from '../utils/file-system.js';
+import { isToolListed } from './shared-skill-target.js';
+import { DISK_VIEW } from './file-view.js';
+import { isRedundantLegacyCopy } from './shared/skill-content-equivalence.js';
+import path from 'path';
+import * as fs from 'fs';
+import { resolveFormerOwnSkillsDir, resolveToolSkillsDir, toolSupportsSkills, usesSharedSkills, } from './shared/skill-paths.js';
+/**
+ * Former tool roots whose OpenSpec-managed content belongs under the tool's
+ * current skillsDir. User files are never touched.
+ */
+export const LEGACY_TOOL_ROOTS = {
+    // Kimi CLI became Kimi Code and moved from .kimi to .kimi-code.
+    kimi: [{ root: '.kimi', needsConsent: false }],
+    // Windsurf was rebranded to Devin Desktop on 2026-06-02 and its config
+    // directory moved to .devin/. Devin Desktop reads .windsurf/ only as a
+    // fallback and Devin Local does not read it at all, so moving is the right
+    // default — but a pre-rebrand Windsurf build reads ONLY .windsurf/, and
+    // nothing on disk tells that user apart, so the move is offered, not taken.
+    devin: [{ root: '.windsurf', needsConsent: true }],
+    // Codex now reads the canonical shared .agents root. Generate the current
+    // replacement first so a divergent legacy file is preserved, not overwritten.
+    codex: [{ root: '.codex', needsConsent: false, timing: 'after-generation' }],
+    // Antigravity v1.20.5 moved workspace skills and workflows to `.agents` and
+    // reads the old `.agent` root only as a fallback, so leaving a copy there
+    // just gives the agent two of everything. Same after-generation timing as
+    // Codex: the replacement is written first, so a divergent legacy file is
+    // reported and kept rather than overwritten.
+    antigravity: [{ root: '.agent', needsConsent: false, timing: 'after-generation' }],
+};
+function classifyManagedFile(source, destination, view = DISK_VIEW) {
+    if (isSamePath(source, destination))
+        return 'skip';
+    if (!view.exists(destination))
+        return 'move';
+    try {
+        const sourceContent = fs.readFileSync(source, 'utf-8');
+        const destinationContent = view.read(destination);
+        const isSkillFile = path.basename(source) === 'SKILL.md' && path.basename(destination) === 'SKILL.md';
+        return isRedundantLegacyCopy(sourceContent, destinationContent, isSkillFile)
+            ? 'drop'
+            : 'keep';
+    }
+    catch {
+        return 'keep';
+    }
+}
+/**
+ * Rewrites a generated command path from the tool's current root to a legacy
+ * one, so `.devin/workflows/opsx-apply.md` locates its `.windsurf/` twin
+ * without the migration hard-coding either layout.
+ *
+ * Returns undefined for adapters whose paths are absolute (global-scoped
+ * command files) or do not start at the tool root — neither can be relocated
+ * by swapping a leading segment.
+ */
+export function legacyCommandPath(commandPath, currentRoot, legacyRoot) {
+    if (path.isAbsolute(commandPath))
+        return undefined;
+    const segments = commandPath.split(/[\\/]/);
+    if (segments[0] !== currentRoot)
+        return undefined;
+    segments[0] = legacyRoot;
+    return path.join(...segments);
+}
+/**
+ * Reports the OpenSpec content sitting under each tool's legacy root, without
+ * moving anything. Callers use this to ask before a move that needs consent.
+ */
+export function findLegacyToolMigrations(projectPath, timing = 'before-generation') {
+    return collectLegacyToolMigrations(projectPath, false, undefined, timing);
+}
+/**
+ * Lists, file by file, what `migrateLegacyToolDirs` would move or drop, without
+ * touching anything. Consent-gated roots are included: a non-interactive run
+ * moves them without asking. `view` decides what already sits at each
+ * destination, so a dry run can plan against files it has not written.
+ */
+export function planLegacyToolMigrations(projectPath, timing, toolIds, view) {
+    const ops = [];
+    collectLegacyToolMigrations(projectPath, false, toolIds, timing, { view, ops });
+    return ops;
+}
+/**
+ * Moves OpenSpec-managed skill directories (openspec-*) and command files
+ * (opsx-*) from a tool's legacy root to its current one. When the destination
+ * already exists the legacy copy is removed instead. Legacy directories are
+ * deleted only when left empty, so user files under the old location — a
+ * hand-written Cascade workflow next to the generated ones — are preserved.
+ *
+ * @param projectPath - Project root
+ * @param toolIds - Restrict the move to these tools; omit to move every tool
+ *        whose legacy root needs no consent
+ */
+export function migrateLegacyToolDirs(projectPath, toolIds, timing = 'before-generation') {
+    return collectLegacyToolMigrations(projectPath, true, toolIds, timing);
+}
+function collectLegacyToolMigrations(projectPath, apply, toolIds, timing = 'before-generation', plan) {
+    const migrations = [];
+    for (const tool of AI_TOOLS) {
+        if (!tool.skillsDir)
+            continue;
+        if (toolIds && !toolIds.includes(tool.value))
+            continue;
+        for (const legacy of LEGACY_TOOL_ROOTS[tool.value] ?? []) {
+            const legacyTiming = legacy.timing ?? 'before-generation';
+            if (legacyTiming !== timing)
+                continue;
+            if (legacy.root === tool.skillsDir)
+                continue;
+            // Without an explicit tool list, only moves that need no consent run.
+            if (apply && !toolIds && legacy.needsConsent)
+                continue;
+            const legacyRootPath = path.join(projectPath, legacy.root);
+            if (!fs.existsSync(legacyRootPath))
+                continue;
+            try {
+                FileSystemUtils.assertProjectArtifactPath(projectPath, legacyRootPath);
+                FileSystemUtils.assertProjectArtifactPath(projectPath, path.join(projectPath, tool.skillsDir));
+            }
+            catch {
+                console.warn(`Skipping legacy ${legacy.root}/ migration because the directory resolves outside this project.`);
+                continue;
+            }
+            const sink = plan
+                ? { ...plan, toolId: tool.value, needsConsent: legacy.needsConsent }
+                : undefined;
+            const skills = migrateSkillDirs(projectPath, tool.skillsDir, legacy.root, apply, legacyTiming === 'after-generation', sink);
+            const commands = migrateCommandFiles(projectPath, tool, legacy.root, apply, legacyTiming === 'after-generation', sink);
+            if (apply) {
+                removeDirIfEmpty(path.join(legacyRootPath, 'skills'));
+                removeDirIfEmpty(path.join(legacyRootPath, 'workflows'));
+                removeDirIfEmpty(legacyRootPath);
+            }
+            // Kept-only results are retained deliberately. When every legacy file
+            // differs from its counterpart nothing is movable, and dropping the
+            // record here would leave the user with two divergent copies and no
+            // word of it.
+            if (skills.moved > 0 || commands.moved > 0 || skills.kept > 0 || commands.kept > 0) {
+                migrations.push({
+                    toolId: tool.value,
+                    from: legacy.root,
+                    to: tool.skillsDir,
+                    skillDirs: skills.moved,
+                    commandFiles: commands.moved,
+                    keptInPlace: skills.kept + commands.kept,
+                    needsConsent: legacy.needsConsent,
+                });
+            }
+        }
+    }
+    return migrations;
+}
+function migrateSkillDirs(projectPath, currentRoot, legacyRoot, apply, requireDestination = false, sink) {
+    const view = sink?.view ?? DISK_VIEW;
+    const legacySkillsDir = path.join(projectPath, legacyRoot, 'skills');
+    if (!fs.existsSync(legacySkillsDir))
+        return { moved: 0, kept: 0 };
+    const currentSkillsDir = path.join(projectPath, currentRoot, 'skills');
+    let moved = 0;
+    let kept = 0;
+    // Every skill folder, the router's included, so none is left behind.
+    for (const workflowId of SKILL_WORKFLOWS) {
+        const dirName = WORKFLOW_TO_SKILL_DIR[workflowId];
+        const source = path.join(legacySkillsDir, dirName);
+        const sourceSkill = path.join(source, 'SKILL.md');
+        // A migrated checkout may already contain per-skill links here. Moving
+        // SKILL.md through one would rename the shared copy for every tool.
+        if (view.linkTarget?.(source) !== undefined || !view.exists(sourceSkill))
+            continue;
+        const destination = path.join(currentSkillsDir, dirName);
+        const destinationSkill = path.join(destination, 'SKILL.md');
+        if (requireDestination && !view.exists(destinationSkill))
+            continue;
+        if (!areProjectArtifacts(projectPath, sourceSkill, destinationSkill)) {
+            console.warn(`Skipping legacy ${legacyRoot}/skills/${dirName} migration because it resolves outside this project.`);
+            continue;
+        }
+        const disposition = classifyManagedFile(sourceSkill, destinationSkill, view);
+        if (disposition === 'skip')
+            continue;
+        if (disposition === 'keep') {
+            kept++;
+            continue;
+        }
+        if (!apply) {
+            sink?.ops.push({
+                toolId: sink.toolId,
+                source: sourceSkill,
+                destination: destinationSkill,
+                disposition,
+                needsConsent: sink.needsConsent,
+            });
+            moved++;
+            continue;
+        }
+        try {
+            // Move the generated file, never the directory around it. A skill
+            // directory can also hold files the user wrote, and this destination is
+            // one OpenSpec deletes on its own — commands-only delivery and a
+            // deselected workflow both remove the whole skill directory. Carrying a
+            // user's file across would be handing it to that later removal.
+            if (disposition === 'drop') {
+                fs.rmSync(sourceSkill, { force: true });
+            }
+            else {
+                fs.mkdirSync(destination, { recursive: true });
+                fs.renameSync(sourceSkill, destinationSkill);
+            }
+            // Anything the user left beside it stays under the legacy root.
+            removeDirIfEmpty(source);
+            moved++;
+        }
+        catch {
+            // Leave the legacy directory in place if it cannot be moved
+        }
+    }
+    return { moved, kept };
+}
+function migrateCommandFiles(projectPath, tool, legacyRoot, apply, requireDestination = false, sink) {
+    const view = sink?.view ?? DISK_VIEW;
+    const adapter = CommandAdapterRegistry.get(tool.value);
+    if (!adapter || !tool.skillsDir)
+        return { moved: 0, kept: 0 };
+    let moved = 0;
+    let kept = 0;
+    for (const commandId of COMMAND_IDS) {
+        const currentPath = adapter.getFilePath(commandId);
+        const legacyPath = legacyCommandPath(currentPath, tool.skillsDir, legacyRoot);
+        if (!legacyPath)
+            continue;
+        const source = FileSystemUtils.resolveProjectArtifactPath(projectPath, legacyPath);
+        if (!fs.existsSync(source))
+            continue;
+        const destination = FileSystemUtils.resolveProjectArtifactPath(projectPath, currentPath.split(/[\\/]/).join(path.sep));
+        // An after-generation move runs once the tool has written its replacement.
+        // No replacement means this command is not one OpenSpec installs now — a
+        // skills-only delivery or a deselected workflow — so relocating the legacy
+        // file would resurrect it under the current root.
+        if (requireDestination && !view.exists(destination))
+            continue;
+        if (!areProjectArtifacts(projectPath, source, destination)) {
+            console.warn(`Skipping legacy ${legacyPath} migration because it resolves outside this project.`);
+            continue;
+        }
+        const disposition = classifyManagedFile(source, destination, view);
+        if (disposition === 'skip')
+            continue;
+        if (disposition === 'keep') {
+            kept++;
+            continue;
+        }
+        if (!apply) {
+            sink?.ops.push({
+                toolId: sink.toolId,
+                source,
+                destination,
+                disposition,
+                needsConsent: sink.needsConsent,
+            });
+            moved++;
+            continue;
+        }
+        try {
+            if (disposition === 'drop') {
+                fs.rmSync(source, { force: true });
+            }
+            else {
+                fs.mkdirSync(path.dirname(destination), { recursive: true });
+                fs.renameSync(source, destination);
+            }
+            moved++;
+        }
+        catch {
+            // Leave the legacy file in place if it cannot be moved
+        }
+    }
+    return { moved, kept };
+}
+/**
+ * Summarizes what a migration moved, e.g. "6 skills and 6 commands".
+ */
+export function describeLegacyMigration(migration) {
+    const parts = [];
+    if (migration.skillDirs > 0) {
+        parts.push(`${migration.skillDirs} skill${migration.skillDirs === 1 ? '' : 's'}`);
+    }
+    if (migration.commandFiles > 0) {
+        parts.push(`${migration.commandFiles} command${migration.commandFiles === 1 ? '' : 's'}`);
+    }
+    return parts.join(' and ');
+}
+/**
+ * Names OpenSpec-managed files the move deliberately left behind, so a user
+ * who customized one knows there are now two copies to reconcile.
+ */
+export function keptInPlaceNotice(migration) {
+    if (migration.keptInPlace === 0)
+        return undefined;
+    const n = migration.keptInPlace;
+    // Deliberately does not claim the difference came from an edit: an older
+    // OpenSpec version's output differs too. Either way nothing was overwritten,
+    // and the user is the one who decides which copy to keep.
+    return (`Left ${n} file${n === 1 ? '' : 's'} in ${migration.from}/ that ` +
+        `differ${n === 1 ? 's' : ''} from the copy in ${migration.to}/. Nothing was ` +
+        `overwritten — compare the two and delete the ${migration.from}/ copy once ` +
+        `you have kept anything you customized.`);
+}
+/**
+ * Whether a migration has anything to move, as opposed to only files left in
+ * place. Callers use this to avoid offering a move of nothing.
+ */
+export function hasMovableContent(migration) {
+    return migration.skillDirs > 0 || migration.commandFiles > 0;
+}
+/**
+ * Explains why a consent-gated move is being offered, in the user's terms.
+ * Keyed by tool so the reason is specific rather than a generic "files moved".
+ */
+export function legacyMigrationNotice(migration) {
+    if (migration.toolId === 'devin') {
+        return (`Windsurf is now Devin Desktop, and its config directory moved from ` +
+            `${migration.from}/ to ${migration.to}/. Devin Desktop reads ${migration.from}/ ` +
+            `only as a fallback, and Devin Local does not read it at all.`);
+    }
+    return `${migration.from}/ is the former location for this tool; ${migration.to}/ is current.`;
+}
+/**
+ * Whether two paths are the same file on disk once symlinks are resolved.
+ *
+ * Symlinking one tool root at the other is a realistic way to straddle a
+ * rebrand (`ln -s .devin .windsurf` to keep an older build working). Without
+ * this check the "destination already exists, drop the legacy copy" branch
+ * deletes the destination itself, taking the only copy with it.
+ */
+function isSamePath(a, b) {
+    try {
+        return fs.realpathSync(a) === fs.realpathSync(b);
+    }
+    catch {
+        return false;
+    }
+}
+function areProjectArtifacts(projectPath, ...artifactPaths) {
+    try {
+        for (const artifactPath of artifactPaths) {
+            FileSystemUtils.assertProjectArtifactPath(projectPath, artifactPath);
+        }
+        return true;
+    }
+    catch {
+        return false;
+    }
+}
+function removeDirIfEmpty(dirPath) {
+    try {
+        if (fs.readdirSync(dirPath).length === 0) {
+            fs.rmdirSync(dirPath);
+        }
+    }
+    catch {
+        // Missing or non-empty directory — nothing to do
+    }
+}
+function scanInstalledWorkflowArtifacts(projectPath, tools, includeLegacyRoots = false, view = DISK_VIEW) {
+    const installed = new Set();
+    let hasSkills = false;
+    let hasCommands = false;
+    for (const tool of tools) {
+        if (!toolSupportsSkills(tool))
+            continue;
+        const skillsDirs = [];
+        if (tool.globalSkillsDir) {
+            skillsDirs.push(resolveToolSkillsDir(projectPath, tool));
+        }
+        else if (!usesSharedSkills(tool)) {
+            skillsDirs.push(resolveToolSkillsDir(projectPath, tool));
+        }
+        else {
+            // The shared copy is this tool's when it is listed; its own folder holds
+            // a copy from before 2.0 (or its links).
+            if (isToolListed(projectPath, tool.value, view)) {
+                skillsDirs.push(resolveToolSkillsDir(projectPath, tool));
+            }
+            const own = resolveFormerOwnSkillsDir(projectPath, tool);
+            if (own)
+                skillsDirs.push(own);
+            if (includeLegacyRoots) {
+                skillsDirs.push(...(tool.legacySkillsDirs ?? []).map((root) => path.join(projectPath, root, 'skills')));
+            }
+        }
+        for (const skillsDir of skillsDirs) {
+            for (const workflowId of ALL_WORKFLOWS) {
+                const skillDirName = WORKFLOW_TO_SKILL_DIR[workflowId];
+                const skillFile = path.join(skillsDir, skillDirName, 'SKILL.md');
+                if (view.exists(skillFile)) {
+                    installed.add(workflowId);
+                    hasSkills = true;
+                }
+            }
+        }
+        const adapter = CommandAdapterRegistry.get(tool.value);
+        if (!adapter)
+            continue;
+        // A root the tool has moved away from still holds the command files the
+        // user installed there. Reading only the current root would report a
+        // commands install as skills-only, and delivery inferred from that answer
+        // deletes those commands on the next update.
+        const legacyRoots = includeLegacyRoots
+            ? (LEGACY_TOOL_ROOTS[tool.value] ?? []).map((legacy) => legacy.root)
+            : [];
+        for (const workflowId of ALL_WORKFLOWS) {
+            const commandPath = adapter.getFilePath(workflowId);
+            const candidates = [commandPath];
+            if (tool.skillsDir) {
+                for (const root of legacyRoots) {
+                    const legacyPath = legacyCommandPath(commandPath, tool.skillsDir, root);
+                    if (legacyPath)
+                        candidates.push(legacyPath);
+                }
+            }
+            for (const candidate of candidates) {
+                const fullPath = path.isAbsolute(candidate)
+                    ? candidate
+                    : path.join(projectPath, candidate);
+                if (view.exists(fullPath)) {
+                    installed.add(workflowId);
+                    hasCommands = true;
+                    break;
+                }
+            }
+        }
+    }
+    return {
+        workflows: ALL_WORKFLOWS.filter((workflowId) => installed.has(workflowId)),
+        hasSkills,
+        hasCommands,
+    };
+}
+/**
+ * Scans installed workflow files across all detected tools and returns
+ * the union of installed workflow IDs.
+ */
+export function scanInstalledWorkflows(projectPath, tools, view = DISK_VIEW) {
+    return scanInstalledWorkflowArtifacts(projectPath, tools, false, view).workflows;
+}
+/**
+ * Performs one-time migration if the global config does not yet have a profile field.
+ * Called by both init and update before profile resolution.
+ *
+ * - If no profile field exists and workflows are installed: sets the profile to
+ *   the detected workflows, preserving the user's existing setup: 'core' when
+ *   they are exactly the core set, 'custom' otherwise. `delivery` is retired
+ *   and never written.
+ * - If no profile field exists and no workflows are installed: no-op (defaults apply).
+ * - If profile field already exists: no-op.
+ */
+export function computeProfileMigration(projectPath, tools, view = DISK_VIEW) {
+    // A config that cannot be parsed, or is not a JSON object, is never saved
+    // over; skip migration rather than fail init or update on it.
+    if (isGlobalConfigUnreadable()) {
+        return null;
+    }
+    // Check raw config file for profile field presence
+    const configPath = getGlobalConfigPath();
+    let rawConfig = {};
+    try {
+        if (fs.existsSync(configPath)) {
+            rawConfig = JSON.parse(fs.readFileSync(configPath, 'utf-8'));
+        }
+    }
+    catch {
+        return null; // Can't read config, skip migration
+    }
+    // If profile is already explicitly set, no migration needed
+    if (rawConfig.profile !== undefined) {
+        return null;
+    }
+    // Scan for installed workflows
+    const artifacts = scanInstalledWorkflowArtifacts(projectPath, tools, true, view);
+    const installedWorkflows = artifacts.workflows;
+    if (installedWorkflows.length === 0) {
+        // No workflows installed, new user — defaults will apply
+        return null;
+    }
+    const isCore = installedWorkflows.length === CORE_WORKFLOWS.length &&
+        CORE_WORKFLOWS.every((workflow) => installedWorkflows.includes(workflow));
+    return { profile: isCore ? 'core' : 'custom', workflows: installedWorkflows };
+}
+/** The global config the one-time profile migration saves. */
+export function applyProfileMigration(migration) {
+    const config = getGlobalConfig();
+    // Migrate: set profile to custom with detected workflows
+    config.profile = migration.profile;
+    config.workflows = migration.workflows;
+    // `delivery` is retired: never write it, though a value the user set stays.
+    let rawDelivery;
+    try {
+        rawDelivery = JSON.parse(fs.readFileSync(getGlobalConfigPath(), 'utf-8'))?.delivery;
+    }
+    catch {
+        rawDelivery = undefined;
+    }
+    if (rawDelivery === undefined)
+        delete config.delivery;
+    return config;
+}
+export function migrateIfNeeded(projectPath, tools) {
+    const migration = computeProfileMigration(projectPath, tools);
+    if (!migration) {
+        return;
+    }
+    const config = applyProfileMigration(migration);
+    const installedWorkflows = migration.workflows;
+    saveGlobalConfig(config);
+    // Exactly the core set (a project set up by 2.0 itself, before any global
+    // config existed): nothing to tell the user.
+    if (migration.profile === 'core')
+        return;
+    console.log(`Migrated: custom profile with ${installedWorkflows.length} workflows`);
+    // Each detected tool resolves to its documented skill invocation for
+    // propose. When the tools disagree, stay syntax-neutral rather than
+    // advertise a form that is wrong for one of them.
+    const proposeReferences = new Set(tools.map((tool) => getSkillReferenceTransformer(tool.value)('/opsx:propose')));
+    const proposeReference = proposeReferences.size === 1 ? [...proposeReferences][0] : 'the openspec-propose skill';
+    console.log(`New in this version: ${proposeReference}. Try 'openspec config profile core' for the streamlined experience.`);
+}
+//# sourceMappingURL=migration.js.map

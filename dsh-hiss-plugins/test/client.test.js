@@ -14,8 +14,8 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const PACKAGE_ID = "dsh-hiss-plugins";
 /** Dictionary namespace the tab registers and binds. */
 const NS = "hissPlugins";
-/** The five feature rows the tab manages, in the order it lists them. */
-const FEATURE_KEYS = ["gitbash", "superpowers", "ponytail", "extend", "openspec"];
+/** The four feature rows the tab manages, in the order it lists them. */
+const FEATURE_KEYS = ["gitbash", "workflow", "ponytail", "extend"];
 /** Refusal codes the page explains in its own words. */
 const READ_ONLY_CODES = ["management-required", "unaddressable"];
 
@@ -56,19 +56,17 @@ const ROWS = [
 	{ entryId: "core-tools", moduleName: "@deepseek-ai/dsh-tools", enabled: true, fiberPhase: "active", patchId: "core-tools" },
 	{ entryId: "hiss-plugins", moduleName: PACKAGE_ID, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins" },
 	{ entryId: "hiss-gitbash", moduleName: `${PACKAGE_ID}/gitbash`, enabled: false, fiberPhase: null, patchId: "dsh-hiss-plugins-gitbash" },
-	{ entryId: "hiss-superpowers", moduleName: `${PACKAGE_ID}/superpowers`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-superpowers" },
+	{ entryId: "hiss-workflow", moduleName: `${PACKAGE_ID}/workflow`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-workflow" },
 	{ entryId: "hiss-ponytail", moduleName: `${PACKAGE_ID}/ponytail`, enabled: false, fiberPhase: "pending", patchId: "dsh-hiss-plugins-ponytail" },
 	{ entryId: "hiss-extend", moduleName: `${PACKAGE_ID}/extend`, enabled: true, fiberPhase: "active", patchId: "dsh-hiss-plugins-extend" },
-	{ entryId: "hiss-openspec", moduleName: `${PACKAGE_ID}/openspec`, enabled: true, fiberPhase: "active", readOnlyReason: "unaddressable" },
 ];
 
-/** What those rows must become: this package's five features, in the tab's fixed order. */
+/** What those rows must become: this package's four features, in the tab's fixed order. */
 const MAPPED = [
 	{ entryId: "hiss-gitbash", key: "gitbash", enabled: false, toggleable: true, reason: undefined },
-	{ entryId: "hiss-superpowers", key: "superpowers", enabled: true, toggleable: true, reason: undefined },
+	{ entryId: "hiss-workflow", key: "workflow", enabled: true, toggleable: true, reason: undefined },
 	{ entryId: "hiss-ponytail", key: "ponytail", enabled: false, toggleable: true, reason: undefined },
 	{ entryId: "hiss-extend", key: "extend", enabled: true, toggleable: true, reason: undefined },
-	{ entryId: "hiss-openspec", key: "openspec", enabled: true, toggleable: false, reason: "unaddressable" },
 ];
 
 /** A successful read answer. */
@@ -466,12 +464,11 @@ test("the tab renders one labelled switch per feature once the list arrives", as
 	assert.deepEqual(inputs.map((node) => node.props.checked), MAPPED.map((row) => row.enabled));
 	assert.deepEqual(inputs.map((node) => node.props.disabled), MAPPED.map((row) => !row.toggleable));
 	const text = textOf(tree);
-	for (const copy of ["Git Bash shell on Windows", "always-on superpowers skill mandate", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix, /feat and /review", "OpenSpec: detects the host openspec CLI, with /openspec and an install reminder"]) {
+	for (const copy of ["Git Bash shell on Windows", "Superpowers plus OpenSpec with a bundled pinned CLI; simple tasks skip specs and plans", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix, /feat and /review"]) {
 		assert.ok(text.includes(copy), `the card copy ${copy} is missing`);
 	}
 	assert.ok(text.includes("Enabled"));
 	assert.ok(text.includes("Disabled"));
-	assert.ok(text.includes("cannot be addressed"), "a read-only row states why the remaining OpenSpec row cannot move");
 });
 
 test("the Chinese dictionary resolves the tab copy too", async () => {
@@ -480,10 +477,9 @@ test("the Chinese dictionary resolves the tab copy too", async () => {
 	const tree = await tab.settle();
 	const text = textOf(tree);
 	assert.ok(text.includes("Windows 上的 Git Bash shell"));
-	assert.ok(text.includes("superpowers 技能常驻引导（任何回复前先检查并加载技能）"));
+	assert.ok(text.includes("整合 Superpowers 与 OpenSpec，随包固定 CLI；简单任务不写规格或计划"));
 	assert.ok(text.includes("ponytail 采纳提示与 /ponytail 等级切换"));
 	assert.ok(text.includes("宿主扩展命令：/init、/fix、/feat"));
-	assert.ok(text.includes("OpenSpec：检测宿主 openspec CLI，/openspec 交给模型执行（未安装则提醒）"));
 });
 
 test("the tab shows the loading line until the manager answers", async () => {
@@ -550,7 +546,7 @@ test("a failed read shows the diagnostic and a retry that re-reads", async () =>
 	await retry.props.onClick();
 	const recovered = await tab.settle();
 	assert.equal(calls.listed, 2);
-	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 5, "five feature switches render after the retry");
+	assert.equal(flatten(recovered).filter((node) => node.type === "input").length, 4, "four feature switches render after the retry");
 });
 
 
