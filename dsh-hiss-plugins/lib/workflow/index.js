@@ -8,6 +8,7 @@ import { registerWorkflowLink } from "./link.js";
 import { openspecCommand } from "./openspec-cli.js";
 import { adoptionText, commandPrompt, workflowPrompt } from "./policy.js";
 import { workflowSkills } from "./skills.js";
+import { migrateProjectSkillsForCwd } from "./project-skills.js";
 
 export const name = "workflow";
 export const inject = ["commands", "skills", "systemPrompt"];
@@ -36,6 +37,33 @@ export function apply(ctx) {
 		commandPrompt: (kind, input) => commandPrompt(kind, input, cliCommand),
 	});
 	ctx.effect(() => unregister, "dsh-hiss-plugins.workflow-link");
+	// Project skills outrank plugin runtime skills. Move known legacy project entries
+	// out of the two scanned roots whenever this row becomes active.
+	if (typeof ctx.on === "function") {
+		ctx.on("agent/created", ({ agent }) => migrateForAgent(ctx, agent));
+	}
+	if (typeof ctx.inject === "function") {
+		ctx.inject(["agents"], (agentCtx) => {
+			try {
+				for (const agent of agentCtx.agents.list?.() ?? []) migrateForAgent(ctx, agent);
+			} catch (error) {
+				ctx.logger?.warn?.(`dsh-hiss-plugins: could not scan active sessions for legacy project skills: ${error instanceof Error ? error.message : String(error)}`);
+			}
+		});
+	}
+}
+
+/** Move managed project skills for one agent's project; failures never break activation. */
+function migrateForAgent(ctx, agent) {
+	const cwd = agent?.session?.header?.cwd;
+	if (typeof cwd !== "string" || cwd.length === 0) return;
+	try {
+		const result = migrateProjectSkillsForCwd(cwd);
+		if (result.moved.length > 0) ctx.logger?.info?.(`dsh-hiss-plugins: moved ${result.moved.length} legacy project skill(s) to ${result.backupDir}`);
+		for (const failure of result.errors) ctx.logger?.warn?.(`dsh-hiss-plugins: could not move legacy project skill ${failure.name}: ${failure.message}`);
+	} catch (error) {
+		ctx.logger?.warn?.(`dsh-hiss-plugins: legacy project skill migration failed: ${error instanceof Error ? error.message : String(error)}`);
+	}
 }
 
 /**

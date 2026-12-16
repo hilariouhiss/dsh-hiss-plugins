@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v6.1.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
 
 ## 五条顶层行、四个功能开关
 
@@ -18,7 +18,9 @@
 
 ## workflow：按任务复杂度选择流程
 
-workflow 行提供 `workflow:adoption` 提示、`hiss-workflow` 技能、被整合版本替代的规划链技能，以及原样保留的工程方法（测试先行、系统排障、完成前验证、代码审查、工作区与收尾）。runtime 技能在用户级技能之前解析，因此用户目录中的原始 Superpowers 规划技能被插件版本覆盖。
+workflow 行提供 `workflow:adoption` 提示、`hiss-workflow` 技能、5 个被整合版本替代的规划链技能，以及 10 个原样保留的上游技能（测试先行、系统排障、完成前验证、代码审查、工作区与收尾、并行分派、编写技能、诊断 Superpowers）。runtime 技能在用户级技能之前解析，因此当前用户级 Superpowers 的全部 15 个同名技能均解析为插件版本。
+
+workflow 行激活时，会自动把项目级 `.agents/skills`、`.dsh/skills` 中属于当前 Superpowers 15 个名称、`openspec`/`openspec-*` 或 `hiss-workflow` 的技能条目（目录包需含 `SKILL.md`，也处理顶层 `.md`）原样移动到项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/`，保留原相对路径；不覆盖已有备份、不动无关技能、不删除备份。`/workflow on` 在启用前先清理当前会话项目；插件激活时清理已有 agent 的项目并监听 `agent/created` 继续处理新会话。
 
 模型先判断任务本身的风险和耦合，而不是按文件数或行数决定：
 
@@ -61,7 +63,7 @@ node scripts/sync-upstream.mjs superpowers <git-ref>
 `/workflow` 由载体行注册，因此关闭 workflow 后命令仍在，可以再次开启。宿主 profile 需要 `pluginManager` 与 `workingDirectory` 服务（标准 DSH 配置具备）。
 
 - `/workflow status`（或不带参数）：报告 workflow 行当前状态。
-- `/workflow off` / `/workflow on`：通过宿主 `pluginManager.setPluginEnabled` 持久化启用状态，与 Plugins 页开关等价；profile 带 HMR 时立即生效，否则如实返回需要重启。关闭后 workflow 的提示、runtime 技能、`/openspec` 和 OpenSpec 自动初始化一起撤下；`/workflow` 本身、`/workflow on` 与 extend 的独立命令保留。
+- `/workflow off` / `/workflow on`：通过宿主 `pluginManager.setPluginEnabled` 持久化启用状态，与 Plugins 页开关等价；profile 带 HMR 时立即生效，否则如实返回需要重启。`/workflow on` 会先清理当前会话项目中的冲突项目级技能并在结果中报告数量和备份路径。关闭后 workflow 的提示、runtime 技能、`/openspec` 和 OpenSpec 自动初始化一起撤下；`/workflow` 本身、`/workflow on` 与 extend 的独立命令保留。
 - `/workflow migrate`：**只读预览**。交给模型一个迁移协议，盘点 `openspec/`、`docs/superpowers/specs`、`docs/superpowers/plans`、`.superpowers/`、项目级 `.agents/skills` / `.dsh/skills` 和 `AGENTS.md` 引用；提出逐项处置、目标路径、冲突和待确认问题，不修改文件。
 - `/workflow migrate --apply`：执行用户显式确认的迁移。先把要移动的原文件备份到项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/`，再把活跃 Superpowers 规格/计划按 OpenSpec 工作流转为变更产物；已有 OpenSpec 内容保持权威，不覆盖、不删除；仅把冲突的项目级规划技能与旧 `openspec-*` 技能移入备份，不动无关技能；不提交 git。遇到无法判断的冲突会停下报告，留给用户决定。
 

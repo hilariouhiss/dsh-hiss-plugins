@@ -1,5 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { registerWorkflowControl } from "../../lib/workflow/control.js";
 
 function setup(options = {}) {
@@ -107,4 +110,22 @@ test("/workflow migrate --apply authorizes the backed-up migration; cwd errors e
 	assert.equal(error.kind, "error");
 	assert.match(error.text, /no workspace/u);
 	assert.equal(failed.calls.sent.length, 0);
+});
+
+test("/workflow on moves conflicting project skills before enabling", async () => {
+	const root = mkdtempSync(join(tmpdir(), "hiss-control-skills-"));
+	try {
+		mkdirSync(join(root, ".agents", "skills", "openspec-propose"), { recursive: true });
+		writeFileSync(join(root, ".agents", "skills", "openspec-propose", "SKILL.md"), "generated");
+		const { run, calls } = setup({ enabled: false, cwd: root });
+		const answer = await run("on");
+		assert.equal(answer.kind, "success");
+		assert.match(answer.text, /Workflow enabled/u);
+		assert.match(answer.text, /Moved 1 legacy project skill/u);
+		assert.match(answer.text, /migration-backup/u);
+		assert.equal(existsSync(join(root, ".agents", "skills", "openspec-propose")), false);
+		assert.deepEqual(calls.sets, [["row-workflow", true]]);
+	} finally {
+		rmSync(root, { recursive: true, force: true });
+	}
 });

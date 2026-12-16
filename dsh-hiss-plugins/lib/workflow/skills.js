@@ -18,6 +18,9 @@ export const UPSTREAM_SKILLS = [
 	"receiving-code-review",
 	"using-git-worktrees",
 	"finishing-a-development-branch",
+	"diagnosing-superpowers",
+	"dispatching-parallel-agents",
+	"writing-skills",
 ];
 
 const WRAPPERS = [

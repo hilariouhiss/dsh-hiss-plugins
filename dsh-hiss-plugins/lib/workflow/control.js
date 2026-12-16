@@ -8,6 +8,7 @@
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { buildMigrationPrompt } from "./migration.js";
 import { openspecCommand } from "./openspec-cli.js";
+import { migrateProjectSkillsForCwd } from "./project-skills.js";
 
 /** The module specifier identifying the workflow row in pluginManager.listPlugins(). */
 export const WORKFLOW_MODULE = "dsh-hiss-plugins/workflow";
@@ -57,11 +58,25 @@ async function runControl(controlCtx, invocation) {
 		if (action === "status") return { kind: "success", text: row.enabled === true ? "Workflow is on." : "Workflow is off." };
 		const enabled = action === "on";
 		const label = enabled ? "on" : "off";
-		if (row.enabled === enabled) return { kind: "success", text: `Workflow is already ${label}.` };
+		let migrationNote = "";
+		if (enabled) {
+			try {
+				// Project-level skills outrank runtime skills, so clean them before turning
+				// the row on. HMR enables it immediately; without HMR the save still persists.
+				const cwd = await controlCtx.workingDirectory.ensure(invocation.agent, invocation.signal);
+				const cleanup = migrateProjectSkillsForCwd(cwd);
+				if (cleanup.moved.length > 0) migrationNote += ` Moved ${cleanup.moved.length} legacy project skill${cleanup.moved.length === 1 ? "" : "s"} to ${cleanup.backupDir}.`;
+				for (const failure of cleanup.errors) migrationNote += ` Could not move ${failure.name}: ${failure.message}.`;
+			} catch (error) {
+				if (invocation.signal.aborted) throw error;
+				migrationNote += ` Legacy project skill migration failed: ${messageOf(error)}.`;
+			}
+		}
+		if (row.enabled === enabled) return { kind: "success", text: `Workflow is already ${label}.${migrationNote}` };
 		if (row.readOnlyReason !== undefined) return { kind: "error", text: `Workflow cannot be toggled: ${row.readOnlyReason}.` };
 		const result = await controlCtx.pluginManager.setPluginEnabled(row.entryId, enabled);
-		if (result.application === "applied") return { kind: "success", text: `Workflow ${enabled ? "enabled" : "disabled"}.` };
-		if (result.application === "restart-required") return { kind: "success", text: `Workflow ${enabled ? "enabled" : "disabled"}. Restart DSH to apply the change.` };
+		if (result.application === "applied") return { kind: "success", text: `Workflow ${enabled ? "enabled" : "disabled"}.${migrationNote}` };
+		if (result.application === "restart-required") return { kind: "success", text: `Workflow ${enabled ? "enabled" : "disabled"}. Restart DSH to apply the change.${migrationNote}` };
 		const detail = result.error?.message ?? result.error?.diagnostic ?? result.error?.code ?? "no details";
 		return { kind: "error", text: `Could not switch workflow ${label}: ${result.application} (${detail}).` };
 	} catch (error) {

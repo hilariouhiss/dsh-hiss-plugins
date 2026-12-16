@@ -17,7 +17,7 @@ const pkg = join(repo, "dsh-hiss-plugins");
 const lockPath = join(pkg, "upstream.lock.json");
 const vendor = join(pkg, "vendor", "openspec");
 const upstream = join(pkg, "lib", "workflow", "upstream");
-const RETAINED = ["test-driven-development", "systematic-debugging", "verification-before-completion", "requesting-code-review", "receiving-code-review", "using-git-worktrees", "finishing-a-development-branch"];
+const RETAINED = ["test-driven-development", "systematic-debugging", "verification-before-completion", "requesting-code-review", "receiving-code-review", "using-git-worktrees", "finishing-a-development-branch", "diagnosing-superpowers", "dispatching-parallel-agents", "writing-skills"];
 const SUPER_POWERS_URL = "https://github.com/obra/superpowers.git";
 
 function filesUnder(root, out = []) {

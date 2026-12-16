@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.0.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
+DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.1.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
 
 | 功能 | 行 id | 说明 |
 |---|---|---|
@@ -14,7 +14,7 @@ DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.
 ## 安装与升级
 
 ```powershell
-dsh plugin --profile web add dsh-hiss-plugins@6.0.0
+dsh plugin --profile web add dsh-hiss-plugins@6.1.0
 # 或从 checkout：dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
@@ -30,6 +30,8 @@ dsh plugin --profile web add dsh-hiss-plugins@6.0.0
 ## 工作方式
 
 workflow 不是让每个任务走完整 OpenSpec。常驻规则与 `hiss-workflow` 技能要求模型先判断内在复杂度：Direct 直接改并跑窄检查；Focused 在对话里给最小方案并按需 TDD/排障；只有外部契约、跨模块、持久数据/迁移、安全权限、高不确定性或明确要求规格时才使用 OpenSpec。只有完整变更写 OpenSpec proposal/spec/design/tasks，且不再产生 Superpowers 计划/设计文件。
+
+workflow 的 runtime 技能覆盖当前 15 个用户级 Superpowers 名称；开启时还会把项目级 `.agents/skills`、`.dsh/skills` 下的冲突 Superpowers、`openspec-*`、`hiss-workflow` 条目原样移入项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/`，避免项目技能覆盖统一流程。`/workflow on` 先清理当前会话项目再启用；插件激活时清理已有会话项目并监听新会话。无关技能不移动，不删除备份。
 
 `/feat`、`/fix` 仍由 extend 注册：两个行同时开启时调用时联动统一分级与确认门槛；关闭 workflow 后恢复独立提示。`/init`、`/review` 不参与联动。`/simplify [target or focus]` 由 extend 提供为仅用户可调用的 runtime 技能，经 DSH 原生 `/技能名` 路径加载；不带参数时处理当前任务及其直接相关文件，不依赖 workflow。
 

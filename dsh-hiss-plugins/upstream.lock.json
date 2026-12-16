@@ -15,7 +15,10 @@
 			"requesting-code-review",
 			"receiving-code-review",
 			"using-git-worktrees",
-			"finishing-a-development-branch"
+			"finishing-a-development-branch",
+			"diagnosing-superpowers",
+			"dispatching-parallel-agents",
+			"writing-skills"
 		],
 		"hashes": {
 			"test-driven-development": "96bf498ce15ec758e9bd058bddf8eed88fdcb38b439ecfa216316f1bdce0a033",
@@ -24,7 +27,10 @@
 			"requesting-code-review": "68b5bfd80ec0932a070acb5dac95c6f81feb2f200bcb80af085000ab1fa40022",
 			"receiving-code-review": "4aca23552a95b32ecdb9578ddbfee87770297ed77b0e31e4c3134626fde34ffa",
 			"using-git-worktrees": "e67c0ab46bb57b06bc69e22fed2039116d272ea40cc9ddd0936d91d618830e5f",
-			"finishing-a-development-branch": "8e61191ffd68287709f95ec3db149c4be66e8ead5136912be03723e158eca1fd"
+			"finishing-a-development-branch": "8e61191ffd68287709f95ec3db149c4be66e8ead5136912be03723e158eca1fd",
+			"diagnosing-superpowers": "576dbfef4342f3135fb8ed8c5bd642e831467bc43e4aa6d2923399304541862c",
+			"dispatching-parallel-agents": "43abd6e07a1e154a5276f56daf8677273fd498d4baf6115a959979864d68df0b",
+			"writing-skills": "ee7cffa4d53f9768eb696158e7719c76ffb415c65868873301a6f70592055955"
 		}
 	}
 }
