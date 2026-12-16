@@ -314,7 +314,7 @@ test("a plugin command run is echoed as a chat node, so a never-messaged session
 	const [definition] = calls.definitions;
 	assert.equal(definition.kind, "hiss-command");
 	assert.equal(definition.target, "chat");
-	for (const name of ["init", "fix", "feat", "review", "openspec", "ponytail"]) {
+	for (const name of ["init", "fix", "feat", "review", "openspec", "ponytail", "workflow"]) {
 		const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name, args: name === "review" ? " 整个插件" : "" } };
 		assert.deepEqual(definition.match(run), { id: "cmd-1", role: "start" }, `/${name} is echoed`);
 	}
@@ -345,7 +345,7 @@ test("a command prompt handed to the model is hidden instead of becoming a turn-
 	const definition = calls.definitions.find((entry) => entry.kind === "hiss-command-prompt");
 	assert.ok(definition, "the bundle registers the prompt suppression projection");
 	assert.equal(definition.target, "chat");
-	for (const kind of ["init", "fix", "feat", "review", "openspec"]) {
+	for (const kind of ["init", "fix", "feat", "review", "openspec", "workflow-migrate"]) {
 		const event = { type: "user/message", seq: 10, time: 1, data: { id: `msg-${kind}`, content: [{ type: "text", text: "instructions" }], source: { kind, form: "notice", summary: "summary" } } };
 		assert.deepEqual(definition.match(event), { id: `msg-${kind}`, role: "start", exclusive: true }, `the /${kind} prompt claims chat`);
 	}

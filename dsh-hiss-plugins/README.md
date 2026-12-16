@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`）。另有一个载体行提供管理标签、设置页、自动初始化与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v6.1.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
 
 ## 五条顶层行、四个功能开关
 
@@ -54,6 +54,17 @@ node scripts/sync-upstream.mjs superpowers <git-ref>
 - `/fix [symptom]`：先诊断、给证据与最小修复，用户明确确认后才实施；workflow 活跃时先分级，轻任务不写持久计划。
 - `/feat [feature]`：先规划、等明确确认；workflow 活跃时 Direct/Focused 只在对话里给简短方案，完整变更走 OpenSpec；workflow 不活跃时保留独立规划提示。
 - `/review [target]`：只读审查并报告；不修改文件，不创建规格或计划。
+
+## `/workflow` 控制与迁移命令
+
+`/workflow` 由载体行注册，因此关闭 workflow 后命令仍在，可以再次开启。宿主 profile 需要 `pluginManager` 与 `workingDirectory` 服务（标准 DSH 配置具备）。
+
+- `/workflow status`（或不带参数）：报告 workflow 行当前状态。
+- `/workflow off` / `/workflow on`：通过宿主 `pluginManager.setPluginEnabled` 持久化启用状态，与 Plugins 页开关等价；profile 带 HMR 时立即生效，否则如实返回需要重启。关闭后 workflow 的提示、runtime 技能、`/openspec` 和 OpenSpec 自动初始化一起撤下；`/workflow` 本身、`/workflow on` 与 extend 的独立命令保留。
+- `/workflow migrate`：**只读预览**。交给模型一个迁移协议，盘点 `openspec/`、`docs/superpowers/specs`、`docs/superpowers/plans`、`.superpowers/`、项目级 `.agents/skills` / `.dsh/skills` 和 `AGENTS.md` 引用；提出逐项处置、目标路径、冲突和待确认问题，不修改文件。
+- `/workflow migrate --apply`：执行用户显式确认的迁移。先把要移动的原文件备份到项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/`，再把活跃 Superpowers 规格/计划按 OpenSpec 工作流转为变更产物；已有 OpenSpec 内容保持权威，不覆盖、不删除；仅把冲突的项目级规划技能与旧 `openspec-*` 技能移入备份，不动无关技能；不提交 git。遇到无法判断的冲突会停下报告，留给用户决定。
+
+迁移由模型使用普通文件工具和随包 CLI 执行，不是确定性的文档转换器。执行前先看预览并保持工作区可回退；备份目录不会自动删除。
 
 ## git-bash 与 ponytail
 

@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.0.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
+DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.1.0）把四个可独立开关的功能打成一个 bundle：git-bash、workflow、ponytail、extend，另带载体行、管理标签和 Settings 规则/初始化设置。
 
 | 功能 | 行 id | 说明 |
 |---|---|---|
@@ -14,7 +14,7 @@ DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.
 ## 安装与升级
 
 ```powershell
-dsh plugin --profile web add dsh-hiss-plugins@6.0.0
+dsh plugin --profile web add dsh-hiss-plugins@6.1.0
 # 或从 checkout：dsh plugin --profile web add link:./dsh-hiss-plugins
 ```
 
@@ -32,6 +32,12 @@ dsh plugin --profile web add dsh-hiss-plugins@6.0.0
 workflow 不是让每个任务走完整 OpenSpec。常驻规则与 `hiss-workflow` 技能要求模型先判断内在复杂度：Direct 直接改并跑窄检查；Focused 在对话里给最小方案并按需 TDD/排障；只有外部契约、跨模块、持久数据/迁移、安全权限、高不确定性或明确要求规格时才使用 OpenSpec。只有完整变更写 OpenSpec proposal/spec/design/tasks，且不再产生 Superpowers 计划/设计文件。
 
 `/feat`、`/fix` 仍由 extend 注册：两个行同时开启时调用时联动统一分级与确认门槛；关闭 workflow 后恢复独立提示。`/init`、`/review` 不参与联动。
+
+## `/workflow` 命令
+
+`/workflow` 由载体行注册，关闭 workflow 后仍可用：`/workflow status`（或裸命令）查看；`/workflow on`、`/workflow off` 经宿主 pluginManager 持久化启停，效果与 Plugins 开关一致（无 HMR 的 profile 需重启）。
+
+`/workflow migrate` 只读盘点已有 `openspec/`、`docs/superpowers/specs`、`docs/superpowers/plans`、`.superpowers/`、项目级冲突技能和 `AGENTS.md` 引用，报告迁移方案并等待确认；`/workflow migrate --apply` 先在项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/` 备份，再转换活跃规划为 OpenSpec 产物、移动冲突技能，不覆盖已有 OpenSpec、不删除备份、不自动提交。迁移由模型按协议执行，具体细节与边界见 [包 README](dsh-hiss-plugins/README.md)。
 
 OpenSpec CLI 与依赖在 `dsh-hiss-plugins/vendor/openspec/`；锁定版本、快照摘要见 `dsh-hiss-plugins/upstream.lock.json`，第三方许可见 `dsh-hiss-plugins/THIRD_PARTY_NOTICES.md`。普通 OpenSpec 指令/模板更新随固定 CLI 升级一起生效；原样保留的 Superpowers 工程技能可在审核后同步，被替代的规划技能需人工评估。开发期命令：
 

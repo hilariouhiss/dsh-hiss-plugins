@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v6.0.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
+> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v6.1.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
 
 ## 检查
 
@@ -14,9 +14,9 @@
 
 | 路径 | 作用 |
 |---|---|
-| `dsh-hiss-plugins/lib/index.js` | 载体行：规则 store/prompt、设置路由、CodeGraph 自动初始化 |
+| `dsh-hiss-plugins/lib/index.js` | 载体行：规则 store/prompt、设置路由、CodeGraph 自动初始化；另注册始终可用的 `/workflow` 控制/迁移命令 |
 | `dsh-hiss-plugins/lib/gitbash/` | Windows Git Bash 执行器、解析逻辑与宿主 `bash` 工具 |
-| `dsh-hiss-plugins/lib/workflow/` | 统一工作流：`policy.js` 三级分流与提示、`skills.js` + `upstream/` 技能包、`link.js` 可选 extend 联动、`openspec-cli.js` 随包 CLI、`index.js` 行接缝 |
+| `dsh-hiss-plugins/lib/workflow/` | 统一工作流：`policy.js` 三级分流与提示、`skills.js` + `upstream/` 技能包、`link.js` 可选 extend 联动、`openspec-cli.js` 随包 CLI、`index.js` 行接缝、`control.js` 载体 `/workflow` 命令、`migration.js` 迁移协议 |
 | `dsh-hiss-plugins/lib/extend/` | `/init`、`/fix`、`/feat`、`/review`；后两者在调用时检查 workflow 链接 |
 | `dsh-hiss-plugins/lib/ponytail/` | 等级命令与常驻提示，不参与 workflow |
 | `dsh-hiss-plugins/lib/setup/` | 设置/规则、自动初始化；OpenSpec 初始化要求 workflow 活跃，命令来自随包 CLI |
@@ -60,6 +60,13 @@
 - 自动初始化 OpenSpec：`node <bundled> init --tools none --no-animation --scope project`，且要求 workflow 链接活跃；CodeGraph 仍归载体行。
 - `/openspec` 显式选择完整流程；`/feat`、`/fix` 只在 workflow 活跃时联动，仍保留规划/诊断轮次不写产品代码的确认门槛。
 
+## `/workflow` 命令
+
+- `/workflow [status]` 查行状态；`/workflow on|off` 经宿主 `pluginManager.listPlugins()` 找 `dsh-hiss-plugins/workflow` 行并调用 `setPluginEnabled(entryId, enabled)`，按 `application` 如实报告 applied / restart-required / 错误。命令必须注册在载体行，不能放 workflow 行，否则关闭后无法再开。
+- `/workflow migrate` 是只读预览：解析 cwd 后由 `migration.js` 生成模型指令，盘点 `openspec/`、`docs/superpowers/specs|plans`、`.superpowers/`、项目级 `.agents/skills` / `.dsh/skills` 与 AGENTS 引用，不改文件。
+- `/workflow migrate --apply` 是显式授权迁移：原文件先备份到项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/`，已有 OpenSpec 权威不得覆盖/删除，活跃 Superpowers 文档按 OpenSpec 工作流转换，只移动冲突项目级技能，不提交。
+- `/workflow` 迁移 source kind 是 `workflow-migrate`；浏览器半 ECHOED_COMMANDS 含 `workflow`、COMMAND_PROMPT_SOURCES 含 `workflow-migrate`。
+
 ## 上游同步
 
 `upstream.lock.json` 固定 OpenSpec 版本 + vendor 树 SHA-256、Superpowers 提交 + 保留技能目录 SHA-256。`scripts/sync-upstream.mjs --check` 离线核验。升级只能走 `sync-upstream.mjs openspec <exact-version>` 或 `sync-upstream.mjs superpowers <git-ref>`，审阅 diff 并跑测试；运行时绝不联网更新。
@@ -68,7 +75,7 @@
 
 ## 测试与陷阱
 
-- `test/workflow/*`：三级分流/确认提示、随包 CLI 无 PATH 可运行、技能注册与释放、可选 link。
+- `test/workflow/*`：三级分流/确认提示、随包 CLI 无 PATH 可运行、技能注册与释放、可选 link、`/workflow` 启停与迁移协议。
 - `test/extend/workflow-link.test.js`：/feat /fix 联动与关闭回退、/review 独立。
 - `test/upstream-lock.test.js`：版本、锁检查、打包文件列表。`test/manifest.test.js`、`test/patch.test.js`、`test/client.test.js` 守四功能五顶层行、导出和浏览器字典。
 - setup 测试默认注册临时 workflow link；关闭链接的显式测试断言 OpenSpec 初始化不运行而 CodeGraph 仍运行。
