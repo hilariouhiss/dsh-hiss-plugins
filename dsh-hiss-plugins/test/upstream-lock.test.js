@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
@@ -19,6 +20,25 @@ test("the offline lock check proves the vendored bytes match", () => {
 	const result = spawnSync(process.execPath, ["scripts/sync-upstream.mjs", "--check"], { cwd: root, encoding: "utf8" });
 	assert.equal(result.status, 0, result.stderr + result.stdout);
 	assert.match(result.stdout, /upstream lock OK/u);
+});
+
+test("every vendored CLI file is tracked by Git, including nested node_modules", () => {
+	const vendor = join(root, "dsh-hiss-plugins", "vendor", "openspec");
+	const files = [];
+	function walk(directory, prefix = "") {
+		for (const entry of readdirSync(directory, { withFileTypes: true })) {
+			const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+			if (entry.isDirectory()) walk(join(directory, entry.name), relative);
+			else if (entry.isFile()) files.push(`dsh-hiss-plugins/vendor/openspec/${relative}`);
+		}
+	}
+	walk(vendor);
+	const result = spawnSync("git", ["ls-files", "--", "dsh-hiss-plugins/vendor/openspec"], { cwd: root, encoding: "utf8" });
+	assert.equal(result.status, 0, result.stderr);
+	const tracked = result.stdout.split(/\r?\n/u).filter(Boolean).sort();
+	const missing = files.filter((file) => !tracked.includes(file));
+	assert.deepEqual(missing, [], "vendored files ignored or not added to Git disappear on a clean checkout");
+	assert.equal(tracked.length, files.length, "Git must track exactly the vendored files this checkout has");
 });
 
 test("the shipped manifest carries vendor bytes, lock and notices", () => {
