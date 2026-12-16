@@ -1,5 +1,6 @@
 /**
- * The `extend` row: one host half for the four extension commands.
+ * The `extend` row: one host half for the four extension commands and the
+ * user-invocable `simplify` skill.
  *
  * `/init` and `/fix` keep the behavior they had as separate rows; `/feat` adds
  * the plan-first feature workflow and `/review` adds the report-only review
@@ -8,6 +9,8 @@
  * `/init` is registered through an optional injection because it is the only
  * command that needs the session working directory: a profile without that
  * service keeps `/fix`, `/feat`, and `/review`.
+ * `simplify` is registered through its own optional injection and uses DSH's
+ * native user-invoked skill path, so it needs no host command or workflow link.
  *
  * @module dsh-hiss-plugins/extend
  */
@@ -16,6 +19,7 @@ import { buildInitPrompt } from "./init-prompt.js";
 import { buildFixPrompt } from "./fix-prompt.js";
 import { buildFeatPrompt } from "./feat-prompt.js";
 import { buildReviewPrompt } from "./review-prompt.js";
+import { simplifySkill } from "./simplify-skill.js";
 import { currentWorkflowLink } from "../workflow/link.js";
 
 export const name = "extend";
@@ -68,6 +72,13 @@ export function apply(ctx) {
 			name: "init",
 			description: "Read this project and write AGENTS.md",
 			handler: (invocation) => runInit(cwdCtx, invocation),
+		});
+	});
+	ctx.inject(["skills"], (skillsCtx) => {
+		skillsCtx.skills.register({
+			...simplifySkill,
+			source: "plugin",
+			invocation: { modelInvocable: false, userInvocable: true },
 		});
 	});
 }

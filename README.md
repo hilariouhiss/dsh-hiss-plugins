@@ -7,7 +7,7 @@ DeepSeek Harness（DSH）插件仓库。唯一发布包 `dsh-hiss-plugins`（v6.
 | workflow | `dsh-hiss-plugins-workflow` | 统一 Superpowers 工程方法与 OpenSpec 规格流程；随包固定 `@fission-ai/openspec@2.4.1` CLI 与选定技能快照；按 Direct / Focused / Full change 自适应选择流程，完整变更才落 OpenSpec 产物 |
 | gitbash | `dsh-hiss-plugins-gitbash` | Windows 上的 Git Bash shell 与 `bash` 工具；非 Windows 默认禁用 |
 | ponytail | `dsh-hiss-plugins-ponytail` | ponytail 采纳提示与 `/ponytail` 级别切换 |
-| extend | `dsh-hiss-plugins-extend` | `/init`、`/fix`、`/feat`、`/review`；workflow 同时开启时 `/fix`、`/feat` 联动统一工作流，关闭时退回独立提示 |
+| extend | `dsh-hiss-plugins-extend` | `/init`、`/fix`、`/feat`、`/review`、`/simplify`；workflow 同时开启时 `/fix`、`/feat` 联动统一工作流，关闭时退回独立提示 |
 
 6.0.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为顶层 `dsh-hiss-plugins-workflow`。旧 profile 的两条覆盖成为孤儿，升级时删除；原先关闭任一旧功能的用户应关闭新的 workflow 开关（默认开）。行 ID 与导出变更见包内 README。
 
@@ -31,7 +31,7 @@ dsh plugin --profile web add dsh-hiss-plugins@6.0.0
 
 workflow 不是让每个任务走完整 OpenSpec。常驻规则与 `hiss-workflow` 技能要求模型先判断内在复杂度：Direct 直接改并跑窄检查；Focused 在对话里给最小方案并按需 TDD/排障；只有外部契约、跨模块、持久数据/迁移、安全权限、高不确定性或明确要求规格时才使用 OpenSpec。只有完整变更写 OpenSpec proposal/spec/design/tasks，且不再产生 Superpowers 计划/设计文件。
 
-`/feat`、`/fix` 仍由 extend 注册：两个行同时开启时调用时联动统一分级与确认门槛；关闭 workflow 后恢复独立提示。`/init`、`/review` 不参与联动。
+`/feat`、`/fix` 仍由 extend 注册：两个行同时开启时调用时联动统一分级与确认门槛；关闭 workflow 后恢复独立提示。`/init`、`/review` 不参与联动。`/simplify [target or focus]` 由 extend 提供为仅用户可调用的 runtime 技能，经 DSH 原生 `/技能名` 路径加载；不带参数时处理当前任务及其直接相关文件，不依赖 workflow。
 
 ## `/workflow` 命令
 

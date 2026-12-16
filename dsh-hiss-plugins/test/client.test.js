@@ -322,6 +322,7 @@ test("a plugin command run is echoed as a chat node, so a never-messaged session
 	const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name: "review", args: " 整个插件" } };
 	assert.equal(definition.match({ type: "command/run", seq: 8, time: 1, data: { commandId: "cmd-3", name: "lan", args: "" } }), null, "the removed /lan command is not echoed");
 	assert.equal(definition.match({ type: "command/run", seq: 6, time: 1, data: { commandId: "cmd-2", name: "goal" } }), null, "another plugin's command is not echoed");
+	assert.equal(definition.match({ type: "command/run", seq: 9, time: 1, data: { commandId: "cmd-4", name: "simplify", args: " README.md" } }), null, "/simplify is a native skill invocation, not a host command echo");
 	assert.equal(definition.match({ type: "command/done", seq: 7, time: 1, data: { commandId: "cmd-1", kind: "success", text: "done" } }), null);
 	const match = { ...definition.match(run), event: run };
 	const state = definition.start({}, match);
@@ -351,6 +352,8 @@ test("a command prompt handed to the model is hidden instead of becoming a turn-
 	}
 	const ponytail = { type: "user/message", seq: 11, time: 1, data: { id: "msg-ponytail", content: [{ type: "text", text: "instructions" }], source: { kind: "skill-invocation", name: "ponytail", form: "instructions" } } };
 	assert.deepEqual(definition.match(ponytail), { id: "msg-ponytail", role: "start", exclusive: true }, "the /ponytail prompt claims chat");
+	const simplifySkill = { type: "user/message", seq: 11, time: 1, data: { id: "msg-simplify", content: [{ type: "text", text: "instructions" }], source: { kind: "skill-invocation", name: "simplify", form: "instructions" } } };
+	assert.equal(definition.match(simplifySkill), null, "the native /simplify skill injection stays with the host's skill UI");
 	assert.equal(definition.match({ type: "user/message", seq: 12, time: 1, data: { id: "msg-user", content: [], source: { kind: "user" } } }), null, "a human message is never hidden");
 	assert.equal(definition.match({ type: "user/message", seq: 13, time: 1, data: { id: "msg-schedule", content: [], source: { kind: "schedule" } } }), null, "another producer's trigger stays visible");
 	assert.equal(definition.match({ type: "command/run", seq: 14, time: 1, data: { commandId: "cmd-1", name: "review" } }), null, "only the prompt message is hidden, not the command run");
@@ -464,7 +467,7 @@ test("the tab renders one labelled switch per feature once the list arrives", as
 	assert.deepEqual(inputs.map((node) => node.props.checked), MAPPED.map((row) => row.enabled));
 	assert.deepEqual(inputs.map((node) => node.props.disabled), MAPPED.map((row) => !row.toggleable));
 	const text = textOf(tree);
-	for (const copy of ["Git Bash shell on Windows", "Superpowers plus OpenSpec with a bundled pinned CLI; simple tasks skip specs and plans", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix, /feat and /review"]) {
+	for (const copy of ["Git Bash shell on Windows", "Superpowers plus OpenSpec with a bundled pinned CLI; simple tasks skip specs and plans", "ponytail adoption hint and /ponytail level switching", "host extension commands: /init, /fix, /feat, /review and /simplify"]) {
 		assert.ok(text.includes(copy), `the card copy ${copy} is missing`);
 	}
 	assert.ok(text.includes("Enabled"));
@@ -479,7 +482,7 @@ test("the Chinese dictionary resolves the tab copy too", async () => {
 	assert.ok(text.includes("Windows 上的 Git Bash shell"));
 	assert.ok(text.includes("整合 Superpowers 与 OpenSpec，随包固定 CLI；简单任务不写规格或计划"));
 	assert.ok(text.includes("ponytail 采纳提示与 /ponytail 等级切换"));
-	assert.ok(text.includes("宿主扩展命令：/init、/fix、/feat"));
+	assert.ok(text.includes("宿主扩展命令：/init、/fix、/feat、/review、/simplify"));
 });
 
 test("the tab shows the loading line until the manager answers", async () => {

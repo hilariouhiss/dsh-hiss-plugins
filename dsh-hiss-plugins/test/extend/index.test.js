@@ -1,7 +1,8 @@
 /**
  * The extend row's contract: one host half registers `/init`, `/fix`, `/feat`
- * and `/review`; `/init`'s working-directory service is optional, and every
- * command injects its prompt through `agent.followup` as non-user context.
+ * and `/review`, plus the user-only `simplify` skill. The working-directory and
+ * skills services are optional, and every command injects its prompt through
+ * `agent.followup` as non-user context.
  *
  * @module dsh-hiss-plugins/test/extend
  */
@@ -20,12 +21,18 @@ import { buildReviewPrompt } from "../../lib/extend/review-prompt.js";
  * @returns the fake context and its call record.
  */
 function makeContext(options = {}) {
-	const calls = { commands: [], ensured: [], injected: [] };
+	const calls = { commands: [], ensured: [], injected: [], skills: [] };
 	const workingDirectory = {
 		async ensure(agent, signal) {
 			calls.ensured.push({ agent, signal });
 			if (options.ensureError !== undefined) throw options.ensureError;
 			return options.cwd ?? "C:/ws";
+		},
+	};
+	const skills = {
+		register(skill) {
+			calls.skills.push(skill);
+			return () => {};
 		},
 	};
 	/** @type {any} */
@@ -37,8 +44,8 @@ function makeContext(options = {}) {
 		},
 		inject(services, callback) {
 			calls.injected.push(services);
-			if (options.workingDirectory === false) return;
-			callback({ ...ctx, workingDirectory });
+			if (services.includes("workingDirectory") && options.workingDirectory !== false) callback({ ...ctx, workingDirectory });
+			if (services.includes("skills") && options.skills !== false) callback({ ...ctx, skills });
 		},
 	};
 	return { calls, ctx };
@@ -82,10 +89,17 @@ test("the row declares only the commands service", () => {
 	assert.deepEqual(inject, ["commands"]);
 });
 
-test("apply registers /init, /fix, /feat and /review through one host half", () => {
+test("apply registers the four host commands and one user-only simplify skill", () => {
 	const { calls, command } = setup();
 	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "init", "review"]);
-	assert.deepEqual(calls.injected, [["workingDirectory"]], "the optional lookup is the one injected service");
+	assert.deepEqual(calls.injected, [["workingDirectory"], ["skills"]], "both optional lookups run through their own injection");
+	assert.equal(calls.skills.length, 1, "the row contributes exactly one runtime skill");
+	const [simplify] = calls.skills;
+	assert.equal(simplify.name, "simplify");
+	assert.deepEqual(simplify.invocation, { modelInvocable: false, userInvocable: true });
+	assert.equal(simplify.source, "plugin");
+	assert.ok(simplify.description.length > 0);
+	assert.ok(simplify.content.length > 50);
 	const init = command("init");
 	const fix = command("fix");
 	const feat = command("feat");
@@ -107,11 +121,23 @@ test("apply registers /init, /fix, /feat and /review through one host half", () 
 test("a missing workingDirectory keeps the other commands and drops only /init", () => {
 	const { calls, sent, run } = setup({ workingDirectory: false });
 	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "review"]);
-	assert.deepEqual(calls.injected, [["workingDirectory"]]);
+	assert.deepEqual(calls.injected, [["workingDirectory"], ["skills"]]);
+	assert.equal(calls.skills.length, 1, "/simplify needs the skills service, not a working directory");
 	assert.equal(run("fix", "").kind, "success");
 	assert.equal(run("feat", "").kind, "success");
 	assert.equal(run("review", "").kind, "success");
 	assert.equal(sent.length, 3, "the registered commands still inject their prompts");
+});
+
+test("a missing skills service keeps every command and drops only /simplify", () => {
+	const { calls, sent, run } = setup({ skills: false });
+	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "init", "review"]);
+	assert.equal(calls.skills.length, 0);
+	assert.deepEqual(calls.injected, [["workingDirectory"], ["skills"]]);
+	assert.equal(run("fix", "").kind, "success");
+	assert.equal(run("feat", "").kind, "success");
+	assert.equal(run("review", "").kind, "success");
+	assert.equal(sent.length, 3, "every host command still injects its prompt");
 });
 
 test("a bare /init sends the prompt as collapsed context and succeeds", async () => {

@@ -6,12 +6,18 @@ import { buildReviewPrompt } from "../../lib/extend/review-prompt.js";
 
 function setup() {
 	const commands = [];
-	const ctx = { commands: { register(definition) { commands.push(definition); } }, inject() {} };
+	const skills = [];
+	const ctx = {
+		commands: { register(definition) { commands.push(definition); } },
+		inject(services, callback) {
+			if (services.includes("skills")) callback({ ...ctx, skills: { register(skill) { skills.push(skill); return () => {}; } } });
+		},
+	};
 	apply(ctx);
 	const sent = [];
 	const agent = { followup(message) { sent.push(message); } };
 	const run = (name, input = "") => commands.find((entry) => entry.name === name).handler({ agent, rawInput: input, signal: new AbortController().signal });
-	return { run, sent };
+	return { run, sent, skills };
 }
 
 test("/feat and /fix use the live workflow link while /review stays independent", () => {
@@ -41,4 +47,17 @@ test("removing the workflow link immediately restores the standalone extend prom
 	standalone.run("feat", "add export");
 	assert.match(standalone.sent[0].content[0].text, /smallest change/u);
 	assert.notEqual(standalone.sent[0].content[0].text, "linked");
+});
+
+test("the simplify skill is registered whether or not a workflow link exists", () => {
+	const standalone = setup();
+	const unregister = registerWorkflowLink({ commandPrompt: () => "linked" });
+	try {
+		const linked = setup();
+		assert.deepEqual(linked.skills.map((skill) => skill.name), ["simplify"]);
+	} finally {
+		unregister();
+	}
+	assert.deepEqual(standalone.skills.map((skill) => skill.name), ["simplify"]);
+	assert.equal(standalone.skills[0].content.includes("linked"), false);
 });

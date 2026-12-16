@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
 
 ## 五条顶层行、四个功能开关
 
@@ -12,7 +12,7 @@
 | `dsh-hiss-plugins-gitbash` | `dsh-hiss-plugins/gitbash` | Windows 上接入 Git Bash（非 Windows 默认禁用） |
 | `dsh-hiss-plugins-workflow` | `dsh-hiss-plugins/workflow` | 统一工作流、runtime 技能包、`/openspec`、OpenSpec 自动初始化、可选 extend 联动 |
 | `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | ponytail 提示段与 `/ponytail` 等级命令 |
-| `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | `/init`、`/fix`、`/feat`、`/review` |
+| `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | `/init`、`/fix`、`/feat`、`/review`、`/simplify` |
 
 6.0.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为 `dsh-hiss-plugins-workflow`，移除 `./superpowers`、`./openspec` 导出。旧 profile 覆盖已找不到目标行：升级后应删除这两条覆盖；原先关闭任一旧行的用户应关闭新的 workflow 开关（默认开启）。旧开关状态不自动迁移。
 
@@ -34,7 +34,7 @@ workflow 行提供 `workflow:adoption` 提示、`hiss-workflow` 技能、被整�
 
 - `/openspec [request]` 显式选择完整流程，统一提示中携带随包 CLI 的绝对命令。
 - 自动初始化 OpenSpec 使用同一入口和 `--tools none --no-animation --scope project`，不生成第二套 `openspec-*` 技能；只有 workflow 行活跃且设置开启时才运行。它不属于旧的两框架开关。
-- `extend` 仍注册 `/feat`、`/fix`。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把请求交给统一分级与确认规则；workflow 不在时，两命令使用原独立提示。`/init`、`/review` 不参与联动。
+- `extend` 仍注册 `/feat`、`/fix`。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把请求交给统一分级与确认规则；workflow 不在时，两命令使用原独立提示。`/init`、`/review` 和仅用户可调用的原生技能 `/simplify` 不参与联动。
 
 ### 同步上游更新
 
@@ -54,6 +54,7 @@ node scripts/sync-upstream.mjs superpowers <git-ref>
 - `/fix [symptom]`：先诊断、给证据与最小修复，用户明确确认后才实施；workflow 活跃时先分级，轻任务不写持久计划。
 - `/feat [feature]`：先规划、等明确确认；workflow 活跃时 Direct/Focused 只在对话里给简短方案，完整变更走 OpenSpec；workflow 不活跃时保留独立规划提示。
 - `/review [target]`：只读审查并报告；不修改文件，不创建规格或计划。
+- `/simplify [target or focus]`：由 extend 的可选 `skills` 注入注册为仅用户可调用的 runtime 技能，走 DSH 原生 `/技能名` 调用，不注册同名宿主命令。精炼中英文文字、统一术语并简化代码和测试，保留含义、行为、公共契约和有意义的覆盖。不带参数时处理当前任务及其直接相关文件，不作无提示的全仓清理；目标或术语不明确时先询问。规则改编自 [Legend Skills 的 simplify](https://github.com/legendapp/legend-skills)，MIT 许可与固定版本见包内 `lib/extend/simplify-NOTICE.md`。
 
 ## `/workflow` 控制与迁移命令
 
@@ -79,6 +80,7 @@ Settings 页的 `dsh-hiss-plugins` 一节读取/保存 `~/.dsh/hiss-plugins.json
 ## 已知边界
 
 - DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件覆盖常见用户级 Superpowers 安装；项目目录里另放的同名 `brainstorming`/`writing-plans` 不能被 runtime 覆盖。
+- `/simplify` 遵循同一优先级：项目级同名技能可以覆盖插件 runtime 版本，同名宿主命令也优先；其清理规则是模型指令，不是强制检查或确定性改写器。
 - 这些是模型指令与技能注册层面的编排，不是文件系统强制拦截；模型仍可能误判复杂度或写出额外文件。
 - 已存在的 `docs/superpowers`、OpenSpec 产物与项目级 `openspec-*` 技能不会自动删除或迁移。
 - 插件要求 DSH `0.3.0-rc.1` 兼容线（peer/dev 保持 `^0.3.0-rc.1` / 精确版本）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev。
