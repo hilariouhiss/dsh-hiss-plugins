@@ -1,5 +1,6 @@
 import { applySetup } from "./setup/index.js";
 import { registerWorkflowControl } from "./workflow/control.js";
+import { applyCodegraph } from "./codegraph/index.js";
 
 /**
  * The bundle's carrier row.
@@ -23,4 +24,5 @@ export const inject = [];
 export function apply(ctx) {
 	applySetup(ctx);
 	registerWorkflowControl(ctx);
+	applyCodegraph(ctx);
 }

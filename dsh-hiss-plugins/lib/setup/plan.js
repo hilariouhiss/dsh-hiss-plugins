@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { openspecCommand } from "../workflow/openspec-cli.js";
+import { codegraphCommand } from "../codegraph/cli.js";
 
 /**
  * Plan the automatic project initializations a new session may trigger.
@@ -16,7 +17,7 @@ import { openspecCommand } from "../workflow/openspec-cli.js";
 /** The command each initialization runs. */
 export const INIT_COMMANDS = {
 	openspec: openspecCommand(["init", "--tools", "none", "--no-animation", "--scope", "project"]),
-	codegraph: "codegraph init -y",
+	codegraph: codegraphCommand(["init", "-y"]),
 };
 
 /** The artifact whose presence says a project is already initialized. */

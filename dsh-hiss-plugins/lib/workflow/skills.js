@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { workflowSkillText } from "./policy.js";
+import { bundledOpenspecSkills } from "./openspec-skills.js";
 
 /** Upstream engineering skills retained verbatim by the package. */
 export const UPSTREAM_SKILLS = [
@@ -84,7 +85,7 @@ function upstreamSkill(name) {
 	if (!match) throw new Error(`invalid upstream skill: ${name}`);
 	const description = /^description:\s*(.+)$/mu.exec(match[1])?.[1]?.trim();
 	if (!description) throw new Error(`missing upstream description: ${name}`);
-	return { name, description, content: match[2].trim(), path, resourceBase: dirname(path), source: "upstream-superpowers" };
+	return { name, description, content: match[2].trim(), path, resourceBase: { kind: "directory", path: dirname(path) }, source: "upstream-superpowers" };
 }
 
 /**
@@ -97,5 +98,6 @@ export function workflowSkills(cliCommand) {
 		{ name: "hiss-workflow", description: "Triage task complexity, choose Direct, Focused or Full change, and run the unified OpenSpec plus engineering workflow", content: workflowSkillText(cliCommand), source: "plugin" },
 		...WRAPPERS.map((skill) => ({ ...skill, source: "plugin" })),
 		...UPSTREAM_SKILLS.map(upstreamSkill),
+		...bundledOpenspecSkills(cliCommand),
 	];
 }

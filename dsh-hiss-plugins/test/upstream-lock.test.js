@@ -11,6 +11,7 @@ const lock = JSON.parse(readFileSync(new URL("../upstream.lock.json", import.met
 test("the lock pins the vendored OpenSpec version and Superpowers commit", () => {
 	assert.equal(lock.openspec.version, "2.4.1");
 	assert.equal(lock.openspec.package, "@fission-ai/openspec");
+	assert.match(lock.openspec.bundledSkillsTreeHash, /^[0-9a-f]{64}$/u);
 	assert.match(lock.superpowers.commit, /^[0-9a-f]{40}$/u);
 	assert.ok(lock.superpowers.skills.includes("test-driven-development"));
 	for (const name of ["brainstorming", "writing-plans", "hanging-or-fake"]) assert.ok(!lock.superpowers.skills.includes(name));

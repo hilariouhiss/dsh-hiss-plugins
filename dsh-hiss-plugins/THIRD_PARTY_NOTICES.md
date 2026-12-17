@@ -1,8 +1,14 @@
 # Third-party notices
 
-The plugin bundles the unmodified OpenSpec CLI and its runtime dependency closure under vendor/openspec. Each installed package keeps its own license file. upstream.lock.json pins the exact tree.
+The plugin bundles the unmodified OpenSpec CLI and its runtime dependency closure under vendor/openspec. Each installed package keeps its own license file. upstream.lock.json pins the exact trees.
 
-Retained Superpowers skill snapshots are under lib/workflow/upstream; upstream.lock.json records their source commit and hashes. Plugin-authored wrapper skills are not upstream copies.
+Bundled OpenSpec skill files under lib/workflow/openspec-skills are generated from the pinned CLI templates; see lib/workflow/openspec-skills-NOTICE.md for source and license.
+
+Retained Superpowers skill snapshots are under lib/workflow/upstream with their upstream license/source recorded in upstream.lock.json. Plugin-authored wrapper skills are not upstream copies.
+
+Bundled Ponytail skills under lib/ponytail/skills are verbatim upstream v4.9.0 copies; see lib/ponytail/ponytail-NOTICE.md for source and license.
+
+Runtime dependency @colbymchenry/codegraph@1.6.7 and its installed platform bundle are MIT-licensed CodeGraph software; the plugin launches the bundled executable only as a subprocess from its own dependency tree.
 
 ## Bundled OpenSpec and dependencies
 

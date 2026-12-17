@@ -14,6 +14,7 @@ const shipped = (relative) => new URL(`../${relative}`, import.meta.url);
 const HOST_PROVIDED = [
 	"@deepseek-ai/dsh-bash-sandbox",
 	"@deepseek-ai/dsh-llm",
+	"@deepseek-ai/dsh-mcp-client",
 	"@deepseek-ai/dsh-skill",
 	"@deepseek-ai/dsh-tool-bash",
 ];
@@ -106,7 +107,7 @@ test("the retired init and fix subpaths stay removed", () => {
 });
 
 test("the two old planning rows are replaced by the single workflow export", () => {
-	assert.equal(manifest.version, "5.1.0");
+	assert.equal(manifest.version, "5.2.0");
 	assert.equal(manifest.exports?.["./workflow"], "./lib/workflow/index.js");
 	for (const retired of ["superpowers", "openspec"]) {
 		assert.equal(manifest.exports?.[`./${retired}`], undefined);
@@ -114,9 +115,8 @@ test("the two old planning rows are replaced by the single workflow export", () 
 	}
 });
 
-test("the retired project-mcp feature and its host dependency stay removed", () => {
+test("the retired project-mcp feature stays removed and host MCP client stays out of dependencies", () => {
 	assert.equal(manifest.exports?.["./project-mcp"], undefined);
 	assert.equal(manifest.exports?.["./project-mcp/icon"], undefined);
-	assert.equal(manifest.peerDependencies?.["@deepseek-ai/dsh-mcp-client"], undefined);
-	assert.equal(manifest.devDependencies?.["@deepseek-ai/dsh-mcp-client"], undefined);
+	assert.equal(manifest.dependencies?.["@deepseek-ai/dsh-mcp-client"], undefined);
 });

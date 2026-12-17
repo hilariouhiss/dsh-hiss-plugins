@@ -1,20 +1,20 @@
 /**
- * The ponytail adoption layer: the mode-aware prompt section and the `/ponytail`
- * level switch.
+ * The ponytail adoption layer: the bundled Ponytail skill set, the mode-aware
+ * prompt section and the `/ponytail` level switch.
  *
- * This restores the half of the deleted `@hilariouhiss/dsh-ponytail` plugin that DSH
- * cannot supply natively. The six ponytail skills are discovered from a scanned root
- * (`~/.agents/skills` by default) and `/ponytail-review` and friends already work
- * through the harness's own user-invocation path, so this row vendors nothing and
- * registers no skill provider and no per-skill commands. What is missing without it
- * is the *level*: an always-on hint that keeps the skill in play, and a switch that
- * changes how hard it applies.
+ * The six ponytail skills are bundled with the plugin and registered as runtime
+ * skills, so `/ponytail` and `/ponytail-review` and friends work without a user-
+ * or project-level installation. The row also supplies the missing *level*: an
+ * always-on hint that keeps the skill in play, and a switch that changes how
+ * hard it applies. Project-level skills still outrank runtime skills by DSH's
+ * normal precedence rules.
  *
  * @module dsh-hiss-plugins/ponytail
  */
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { renderSkillContent } from "@deepseek-ai/dsh-skill";
 import { currentMode, parseLevel, resolveDefaultMode, setMode } from "./mode.js";
+import { ponytailSkills } from "./skills.js";
 
 export const name = "ponytail";
 export const inject = ["commands", "skills", "systemPrompt", "workingDirectory"];
@@ -54,6 +54,7 @@ export function hintFor(scope, fallback) {
  *   `systemPrompt`, `commands`, `skills`, and `workingDirectory`.
  */
 export function apply(ctx) {
+	for (const skill of ponytailSkills()) ctx.skills.register(skill);
 	const defaultMode = resolveDefaultMode();
 	ctx.systemPrompt.section({
 		name: "ponytail:adoption",
@@ -102,7 +103,7 @@ async function runPonytail(ctx, invocation) {
 	if (skill === undefined) {
 		return {
 			kind: "error",
-			text: `The "${SKILL}" skill is not available. Install it into a skills root DSH scans (for example the shared ~/.agents/skills root) and retry.`,
+			text: `The "${SKILL}" skill is not available. Check that the ponytail feature is enabled and its bundled skill files are intact, then retry.`,
 		};
 	}
 	followup(invocation, `${renderSkillContent(skill)}\n\nPonytail level: ${level}. Apply the ${level} column of the Intensity table from now on.`);

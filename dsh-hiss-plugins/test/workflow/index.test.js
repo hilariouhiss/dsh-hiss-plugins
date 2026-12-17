@@ -86,7 +86,57 @@ test("planning-chain replacements route to OpenSpec rather than a second plan, w
 		}
 		assert.match(byName.get("hiss-workflow").content, /Direct.*Focused.*Full change/su);
 		assert.match(byName.get("test-driven-development").content, /^# Test-Driven Development/u);
-		assert.equal(byName.get("test-driven-development").resourceBase.includes("upstream"), true);
+		assert.equal(byName.get("test-driven-development").resourceBase.kind, "directory");
+		assert.equal(byName.get("test-driven-development").resourceBase.path.includes("upstream"), true);
+	} finally {
+		calls.effects[0]();
+	}
+});
+
+test("apply bundles the complete OpenSpec skill set with the bundled CLI command", () => {
+	const { ctx, calls } = makeContext();
+	apply(ctx);
+	try {
+		const expected = [
+			"openspec",
+			"openspec-explore",
+			"openspec-propose",
+			"openspec-new-change",
+			"openspec-continue-change",
+			"openspec-ff-change",
+			"openspec-update-change",
+			"openspec-apply-change",
+			"openspec-verify-change",
+			"openspec-sync-specs",
+			"openspec-archive-change",
+			"openspec-bulk-archive-change",
+			"openspec-onboard",
+		];
+		const byName = new Map(calls.skills.map((skill) => [skill.name, skill]));
+		for (const name of expected) assert.ok(byName.has(name), name);
+		for (const skill of calls.skills) {
+			if (skill.resourceBase === undefined) continue;
+			assert.equal(skill.resourceBase.kind, "directory", skill.name);
+			assert.equal(typeof skill.resourceBase.path, "string", skill.name);
+		}
+		const openspecSkills = calls.skills.filter((skill) => skill.source === "bundled-openspec");
+		assert.deepEqual(openspecSkills.map((skill) => skill.name).sort(), [...expected].sort());
+		for (const skill of openspecSkills) {
+			assert.ok(skill.description.length > 20, skill.name);
+			assert.ok(skill.content.length > 500, skill.name);
+			assert.ok(portable(skill.content).includes(portable(bundledOpenspec())), skill.name);
+			assert.match(skill.content, /bundled OpenSpec CLI/iu, skill.name);
+			assert.match(skill.content, /PATH/u, skill.name);
+			assert.equal(skill.resourceBase.kind, "directory", skill.name);
+			assert.equal(skill.resourceBase.path.replaceAll("\\", "/").endsWith(`/openspec-skills/${skill.name}`), true, skill.name);
+			assert.equal(skill.path.endsWith("SKILL.md"), true, skill.name);
+		}
+		const router = byName.get("openspec");
+		assert.match(router.content, /openspec-propose/u);
+		assert.doesNotMatch(router.content, /\/opsx:/u);
+		for (const reference of ["answers.md", "project-config.md", "where-things-stand.md"]) {
+			assert.ok(existsSync(join(router.resourceBase.path, "references", reference)), reference);
+		}
 	} finally {
 		calls.effects[0]();
 	}

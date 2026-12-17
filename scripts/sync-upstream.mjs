@@ -6,7 +6,7 @@
  *   node scripts/sync-upstream.mjs superpowers <git-ref>
  */
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -17,6 +17,7 @@ const pkg = join(repo, "dsh-hiss-plugins");
 const lockPath = join(pkg, "upstream.lock.json");
 const vendor = join(pkg, "vendor", "openspec");
 const upstream = join(pkg, "lib", "workflow", "upstream");
+const openspecSkills = join(pkg, "lib", "workflow", "openspec-skills");
 const RETAINED = ["test-driven-development", "systematic-debugging", "verification-before-completion", "requesting-code-review", "receiving-code-review", "using-git-worktrees", "finishing-a-development-branch", "diagnosing-superpowers", "dispatching-parallel-agents", "writing-skills"];
 const SUPER_POWERS_URL = "https://github.com/obra/superpowers.git";
 
@@ -65,9 +66,15 @@ function notices() {
 	const linesOut = [
 		"# Third-party notices",
 		"",
-		"The plugin bundles the unmodified OpenSpec CLI and its runtime dependency closure under vendor/openspec. Each installed package keeps its own license file. The lock file pins the exact tree.",
+		"The plugin bundles the unmodified OpenSpec CLI and its runtime dependency closure under vendor/openspec. Each installed package keeps its own license file. upstream.lock.json pins the exact trees.",
+		"",
+		"Bundled OpenSpec skill files under lib/workflow/openspec-skills are generated from the pinned CLI templates; see lib/workflow/openspec-skills-NOTICE.md for source and license.",
 		"",
 		"Retained Superpowers skill snapshots are under lib/workflow/upstream with their upstream license/source recorded in upstream.lock.json. Plugin-authored wrapper skills are not upstream copies.",
+		"",
+		"Bundled Ponytail skills under lib/ponytail/skills are verbatim upstream v4.9.0 copies; see lib/ponytail/ponytail-NOTICE.md for source and license.",
+		"",
+		"Runtime dependency @colbymchenry/codegraph@1.6.7 and its installed platform bundle are MIT-licensed CodeGraph software; the plugin launches the bundled executable only as a subprocess from its own dependency tree.",
 		"",
 		"## Bundled OpenSpec and dependencies",
 		"",
@@ -82,13 +89,28 @@ function check() {
 	const installed = JSON.parse(readFileSync(join(vendor, "package.json"), "utf8"));
 	if (installed.version !== lock.openspec.version) throw new Error(`OpenSpec vendor version ${installed.version} does not match lock ${lock.openspec.version}`);
 	if (treeHash(vendor) !== lock.openspec.treeHash) throw new Error("OpenSpec vendor bytes do not match upstream.lock.json");
+	if (treeHash(openspecSkills) !== lock.openspec.bundledSkillsTreeHash) throw new Error("Bundled OpenSpec skills differ from upstream.lock.json");
 	for (const name of lock.superpowers.skills) {
 		if (treeHash(join(upstream, name, "")) === null || treeHash(join(upstream, name)) !== lock.superpowers.hashes[name]) throw new Error(`Superpowers snapshot differs from lock: ${name}`);
 	}
 	console.log(`upstream lock OK — OpenSpec ${lock.openspec.version}, Superpowers ${lock.superpowers.commit}`);
 }
 
-function syncOpenspec(version) {
+async function writeBundledOpenspecSkills(version) {
+	const moduleUrl = pathToFileURL(join(vendor, "dist", "core", "skill-installer.js")).href + `?version=${encodeURIComponent(version)}`;
+	const { expectedSkillFiles } = await import(moduleUrl);
+	const skills = expectedSkillFiles(version);
+	rmSync(openspecSkills, { recursive: true, force: true });
+	for (const [name, files] of skills) {
+		for (const [relative, text] of files) {
+			const destination = join(openspecSkills, name, ...relative.split("/"));
+			mkdirSync(dirname(destination), { recursive: true });
+			writeFileSync(destination, text);
+		}
+	}
+}
+
+async function syncOpenspec(version) {
 	if (!/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/u.test(version)) throw new Error("pass an exact OpenSpec version");
 	const temp = mkdtempSync(join(tmpdir(), "hiss-sync-openspec-"));
 	try {
@@ -102,9 +124,11 @@ function syncOpenspec(version) {
 			if (entry.name === "@fission-ai" || entry.name === ".bin") continue;
 			cpSync(join(modules, entry.name), join(vendor, "node_modules", entry.name), { recursive: true });
 		}
+		await writeBundledOpenspecSkills(version);
 		const lock = readLock();
 		lock.openspec.version = version;
 		lock.openspec.treeHash = treeHash(vendor);
+		lock.openspec.bundledSkillsTreeHash = treeHash(openspecSkills);
 		writeLock(lock);
 		notices();
 		console.log(`synced OpenSpec ${version}; review the diff and run tests`);
@@ -138,7 +162,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
 	const args = process.argv.slice(2);
 	try {
 		if (args[0] === "--check") check();
-		else if (args[0] === "openspec" && args[1] && args.length === 2) syncOpenspec(args[1]);
+		else if (args[0] === "openspec" && args[1] && args.length === 2) await syncOpenspec(args[1]);
 		else if (args[0] === "superpowers" && args[1] && args.length === 2) syncSuperpowers(args[1]);
 		else throw new Error("usage: sync-upstream.mjs --check | openspec <version> | superpowers <git-ref>");
 	} catch (error) {

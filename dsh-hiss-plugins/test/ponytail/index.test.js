@@ -27,7 +27,7 @@ const SKILL = {
  * @returns the fake context and its call record.
  */
 function makeContext(options = {}) {
-	const calls = { sections: [], commands: [], lookups: [], ensured: [] };
+	const calls = { sections: [], commands: [], registered: [], lookups: [], ensured: [] };
 	return {
 		calls,
 		ctx: {
@@ -42,6 +42,10 @@ function makeContext(options = {}) {
 				},
 			},
 			skills: {
+				register(skill) {
+					calls.registered.push(skill);
+					return () => {};
+				},
 				async get(skillName, lookup) {
 					calls.lookups.push({ skillName, lookup });
 					if (options.get !== undefined) return options.get(skillName, lookup);
@@ -57,6 +61,44 @@ function makeContext(options = {}) {
 		},
 	};
 }
+
+test("apply registers the six bundled Ponytail skills as runtime skills", () => {
+	const { calls } = setup();
+	assert.deepEqual(calls.registered.map((skill) => skill.name).sort(), [
+		"ponytail",
+		"ponytail-audit",
+		"ponytail-debt",
+		"ponytail-gain",
+		"ponytail-help",
+		"ponytail-review",
+	]);
+	for (const skill of calls.registered) {
+		assert.equal(skill.source, "bundled-ponytail", skill.name);
+		assert.ok(skill.description.length > 20, skill.name);
+		assert.ok(skill.content.length > 500, skill.name);
+		assert.ok(skill.path.endsWith("SKILL.md"), skill.name);
+		assert.equal(skill.resourceBase.kind, "directory", skill.name);
+		assert.equal(skill.resourceBase.path, skill.path.replace(/[\\/]SKILL\.md$/u, ""), skill.name);
+	}
+	const ponytail = calls.registered.find((skill) => skill.name === "ponytail");
+	assert.match(ponytail.description, /laziest solution/u);
+	assert.match(ponytail.content, /^# Ponytail/mu);
+	assert.match(ponytail.content, /## Intensity/u);
+	assert.match(ponytail.content, /lite.*full.*ultra/su);
+});
+
+test("/ponytail can load the bundled skill from the registry without an external provider", async () => {
+	const { calls, run, sent } = setup({
+		get: async (skillName) => calls.registered.find((skill) => skill.name === skillName),
+	});
+	const { result } = await run("full");
+	assert.deepEqual(result, { kind: "success", text: "Ponytail mode set to full." });
+	assert.equal(sent.length, 1);
+	const text = sent[0].content[0].text;
+	assert.match(text, /^<skill_content name="ponytail">/u);
+	assert.match(text, /# Ponytail/u);
+	assert.match(text, /Ponytail level: full\. Apply the full column/u);
+});
 
 /**
  * Register the row against a fake host with `PONYTAIL_DEFAULT_MODE` forced, so the

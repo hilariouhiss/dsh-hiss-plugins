@@ -3,7 +3,8 @@
 		"package": "@fission-ai/openspec",
 		"version": "2.4.1",
 		"entry": "vendor/openspec/bin/openspec.js",
-		"treeHash": "85e185361e09754eb463c8ccc52560d2bdcf2e64902f279cc6cb1cb051f1c926"
+		"treeHash": "85e185361e09754eb463c8ccc52560d2bdcf2e64902f279cc6cb1cb051f1c926",
+		"bundledSkillsTreeHash": "d22ffbcc8a513e47eb1b821dd1c9fbacc2f0525f2d61447b350056b7300c1767"
 	},
 	"superpowers": {
 		"source": "https://github.com/obra/superpowers.git",

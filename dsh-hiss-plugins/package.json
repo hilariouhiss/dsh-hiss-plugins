@@ -1,6 +1,6 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "5.1.0",
+	"version": "5.2.0",
 	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying four independently switchable plugins (git-bash, unified workflow, ponytail, extension commands), with a bundled pinned OpenSpec CLI and adaptive engineering workflow, a management tab, automatic-initialization settings and plugin-owned rules.",
 	"keywords": [
 		"dsh",
@@ -31,6 +31,9 @@
 	},
 	"type": "module",
 	"main": "./lib/index.js",
+	"dependencies": {
+		"@colbymchenry/codegraph": "1.6.7"
+	},
 	"exports": {
 		".": "./lib/index.js",
 		"./gitbash": "./lib/gitbash/index.js",
@@ -60,12 +63,14 @@
 	"peerDependencies": {
 		"@deepseek-ai/dsh-bash-sandbox": "^0.3.0-rc.1",
 		"@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-mcp-client": "^0.3.0-rc.1",
 		"@deepseek-ai/dsh-skill": "^0.3.0-rc.1",
 		"@deepseek-ai/dsh-tool-bash": "^0.3.0-rc.1"
 	},
 	"devDependencies": {
 		"@deepseek-ai/dsh-bash-sandbox": "0.3.0-rc.1",
 		"@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-mcp-client": "0.3.0-rc.1",
 		"@deepseek-ai/dsh-skill": "0.3.0-rc.1",
 		"@deepseek-ai/dsh-tool-bash": "0.3.0-rc.1"
 	},

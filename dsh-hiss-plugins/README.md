@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v5.1.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、OpenSpec 规格流程与随包固定 CLI）、**ponytail**、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v5.2.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、内置 OpenSpec 技能、OpenSpec 规格流程与随包固定 CLI）、**ponytail**（内置 6 个技能）、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化、随包 CodeGraph MCP 与插件规则。
 
 ## 五条顶层行、四个功能开关
 
@@ -8,17 +8,19 @@
 
 | 行 id | 模块 | 作用 |
 |---|---|---|
-| `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体：浏览器半、规则与设置路由、CodeGraph 自动初始化 |
+| `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体：浏览器半、规则与设置路由、随包 CodeGraph MCP、引导与自动初始化 |
 | `dsh-hiss-plugins-gitbash` | `dsh-hiss-plugins/gitbash` | Windows 上接入 Git Bash（非 Windows 默认禁用） |
-| `dsh-hiss-plugins-workflow` | `dsh-hiss-plugins/workflow` | 统一工作流、runtime 技能包、`/openspec`、OpenSpec 自动初始化、可选 extend 联动 |
-| `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | ponytail 提示段与 `/ponytail` 等级命令 |
+| `dsh-hiss-plugins-workflow` | `dsh-hiss-plugins/workflow` | 统一工作流、Superpowers 与 OpenSpec runtime 技能包、`/openspec`、OpenSpec 自动初始化、可选 extend 联动 |
+| `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | 内置 6 个 Ponytail runtime 技能、提示段与 `/ponytail` 等级命令 |
 | `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | `/init`、`/fix`、`/feat`、`/review`、`/simplify` |
 
 v5.1.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为 `dsh-hiss-plugins-workflow`，移除 `./superpowers`、`./openspec` 导出。旧 profile 覆盖已找不到目标行：升级后应删除这两条覆盖；原先关闭任一旧行的用户应关闭新的 workflow 开关（默认开启）。旧开关状态不自动迁移。
 
+v5.2.0 将 6 个 Ponytail 技能与完整 13 个 OpenSpec 技能内置为 runtime 技能，并固定 `@colbymchenry/codegraph@1.6.7` 为直接依赖：载体行用随包 CodeGraph 注册 MCP 与自动初始化，不再依赖外部 CodeGraph。
+
 ## workflow：按任务复杂度选择流程
 
-workflow 行提供 `workflow:adoption` 提示、`hiss-workflow` 技能、5 个被整合版本替代的规划链技能，以及 10 个原样保留的上游技能（测试先行、系统排障、完成前验证、代码审查、工作区与收尾、并行分派、编写技能、诊断 Superpowers）。runtime 技能在用户级技能之前解析，因此当前用户级 Superpowers 的全部 15 个同名技能均解析为插件版本。
+workflow 行提供 `workflow:adoption` 提示、`hiss-workflow` 技能、5 个被整合版本替代的规划链技能、10 个原样保留的 Superpowers 上游技能（覆盖全部 15 个 Superpowers 名称），以及从固定 OpenSpec 2.4.1 模板生成的完整 13 个 OpenSpec 技能：`openspec`、`openspec-explore`、`openspec-propose`、`openspec-new-change`、`openspec-continue-change`、`openspec-ff-change`、`openspec-update-change`、`openspec-apply-change`、`openspec-verify-change`、`openspec-sync-specs`、`openspec-archive-change`、`openspec-bulk-archive-change`、`openspec-onboard`。每个 OpenSpec 技能正文都带随包 CLI 的绝对命令前缀说明，示例中的 `openspec ...` 必须替换为该前缀，不查 `PATH`、不安装全局 CLI；`openspec` 主技能的 `references/*` 随技能目录提供。runtime 技能在用户级技能之前解析，因此这些用户级同名技能均解析为插件版本；项目级同名技能仍可按 DSH 优先级覆盖。
 
 workflow 行激活时，会自动把项目级 `.agents/skills`、`.dsh/skills` 中属于当前 Superpowers 15 个名称、`openspec`/`openspec-*` 或 `hiss-workflow` 的技能条目（目录包需含 `SKILL.md`，也处理顶层 `.md`）原样移动到项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/`，保留原相对路径；不覆盖已有备份、不动无关技能、不删除备份。`/workflow on` 在启用前先清理当前会话项目；插件激活时清理已有 agent 的项目并监听 `agent/created` 继续处理新会话。
 
@@ -34,9 +36,17 @@ workflow 行激活时，会自动把项目级 `.agents/skills`、`.dsh/skills` �
 
 `vendor/openspec/` 直接包含官方未修改的 `@fission-ai/openspec@2.4.1` 及固定依赖闭包；`upstream.lock.json` 记录版本与树摘要，`THIRD_PARTY_NOTICES.md` 列明许可。插件只通过子进程调用 `vendor/openspec/bin/openspec.js`，不导入宿主模块图，不查 `PATH`，不需要全局安装或联网。
 
-- `/openspec [request]` 显式选择完整流程，统一提示中携带随包 CLI 的绝对命令。
-- 自动初始化 OpenSpec 使用同一入口和 `--tools none --no-animation --scope project`，不生成第二套 `openspec-*` 技能；只有 workflow 行活跃且设置开启时才运行。它不属于旧的两框架开关。
+- `/openspec [request]` 显式选择完整流程，统一提示中携带随包 CLI 的绝对命令；OpenSpec 技能提供各阶段的详细操作说明，`hiss-workflow` 仍是统一分级与所有权入口。
+- 自动初始化 OpenSpec 使用同一入口和 `--tools none --no-animation --scope project`，不再生成项目级 `openspec-*` 副本；只有 workflow 行活跃且设置开启时才运行。它不属于旧的两框架开关。
 - `extend` 仍注册 `/feat`、`/fix`。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把请求交给统一分级与确认规则；workflow 不在时，两命令使用原独立提示。`/init`、`/review` 和仅用户可调用的原生技能 `/simplify` 不参与联动。
+
+### 随包 CodeGraph
+
+插件把 `@colbymchenry/codegraph@1.6.7` 作为直接依赖，安装时由包管理器带入匹配平台的 bundle（如 `@colbymchenry/codegraph-win32-x64`）。解析代码在 `lib/codegraph/cli.js`：只从插件自己的依赖树定位平台可执行文件与参数，不查 `PATH`、不调用全局 `codegraph`、不触发 CodeGraph 的网络自愈下载；平台包缺失时给出明确错误，不回退到外部安装。
+
+载体行激活时自动挂载随包 CodeGraph MCP server（`serve --mcp --no-telemetry`）：有 `mcpManager` 时通过 `ctx.mcpManager.register("codegraph", …)` 注册，没有管理器时直接用 `@deepseek-ai/dsh-mcp-client` 挂载；工具命名空间为 `mcp__codegraph__codegraph_explore`。若外部配置已占用 `codegraph`，改为注册随包服务器到 `codegraph_bundled`，不启动外部 CodeGraph，引导会指向实际可用的 `mcp__codegraph_bundled__codegraph_explore`。
+
+`codegraph:guidance` 提示段把当前会话工作区作为 `projectPath` 传给模型，并把未建索引时的提示改为随包 CodeGraph 的 `init -y` 绝对命令。自动初始化开关仍由载体行管理，行为与沙箱、跨进程锁不变，只是执行随包可执行文件。外部 CodeGraph 的全局安装或 MCP 配置不会被插件修改；名称冲突时外部服务器可能仍在别处可见，但插件自身只使用随包服务器并把引导指向它。
 
 ### 同步上游更新
 
@@ -48,7 +58,7 @@ node scripts/sync-upstream.mjs openspec 2.4.1
 node scripts/sync-upstream.mjs superpowers <git-ref>
 ```
 
-`--check` 离线核对锁文件、版本、随包与快照文件摘要。`openspec` 用 npm 在临时目录解出精确版本与依赖闭包，禁止生命周期脚本，替换后要求人工审阅 diff 并跑测试。`superpowers` 只更新锁文件中列出的原样保留工程技能；被整合版本替代的规划技能不自动复制，需要人工评估上游变化。锁文件默认固定 Superpowers 提交 `522986dabe61efd8bee711a6ffe30df679cf6195` 与 OpenSpec `2.4.1`。
+`--check` 离线核对锁文件、版本、随包与快照文件摘要，包括内置 OpenSpec 技能树。`openspec` 用 npm 在临时目录解出精确版本与依赖闭包，禁止生命周期脚本，替换后从新随包模板重新生成 `lib/workflow/openspec-skills/` 并更新摘要，再要求人工审阅 diff 并跑测试。`superpowers` 只更新锁文件中列出的原样保留工程技能；被整合版本替代的规划技能不自动复制，需要人工评估上游变化。锁文件默认固定 Superpowers 提交 `522986dabe61efd8bee711a6ffe30df679cf6195` 与 OpenSpec `2.4.1`。内置技能署名见 `lib/workflow/openspec-skills-NOTICE.md` 与 `lib/ponytail/ponytail-NOTICE.md`。
 
 ## extend 命令
 
@@ -73,26 +83,27 @@ node scripts/sync-upstream.mjs superpowers <git-ref>
 
 git-bash 行在 Windows 上解析真正的 Git for Windows `bash.exe`（`DSH_GIT_BASH` 优先，其次 Git 安装根与标准位置），在自己的 realm 中注册执行器和宿主 `bash` 工具，不替换 PowerShell。非 Windows 默认禁用。
 
-ponytail 行提供按 agent 的 `/ponytail lite|full|ultra|off` 等级与随等级变化的常驻提示；它在自身行里使用 `skills` 服务，和 workflow 的 runtime 技能包互不控制。
+ponytail 行内置上游 v4.9.0 的 6 个技能（`ponytail`、`ponytail-review`、`ponytail-audit`、`ponytail-debt`、`ponytail-gain`、`ponytail-help`），随行注册为 runtime 技能，无需用户级安装；同时提供按 agent 的 `/ponytail lite|full|ultra|off` 等级与随等级变化的常驻提示。`/ponytail` 仍通过 `ctx.skills.get("ponytail")` 加载胜出技能（项目级同名副本可覆盖内置版本）；它在自身行里使用 `skills` 服务，和 workflow 的 runtime 技能包互不控制。
 
 ## 设置与规则
 
-Settings 页的 `dsh-hiss-plugins` 一节读取/保存 `~/.dsh/hiss-plugins.json` 的两个初始化开关，以及 `~/.dsh/hiss-rules.json` 中的全局/项目规则。规则由插件注入 `hiss-rules:global`（order 6）和 `hiss-rules:project`（order 7），不写 `AGENTS.md`。OpenSpec 自动初始化受 workflow 行约束，CodeGraph 自动初始化由载体行管理；两者都沿用会话沙箱与跨进程项目锁。
+Settings 页的 `dsh-hiss-plugins` 一节读取/保存 `~/.dsh/hiss-plugins.json` 的两个初始化开关，以及 `~/.dsh/hiss-rules.json` 中的全局/项目规则。规则由插件注入 `hiss-rules:global`（order 6）和 `hiss-rules:project`（order 7），不写 `AGENTS.md`。OpenSpec 自动初始化受 workflow 行约束，CodeGraph 自动初始化由载体行管理并调用随包可执行文件；两者都沿用会话沙箱与跨进程项目锁。
 
 ## 已知边界
 
-- DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件覆盖常见用户级 Superpowers 安装；项目目录里另放的同名 `brainstorming`/`writing-plans` 不能被 runtime 覆盖。
+- DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件内置的 Superpowers、OpenSpec、Ponytail runtime 技能覆盖同名用户级副本；项目目录里另放的同名技能仍不能被 runtime 覆盖（OpenSpec 旧项目副本由 `project-skills.js` 备份移走）。
 - `/simplify` 遵循同一优先级：项目级同名技能可以覆盖插件 runtime 版本，同名宿主命令也优先；其清理规则是模型指令，不是强制检查或确定性改写器。
 - 这些是模型指令与技能注册层面的编排，不是文件系统强制拦截；模型仍可能误判复杂度或写出额外文件。
-- 已存在的 `docs/superpowers`、OpenSpec 产物与项目级 `openspec-*` 技能不会自动删除或迁移。
-- 插件要求 DSH `0.3.0-rc.1` 兼容线（peer/dev 保持 `^0.3.0-rc.1` / 精确版本）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev。
+- 已存在的 `docs/superpowers` 与 OpenSpec 产物不会自动删除；项目级冲突技能只移入备份，不删除。
+- CodeGraph 平台 bundle 体积较大（当前 win32-x64 解包约 277 MB），由安装时的可选依赖提供；不支持或缺少对应平台包时 CodeGraph MCP 会记录警告且不启动，其余功能继续工作。
+- 插件要求 DSH `0.3.0-rc.1` 兼容线（peer/dev 保持 `^0.3.0-rc.1` / 精确版本）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev，唯一非宿主运行时直接依赖是固定版本的 `@colbymchenry/codegraph`。
 
 ## 开发与测试
 
 ```powershell
 pnpm install
 pnpm test                       # 离线；根脚本跑所有包测试与 tag 解析测试
-pnpm check:upstream             # 离线核对 vendor 与 Superpowers 快照
+pnpm check:upstream             # 离线核对 vendor 与 Superpowers/OpenSpec 技能快照
 ```
 
-在 DSH 沙箱内 `pnpm test` 若因子进程限制报 `spawn EPERM`，在包目录运行 `node --test-isolation=none --test`。测试离线，不依赖全局 `openspec`；`test/workflow/openspec-cli.test.js` 直接运行随包 CLI。实现保持纯 JS + JSDoc、ESM、TAB、双引号、分号、LF。发布前按仓库约定走 `node scripts/smoke-profile.mjs` 真实安装冒烟。
+在 DSH 沙箱内 `pnpm test` 若因子进程限制报 `spawn EPERM`，在包目录运行 `node --test-isolation=none --test`。测试离线，不依赖全局 `openspec` 或全局 `codegraph`；`test/workflow/openspec-cli.test.js` 与 `test/codegraph/cli.test.js` 直接运行随包 CLI。实现保持纯 JS + JSDoc、ESM、TAB、双引号、分号、LF。发布前按仓库约定走 `node scripts/smoke-profile.mjs` 真实安装冒烟。

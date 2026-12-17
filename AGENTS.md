@@ -1,6 +1,6 @@
 # AGENTS.md
 
-> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v5.1.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
+> pnpm 单仓，只发布 `dsh-hiss-plugins/`（npm `dsh-hiss-plugins`）。当前 v5.2.0：**五条顶层行、四个功能开关**。运行时保持 ESM、纯 JS + JSDoc、TAB 缩进、双引号、分号、import 显式 `.js`、LF。
 
 ## 检查
 
@@ -14,11 +14,13 @@
 
 | 路径 | 作用 |
 |---|---|
-| `dsh-hiss-plugins/lib/index.js` | 载体行：规则 store/prompt、设置路由、CodeGraph 自动初始化；另注册始终可用的 `/workflow` 控制/迁移命令 |
+| `dsh-hiss-plugins/lib/index.js` | 载体行：规则 store/prompt、设置路由、随包 CodeGraph MCP/引导与自动初始化；另注册始终可用的 `/workflow` 控制/迁移命令 |
 | `dsh-hiss-plugins/lib/gitbash/` | Windows Git Bash 执行器、解析逻辑与宿主 `bash` 工具 |
-| `dsh-hiss-plugins/lib/workflow/` | 统一工作流：`policy.js` 三级分流与提示、`skills.js` + `upstream/` 技能包、`project-skills.js` 项目级冲突技能自动备份、`link.js` 可选 extend 联动、`openspec-cli.js` 随包 CLI、`index.js` 行接缝、`control.js` 载体 `/workflow` 命令、`migration.js` 迁移协议 |
+| `dsh-hiss-plugins/lib/workflow/` | 统一工作流：`policy.js` 三级分流与提示、`skills.js` + `upstream/` + `openspec-skills/` 技能包、`openspec-skills.js` 内置 OpenSpec 技能装载、`project-skills.js` 项目级冲突技能自动备份、`link.js` 可选 extend 联动、`openspec-cli.js` 随包 CLI、`index.js` 行接缝、`control.js` 载体 `/workflow` 命令、`migration.js` 迁移协议 |
 | `dsh-hiss-plugins/lib/extend/` | `/init`、`/fix`、`/feat`、`/review` 宿主命令，以及用户专用的 `simplify` runtime 技能；`/fix`、`/feat` 在调用时检查 workflow 链接 |
-| `dsh-hiss-plugins/lib/ponytail/` | 等级命令与常驻提示，不参与 workflow |
+| `dsh-hiss-plugins/lib/codegraph/` | 随包 CodeGraph 可执行文件解析（`cli.js`）、MCP 管理器/直连挂载、冲突回退命名空间与工作区引导（`index.js`） |
+| `dsh-hiss-plugins/lib/ponytail/` | 内置 6 个 Ponytail 技能、等级命令与常驻提示，不参与 workflow |
+| `dsh-hiss-plugins/lib/skill-file.js` | 内置技能 `SKILL.md` frontmatter 解析（单行与折叠描述） |
 | `dsh-hiss-plugins/lib/setup/` | 设置/规则、自动初始化；OpenSpec 初始化要求 workflow 活跃，命令来自随包 CLI |
 | `dsh-hiss-plugins/lib/client.js` | 手写 lazy-CJS 浏览器半：四功能开关、设置页、命令回显/隐藏 |
 | `dsh-hiss-plugins/vendor/openspec/` | 官方未修改的 `@fission-ai/openspec@2.4.1` 与依赖闭包，只由子进程执行 |
@@ -44,8 +46,8 @@ v5.1.0 已删旧行 `dsh-hiss-plugins-superpowers`、`dsh-hiss-plugins-openspec`
 
 1. 五条行保持顶层、唯一 id、真实导出的 name；功能开关是四个。
 2. `package.json` 的 `files` 必须包含 `lib/`、`locale/`、`vendor/`、`upstream.lock.json`、`THIRD_PARTY_NOTICES.md`、patch、README、LICENSE、icon。vendor 的 `node_modules` 被 `.gitignore` 显式放行；npm pack 也实际包含它。
-3. `@deepseek-ai/*` 只在 peerDependencies（`^0.3.0-rc.1`）与 devDependencies（精确 `0.3.0-rc.1`），绝不在 dependencies。随包 OpenSpec 不进入宿主模块图。
-4. `lib/workflow/index.js` 导出 `name = "workflow"`、`inject = ["commands", "skills", "systemPrompt"]`、`apply`。runtime 技能覆盖全部 15 个用户级 Superpowers 技能；项目级技能优先于 runtime，因此由 `project-skills.js` 在激活/新会话时移入项目备份；运行前已存在的 agent 通过可选 `agents.list()` 一并清理。
+3. `@deepseek-ai/*` 只在 peerDependencies（`^0.3.0-rc.1`）与 devDependencies（精确 `0.3.0-rc.1`），绝不在 dependencies。随包 OpenSpec 不进入宿主模块图；唯一非宿主直接运行时依赖是固定 `1.6.7` 的 `@colbymchenry/codegraph`，只从插件依赖树解析平台包并由子进程运行。
+4. `lib/workflow/index.js` 导出 `name = "workflow"`、`inject = ["commands", "skills", "systemPrompt"]`、`apply`。runtime 技能覆盖全部 15 个用户级 Superpowers 技能并注册 13 个内置 OpenSpec 2.4.1 技能；`lib/ponytail/index.js` 另注册 6 个内置 Ponytail 技能。项目级技能优先于 runtime，因此冲突的 Superpowers/`openspec*`/`hiss-workflow` 由 `project-skills.js` 在激活/新会话时移入项目备份；运行前已存在的 agent 通过可选 `agents.list()` 一并清理。
 5. `/fix`、`/feat` 留在 extend；仅 workflow 活跃时通过 `lib/workflow/link.js` 使用统一 prompt，关闭后恢复独立提示。不要将二者移出 extend。
 6. `/init`、`/review`、`/simplify`、`/ponytail` 不属于 workflow；`/simplify` 仅用户可调用，由 extend 通过可选 `skills` 注入注册，不注册宿主命令。
 7. 浏览器半仍为手写 lazy-CJS，模块 id `dsh-hiss-plugins`，导出 `apply/inject` 形状不变。
@@ -55,9 +57,10 @@ v5.1.0 已删旧行 `dsh-hiss-plugins-superpowers`、`dsh-hiss-plugins-openspec`
 - 三级：Direct（局部明确，不改持久文件）、Focused（单模块有界任务，对话方案）、Full change（外部契约/数据/迁移/跨模块/安全权限/高不确定性/用户明确要求，OpenSpec 独占规划产物）。
 - 判断模型完成，不增加分类器/状态。默认轻路径，证据升级并复用调查；持久 OpenSpec 产物不得静默丢弃。
 - OpenSpec 独占规划时禁止同时写 `docs/superpowers/specs|plans` 或执行账本。工程技能只做方法，简单任务不加载重型流程。
-- `policy.js` 是提示唯一来源；`skills.js` 注册 `hiss-workflow`、5 个被替代规划链名称和 10 个原样保留技能（覆盖当前用户级 Superpowers 全部 15 个名称）。上游技能副本在 `lib/workflow/upstream/`。
+- `policy.js` 是提示唯一来源；`skills.js` 注册 `hiss-workflow`、5 个被替代规划链名称、10 个原样保留技能（覆盖当前用户级 Superpowers 全部 15 个名称）及 13 个内置 OpenSpec 技能。Superpowers 上游副本在 `lib/workflow/upstream/`；OpenSpec 技能由随包 CLI 模板生成到 `lib/workflow/openspec-skills/`，注册正文前置随包 CLI 命令前缀说明；`lib/ponytail/skills/` 为 6 个 Ponytail v4.9.0 原样副本。
 - `openspec-cli.js` 只解析 `vendor/openspec/bin/openspec.js` 与构造固定参数命令；不查 PATH、不安装全局 CLI。CLI 只由子进程执行，不导入宿主。
-- 自动初始化 OpenSpec：`node <bundled> init --tools none --no-animation --scope project`，且要求 workflow 链接活跃；CodeGraph 仍归载体行。
+- 自动初始化 OpenSpec：`node <bundled> init --tools none --no-animation --scope project`，不生成项目级技能副本，且要求 workflow 链接活跃；CodeGraph 仍归载体行。
+- CodeGraph：`lib/codegraph/cli.js` 只从插件自己的 `@colbymchenry/codegraph` 依赖定位平台可执行文件，不查 PATH、不用全局 `codegraph`、不触发自愈下载；`applyCodegraph` 在载体行注册 `codegraph` MCP（被外部占用时回退 `codegraph_bundled`），无 `mcpManager` 时直连 `dsh-mcp-client`，失败只告警不崩溃且不回退外部。自动初始化使用 `codegraphCommand(["init", "-y"])`。
 - `/openspec` 显式选择完整流程；`/feat`、`/fix` 只在 workflow 活跃时联动，仍保留规划/诊断轮次不写产品代码的确认门槛。
 
 ## `/workflow` 命令
@@ -70,15 +73,17 @@ v5.1.0 已删旧行 `dsh-hiss-plugins-superpowers`、`dsh-hiss-plugins-openspec`
 
 ## 上游同步
 
-`upstream.lock.json` 固定 OpenSpec 版本 + vendor 树 SHA-256、Superpowers 提交 + 保留技能目录 SHA-256。`scripts/sync-upstream.mjs --check` 离线核验。升级只能走 `sync-upstream.mjs openspec <exact-version>` 或 `sync-upstream.mjs superpowers <git-ref>`，审阅 diff 并跑测试；运行时绝不联网更新。
+`upstream.lock.json` 固定 OpenSpec 版本 + vendor 树 SHA-256 + 内置 OpenSpec 技能树 SHA-256、Superpowers 提交 + 保留技能目录 SHA-256。`scripts/sync-upstream.mjs --check` 离线核验。升级只能走 `sync-upstream.mjs openspec <exact-version>`（同时从新随包模板重新生成内置 OpenSpec 技能并更新摘要）或 `sync-upstream.mjs superpowers <git-ref>`，审阅 diff 并跑测试；运行时绝不联网更新。
 
 被替代的 `using-superpowers`、`brainstorming`、`writing-plans`、`executing-plans`、`subagent-driven-development` 是插件自有正文，不放进 Superpowers 快照。同步只更新锁文件列出的 10 个原样技能；规划策略变化需人工判断。修改 vendor 任一文件后必须重新生成锁摘要并更新 notices，不得手改版本逃避 `--check`。
 
-`lib/extend/simplify-skill.js` 改编自随包外部的 Legend Skills `simplify`（MIT）；`lib/extend/simplify-NOTICE.md` 固定来源、提交与许可正文，不进入 `upstream.lock.json` 或 `sync-upstream` 快照。
+`lib/ponytail/skills/` 是上游 Ponytail v4.9.0 原样副本，`lib/ponytail/ponytail-NOTICE.md` 固定来源与许可；`lib/workflow/openspec-skills/` 从固定 OpenSpec CLI 模板生成，`lib/workflow/openspec-skills-NOTICE.md` 固定来源与许可。`lib/extend/simplify-skill.js` 改编自随包外部的 Legend Skills `simplify`（MIT）；`lib/extend/simplify-NOTICE.md` 固定来源、提交与许可正文。这些记录不进入 `upstream.lock.json`（OpenSpec 生成技能树摘要除外）或 `sync-upstream` 技能快照。
 
 ## 测试与陷阱
 
-- `test/workflow/*`：三级分流/确认提示、随包 CLI 无 PATH 可运行、技能注册与释放、可选 link、`/workflow` 启停与迁移协议。
+- `test/workflow/*`：三级分流/确认提示、随包 CLI 无 PATH 可运行、Superpowers 与 13 个内置 OpenSpec 技能注册、可选 link、`/workflow` 启停与迁移协议。
+- `test/ponytail/index.test.js`：6 个内置 Ponytail 技能注册、`/ponytail` 从注册表加载、等级与提示契约。
+- `test/codegraph/*`：随包 CodeGraph 解析在空 PATH 下可运行、缺失平台诊断、MCP 管理器注册/直连通路/冲突回退命名空间、引导文本与随包 init 命令。
 - `test/workflow/project-skills.test.js`：项目级目录/平铺技能备份、保留无关技能、唯一备份目录、cwd 找项目根；`index.test.js` 与 `control.test.js` 验证激活和 `/workflow on` 自动清理。
 - `test/extend/workflow-link.test.js`：/feat /fix 联动与关闭回退、/review 与 /simplify 独立；`test/extend/simplify-skill.test.js` 守技能正文、调用范围、四类清理边界和许可记录。
 - `test/upstream-lock.test.js`：版本、锁检查、打包文件列表。`test/manifest.test.js`、`test/patch.test.js`、`test/client.test.js` 守四功能五顶层行、导出和浏览器字典。
