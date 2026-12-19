@@ -3,9 +3,9 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { acquireFileLock } from "../file-lock.js";
 import { dispatch } from "./actions.js";
-import { planInits } from "./plan.js";
+import { INIT_SECTION, initGuidance, planInits } from "./plan.js";
 import { createQueue } from "./queue.js";
-import { readSettings, settingsPath, writeSettings } from "./settings.js";
+import { readSettings, readSettingsSync, settingsPath, writeSettings } from "./settings.js";
 import { applyRulesPrompt, dispatchRules, messageOf, readRulesSync, rulesPath, workspaceList, writeRules } from "./rules.js";
 import { currentWorkflowLink } from "../workflow/link.js";
 
@@ -14,11 +14,12 @@ import { currentWorkflowLink } from "../workflow/link.js";
  * the settings route the settings page and rules editors call, and the optional
  * automatic project initialization it enables.
  *
- * Initialization is opt-in per switch, coordinated across DSH processes by a
- * per-project lock, and never blocks a session: the `agent/created` listener
- * only plans and starts a background command. The init commands use the project
- * directory as their workdir and inherit the session's sandbox policy, so a
- * read-only session never writes; the plugin itself installs nothing.
+ * Background initialization runs only in `always` mode, coordinated across DSH
+ * processes by a per-project lock, and never blocks a session: the
+ * `agent/created` listener only plans and starts a background command when the
+ * current setting is `always`. The init commands use the project directory as
+ * their workdir and inherit the session's sandbox policy, so a read-only session
+ * never writes; the plugin itself installs nothing.
  *
  * @module dsh-hiss-plugins/setup
  */
@@ -47,7 +48,9 @@ export function applySetup(ctx, options = {}) {
 	const rulesFile = options.rulesPath ?? rulesPath(homedir());
 	const saveRulesFile = options.writeRules ?? writeRules;
 	const rules = { current: readRulesSync(rulesFile) };
+	const workflowActive = options.workflowActive ?? (() => currentWorkflowLink() !== undefined);
 	applyRulesPrompt(ctx, () => rules.current);
+	registerInitGuidance(ctx, path, workflowActive);
 	registerSettingsRoute(ctx, path, {
 		storePath: rulesFile,
 		readRules: () => readRulesSync(rulesFile),
@@ -57,7 +60,7 @@ export function applySetup(ctx, options = {}) {
 		},
 		workspaceRegistry: () => serviceOf(ctx, "workspaceRegistry"),
 	}, createQueue());
-	registerAutoInit(ctx, path, options.workflowActive);
+	registerAutoInit(ctx, path, workflowActive);
 }
 
 /** A host service when this profile has one, without requiring it. */
@@ -127,6 +130,34 @@ async function serveSettings(path, request, response, rules, serial = (work) => 
 	respond(response, 200, answer);
 }
 
+/** Make the active initialization mode part of each model turn's system prompt. */
+function registerInitGuidance(ctx, path, workflowActive) {
+	if (typeof ctx.inject !== "function") return;
+	ctx.inject(["systemPrompt"], (promptCtx) => {
+		const service = promptCtx.systemPrompt;
+		if (service === undefined || typeof service.section !== "function") return;
+		const register = () => service.section({
+			name: INIT_SECTION,
+			order: 8,
+			interpolate: false,
+			replacement: "The project initialization mode has changed.",
+			retirement: "The project initialization guidance no longer applies.",
+			text: () => initGuidance({
+				mode: readSettingsSync(path).initMode,
+				workflowActive: workflowActive(),
+			}),
+		});
+		if (typeof promptCtx.effect === "function") {
+			promptCtx.effect(() => {
+				const dispose = register();
+				return () => dispose?.();
+			}, "hiss-plugins.init-guidance");
+		} else {
+			register();
+		}
+	});
+}
+
 /** Mount the settings route when this profile has a Web server; other profiles lose only the page. */
 function registerSettingsRoute(ctx, path, rules, serial) {
 	if (typeof ctx.inject !== "function") return;
@@ -178,7 +209,7 @@ async function runInit(autoCtx, agent, plan, controllers, policy, release) {
 	}
 }
 
-/** Run one project's initializations in the background when a session opens. */
+/** Run one project's always-mode initializations in the background when a session opens. */
 function registerAutoInit(ctx, path, isWorkflowActive) {
 	const workflowActive = isWorkflowActive ?? (() => currentWorkflowLink() !== undefined);
 	if (typeof ctx.inject !== "function") return;

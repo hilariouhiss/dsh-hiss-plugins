@@ -6,12 +6,12 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { SETTINGS_ROUTE, applySetup, serveSettings } from "../../lib/setup/index.js";
 import { GLOBAL_SECTION, PROJECT_SECTION, readRulesSync, writeRules } from "../../lib/setup/rules.js";
-import { INIT_COMMANDS } from "../../lib/setup/plan.js";
+import { INIT_COMMANDS, INIT_SECTION } from "../../lib/setup/plan.js";
 import { writeSettings } from "../../lib/setup/settings.js";
 
 const dirs = [];
@@ -149,7 +149,7 @@ test("the settings route is registered on the web server", () => {
 test("the row asks for exactly the optional services it uses", () => {
 	const { calls, ctx } = makeContext();
 	applyWithRules(ctx, { settingsPath: join(workspace(), "settings.json") });
-	assert.deepEqual(calls.injected, ["systemPrompt", "webServer", "agents,shell,sandboxPolicy"]);
+	assert.deepEqual(calls.injected, ["systemPrompt", "systemPrompt", "webServer", "agents,shell,sandboxPolicy"]);
 });
 
 test("a profile without the optional services still loads", () => {
@@ -164,13 +164,13 @@ test("the route reads and writes the settings document", async () => {
 	const read = fakeResponse();
 	await serveSettings(path, fakeRequest('{"action":"read"}'), read);
 	assert.equal(read.out.status, 200);
-	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { autoInitOpenspec: false, autoInitCodegraph: false } });
+	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { initMode: "off" } });
 
 	const write = fakeResponse();
-	await serveSettings(path, fakeRequest('{"action":"set","key":"autoInitOpenspec","value":true}'), write);
+	await serveSettings(path, fakeRequest('{"action":"set","key":"initMode","value":"smart"}'), write);
 	assert.equal(write.out.status, 200);
 	assert.equal(JSON.parse(write.out.body).ok, true);
-	assert.equal(JSON.parse(readFileSync(path, "utf8")).autoInitOpenspec, true);
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart" });
 });
 
 test("the route refuses a non-POST method and a malformed body", async () => {
@@ -185,7 +185,7 @@ test("the route refuses a non-POST method and a malformed body", async () => {
 
 test("a missing session directory never starts an initialization", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: true });
+	await writeSettings(path, { initMode: "always" });
 	const { calls, ctx } = makeContext();
 	applyWithRules(ctx, { settingsPath: path });
 	const created = calls.listeners.find((entry) => entry.event === "agent/created");
@@ -197,7 +197,7 @@ test("a missing session directory never starts an initialization", async () => {
 
 test("OpenSpec auto-init is skipped when the workflow row is not active", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: true });
+	await writeSettings(path, { initMode: "always" });
 	const { calls, ctx } = makeContext();
 	applyWithRules(ctx, { settingsPath: path, workflowActive: () => false });
 	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
@@ -205,71 +205,95 @@ test("OpenSpec auto-init is skipped when the workflow row is not active", async 
 	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.codegraph]);
 });
 
-test("an enabled switch initializes a missing artifact once per project", async () => {
+test("legacy both-on switches still initialize both missing artifacts", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	writeFileSync(path, JSON.stringify({ autoInitOpenspec: true, autoInitCodegraph: true }));
+	const { root, cwd } = project();
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
+	await until(() => calls.specs.length === 2);
+	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.openspec, INIT_COMMANDS.codegraph]);
+	assert.deepEqual(calls.specs.map((spec) => spec.workdir), [root, root]);
+	await until(() => calls.logs.filter((line) => line.includes("initialized")).length === 2);
+	assert.equal(JSON.parse(readFileSync(path, "utf8")).autoInitOpenspec, true, "reading never rewrites the legacy file");
+});
+
+test("always mode initializes missing artifacts once per project", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { initMode: "always" });
 	const { root, cwd } = project();
 	const { calls, ctx } = makeContext();
 	applyWithRules(ctx, { settingsPath: path });
 	const created = calls.listeners.find((entry) => entry.event === "agent/created");
 	created.listener({ agent: agentAt(cwd) });
-	await until(() => calls.specs.length > 0);
-	assert.equal(calls.specs.length, 1);
-	assert.equal(calls.specs[0].command, INIT_COMMANDS.openspec);
-	assert.equal(calls.specs[0].workdir, root);
-	assert.deepEqual(calls.policies[0].session, agentAt(cwd).session);
-	assert.equal(calls.specs[0].sandboxPolicy.mode, "workspace-write");
-	assert.equal(calls.specs[0].sandboxPolicy.workspaceRoot, root, "the init may write at the project root, not only at the session directory");
-	assert.equal(calls.executed, 1);
+	await until(() => calls.logs.filter((line) => line.includes("initialized")).length === 2);
+	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.openspec, INIT_COMMANDS.codegraph]);
+	assert.deepEqual(calls.specs.map((spec) => spec.workdir), [root, root]);
+	assert.equal(calls.policies.length, 2);
+	for (const policy of calls.policies) assert.deepEqual(policy.session, agentAt(cwd).session);
+	for (const spec of calls.specs) {
+		assert.equal(spec.sandboxPolicy.mode, "workspace-write");
+		assert.equal(spec.sandboxPolicy.workspaceRoot, root, "the init may write at the project root, not only at the session directory");
+	}
+	assert.equal(calls.executed, 2);
 
 	created.listener({ agent: agentAt(cwd) });
 	await new Promise((resolve) => setTimeout(resolve, 30));
-	assert.equal(calls.specs.length, 1, "the same project is initialized once per process");
-	assert.ok(calls.logs.some((line) => line.includes("initialized")));
+	assert.equal(calls.specs.length, 2, "the same project is initialized once per process");
+	assert.equal(calls.executed, 2);
 });
 
-test("a switched-off setting, an existing artifact and a read-only session start nothing", async () => {
-	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: false, autoInitCodegraph: false });
-	const off = makeContext();
-	applyWithRules(off.ctx, { settingsPath: path });
-	off.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
-	await new Promise((resolve) => setTimeout(resolve, 20));
-	assert.equal(off.calls.specs.length, 0, "both switches off");
+test("smart, off and missing settings never start background initialization", async () => {
+	for (const [name, initMode] of [["missing", undefined], ["smart", "smart"], ["off", "off"]]) {
+		const path = join(workspace(), "settings.json");
+		if (initMode !== undefined) await writeSettings(path, { initMode });
+		const item = makeContext();
+		applyWithRules(item.ctx, { settingsPath: path });
+		item.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
+		await new Promise((resolve) => setTimeout(resolve, 20));
+		assert.equal(item.calls.specs.length, 0, `${name} starts no background run`);
+		assert.equal(item.calls.executed, 0, `${name} executes nothing`);
+	}
+});
 
+test("existing artifacts and read-only sessions start nothing in always mode", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { initMode: "always" });
 	const initialized = project();
 	mkdirSync(join(initialized.root, "openspec"));
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	mkdirSync(join(initialized.root, ".codegraph"));
 	const present = makeContext();
 	applyWithRules(present.ctx, { settingsPath: path });
 	present.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(initialized.cwd) });
 	await new Promise((resolve) => setTimeout(resolve, 20));
-	assert.equal(present.calls.specs.length, 0, "the artifact already exists");
+	assert.equal(present.calls.specs.length, 0, "both artifacts already exist");
 
 	const readOnly = makeContext({ policy: { mode: "read-only", workspaceRoot: "/workspace" } });
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
 	applyWithRules(readOnly.ctx, { settingsPath: path });
 	readOnly.calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
+	await until(() => readOnly.calls.policies.length === 2);
 	await new Promise((resolve) => setTimeout(resolve, 20));
-	assert.equal(readOnly.calls.policies.length, 1);
+	assert.equal(readOnly.calls.specs.length, 0);
 	assert.equal(readOnly.calls.executed, 0, "a read-only session never writes");
 });
 
-test("the codegraph switch runs the index command", async () => {
+test("always mode skips an existing artifact and runs the remaining bundled command", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: false, autoInitCodegraph: true });
+	await writeSettings(path, { initMode: "always" });
 	const { root, cwd } = project();
+	mkdirSync(join(root, "openspec"));
 	const { calls, ctx } = makeContext();
 	applyWithRules(ctx, { settingsPath: path });
 	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
-	await until(() => calls.specs.length > 0);
-	assert.equal(calls.specs[0].command, INIT_COMMANDS.codegraph);
+	await until(() => calls.executed === 1);
+	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.codegraph]);
 	assert.equal(calls.specs[0].workdir, root);
 });
 
 test("a failing initialization is logged, never thrown", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	await writeSettings(path, { initMode: "always" });
 	const { calls, ctx } = makeContext({ result: { exitCode: 1, timedOut: false, aborted: false, stderr: { text: "boom" } } });
 	applyWithRules(ctx, { settingsPath: path });
 	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
@@ -285,9 +309,9 @@ test("the rules prompt sections carry the store and update after a save", async 
 		workspaceRegistry: { get(id) { return id === "w1" ? { id: "w1", title: "Repo", path: root } : undefined; } },
 	});
 	applyWithRules(ctx, { settingsPath: settings, rulesPath: rulesFile });
-	assert.deepEqual(calls.sections.map((section) => section.name), [GLOBAL_SECTION, PROJECT_SECTION]);
-	assert.deepEqual(calls.sections.map((section) => section.order), [6, 7]);
-	assert.deepEqual(calls.sections.map((section) => section.interpolate), [false, false]);
+	assert.deepEqual(calls.sections.map((section) => section.name), [GLOBAL_SECTION, PROJECT_SECTION, INIT_SECTION]);
+	assert.deepEqual(calls.sections.map((section) => section.order), [6, 7, 8]);
+	assert.deepEqual(calls.sections.map((section) => section.interpolate), [false, false, false]);
 	assert.match(calls.sections[0].text(), /global rule/u);
 	assert.match(calls.sections[1].text({ session: { header: { cwd: join(root, "src") } } }), /project rule/u);
 	const response = fakeResponse();
@@ -410,8 +434,9 @@ test("the settings route's queue waits for an in-flight rules save before starti
 
 test("a read-only session does not consume the project's one initialization for a writable session", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
-	const { cwd } = project();
+	await writeSettings(path, { initMode: "always" });
+	const { root, cwd } = project();
+	mkdirSync(join(root, ".codegraph"));
 	let mode = "read-only";
 	const { calls, ctx } = makeContext({ policy: () => ({ mode, workspaceRoot: "/workspace" }) });
 	applyWithRules(ctx, { settingsPath: path });
@@ -428,8 +453,9 @@ test("a read-only session does not consume the project's one initialization for 
 
 test("unloading the row aborts an in-flight auto-initialization", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
-	const { cwd } = project();
+	await writeSettings(path, { initMode: "always" });
+	const { root, cwd } = project();
+	mkdirSync(join(root, ".codegraph"));
 	const { calls, ctx } = makeContext({
 		execute(spec) {
 			return {
@@ -441,7 +467,7 @@ test("unloading the row aborts an in-flight auto-initialization", async () => {
 	});
 	applyWithRules(ctx, { settingsPath: path });
 	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
-	await until(() => calls.specs.length > 0);
+	await until(() => calls.specs.length === 1);
 	const disposer = calls.disposers.find((entry) => entry.name === "hiss-plugins.auto-init");
 	assert.ok(disposer, "the auto-init row registers its cleanup effect");
 	disposer.dispose();
@@ -450,8 +476,9 @@ test("unloading the row aborts an in-flight auto-initialization", async () => {
 
 test("two DSH rows on one settings file do not initialize the same project concurrently", async () => {
 	const path = join(workspace(), "settings.json");
-	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: false });
+	await writeSettings(path, { initMode: "always" });
 	const { root, cwd } = project();
+	mkdirSync(join(root, ".codegraph"));
 	let releaseFirst;
 	const first = makeContext({
 		execute() {
@@ -475,4 +502,49 @@ test("two DSH rows on one settings file do not initialize the same project concu
 	await until(() => first.calls.executed === 1);
 	await new Promise((resolve) => setTimeout(resolve, 30));
 	assert.equal(readdirSync(join(path, "..", "hiss-init")).length, 0, "the init lock is removed after the command settles");
+});
+
+test("initialization guidance follows saved modes and workflow state between prompt reads", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { initMode: "off" });
+	let active = false;
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path, workflowActive: () => active });
+	const section = calls.sections.find((entry) => entry.name === INIT_SECTION);
+	assert.ok(section, "the initialization prompt section is registered");
+	assert.match(section.text(), /Project initialization mode: off/u);
+
+	const response = fakeResponse();
+	await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "set", key: "initMode", value: "smart" })), response);
+	assert.equal(JSON.parse(response.out.body).ok, true);
+	let text = section.text();
+	assert.match(text, /Project initialization mode: smart/u, "a saved mode guides the next prompt read without restart");
+	assert.ok(text.includes(INIT_COMMANDS.codegraph));
+	assert.equal(text.includes(INIT_COMMANDS.openspec), false, "an inactive workflow withholds OpenSpec permission");
+	active = true;
+	text = section.text();
+	assert.ok(text.includes(INIT_COMMANDS.openspec), "activating the workflow grants smart OpenSpec permission");
+
+	await writeSettings(path, { initMode: "always" });
+	text = section.text();
+	assert.match(text, /Project initialization mode: always/u);
+	assert.equal(text.includes(INIT_COMMANDS.codegraph), false);
+	assert.equal(text.includes(INIT_COMMANDS.openspec), false);
+});
+
+test("a saved mode change guides subsequent new sessions without reloading the row", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { initMode: "off" });
+	const first = project();
+	const second = project();
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	const created = calls.listeners.find((entry) => entry.event === "agent/created");
+	created.listener({ agent: agentAt(first.cwd) });
+	await new Promise((resolve) => setTimeout(resolve, 20));
+	assert.equal(calls.specs.length, 0, "off schedules nothing");
+	await writeSettings(path, { initMode: "always" });
+	created.listener({ agent: agentAt(second.cwd) });
+	await until(() => calls.specs.length === 2);
+	assert.deepEqual(calls.specs.map((spec) => spec.workdir), [second.root, second.root]);
 });

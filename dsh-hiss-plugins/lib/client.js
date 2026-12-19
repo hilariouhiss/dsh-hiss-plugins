@@ -1,6 +1,6 @@
 /**
  * The bundle's browser half: one management tab in the Plugins page with a switch per
- * feature and the plugin settings page (automatic initialization plus the global and
+ * feature and the plugin settings page (the project initialization mode plus the global and
  * project rule editors).
  *
  * Hand-written lazy-CJS bundle, no build step: executing this file only registers a factory, and the
@@ -37,6 +37,12 @@ window.__ModuleLoader__.load({
 		];
 		/** The same features keyed by the name a card shows. */
 		const FEATURE_BY_KEY = new Map(FEATURES.map((feature) => [feature.key, feature]));
+		/** The one initialization setting, in display order. */
+		const INIT_OPTIONS = [
+			{ value: "always", label: "settingInitAlways" },
+			{ value: "smart", label: "settingInitSmart" },
+			{ value: "off", label: "settingInitOff" },
+		];
 		/** Host theme tokens keep the tab inside the page's look without a stylesheet. */
 		const SECTION_STYLE = { display: "flex", flexDirection: "column", gap: "12px", maxWidth: "760px", color: "var(--dsw-alias-label-primary)" };
 		const LIST_STYLE = { display: "flex", flexDirection: "column", gap: "10px", margin: 0, padding: 0, listStyle: "none" };
@@ -56,13 +62,7 @@ window.__ModuleLoader__.load({
 		const SETTINGS_GROUP_INTRO_STYLE = { margin: 0, fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-secondary)" };
 		const SETTINGS_CARD_STYLE = { minWidth: 0, padding: "0 16px", border: "0.5px solid var(--dsw-alias-settings-card-stroke, var(--dsw-alias-border-l3))", borderRadius: "var(--dsw-radius-xl, 16px)", background: "var(--dsw-alias-settings-card-fill, transparent)" };
 		const SETTINGS_ROW_STYLE = { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "24px", padding: "16px 0" };
-		const SETTINGS_ROW_TEXT_STYLE = { flex: "1 1 auto", minWidth: 0 };
-		const SETTINGS_ROW_TITLE_STYLE = { fontSize: "14px", lineHeight: "20px" };
-		const SETTINGS_ROW_DESCRIPTION_STYLE = { marginTop: "4px", color: "var(--dsw-alias-label-secondary)", fontSize: "12px", lineHeight: "18px" };
 		const SETTINGS_DIVIDER_STYLE = { borderBottom: "0.5px solid var(--dsw-alias-border-l2)" };
-		const SETTINGS_TOGGLE_STYLE = { boxSizing: "border-box", position: "relative", flex: "0 0 auto", width: "36px", height: "20px", padding: "2px", border: 0, borderRadius: "999px", background: "var(--dsw-alias-border-l3)", cursor: "pointer" };
-		const SETTINGS_TOGGLE_ON_STYLE = { ...SETTINGS_TOGGLE_STYLE, background: "var(--dsw-alias-brand-primary)" };
-		const SETTINGS_TOGGLE_THUMB_STYLE = { display: "block", width: "16px", height: "16px", borderRadius: "50%", background: "var(--dsw-alias-switch-thumb, var(--dsw-alias-label-primary-foreground))", transition: "transform 120ms ease" };
 		const SETTINGS_FIELD_STYLE = { display: "flex", flexDirection: "column", gap: "6px", padding: "12px 0" };
 		const SETTINGS_FIELD_TITLE_STYLE = { fontSize: "13px", fontWeight: 500, lineHeight: "1.5", color: "var(--dsw-alias-label-primary)" };
 		const SETTINGS_FIELD_HINT_STYLE = { margin: 0, fontSize: "12px", lineHeight: "18px", color: "var(--dsw-alias-label-secondary)" };
@@ -107,15 +107,13 @@ window.__ModuleLoader__.load({
 			featureExtendTitle: "扩展命令",
 			featureExtendDescription: "宿主扩展命令：/init、/fix、/feat、/review、/simplify",
 			settingsLabel: "dsh-hiss-plugins",
-			settingsHeading: "自动初始化",
-			settingsIntro: "新会话打开一个还没有对应文件的项目时，在后台执行一次初始化；每个项目只运行一次（跨 DSH 进程用锁协调），只读会话跳过。",
+			settingsHeading: "初始化",
 			settingsLoading: "正在读取设置…",
 			settingsError: "暂时无法读取设置：{error}",
-			settingOpenspecTitle: "自动初始化 OpenSpec",
-			settingOpenspecDescription: "工作流开启且项目没有 openspec/ 时，用随包 CLI 初始化 openspec/（不生成第二套技能）。",
-			settingCodegraphTitle: "自动初始化 CodeGraph",
-			settingCodegraphDescription: "项目没有 .codegraph/ 时用随包 CodeGraph 运行 init -y（构建索引，可能耗时）。",
-			settingToggleAria: "切换 {name}",
+			settingInitLabel: "初始化",
+			settingInitAlways: "总是",
+			settingInitSmart: "智能",
+			settingInitOff: "关闭",
 			settingSaveFailed: "保存 {name} 失败：{error}",
 			globalSettingsHeading: "全局设定",
 			globalRulesTitle: "全局规则",
@@ -160,15 +158,13 @@ window.__ModuleLoader__.load({
 			featureExtendTitle: "Extension commands",
 			featureExtendDescription: "host extension commands: /init, /fix, /feat, /review and /simplify",
 			settingsLabel: "dsh-hiss-plugins",
-			settingsHeading: "Automatic initialization",
-			settingsIntro: "Runs one initialization in the background when a new session opens a project without the corresponding files. Each project runs it once (coordinated across DSH processes); read-only sessions are skipped.",
+			settingsHeading: "Initialization",
 			settingsLoading: "Reading settings…",
 			settingsError: "Settings are unavailable: {error}",
-			settingOpenspecTitle: "Initialize OpenSpec automatically",
-			settingOpenspecDescription: "While the workflow row is on, uses the bundled CLI to initialize openspec/ without generating a second skill set.",
-			settingCodegraphTitle: "Initialize CodeGraph automatically",
-			settingCodegraphDescription: "Runs the bundled CodeGraph init -y when the project has no .codegraph/ (builds the index; may take a while).",
-			settingToggleAria: "Toggle {name}",
+			settingInitLabel: "Initialization",
+			settingInitAlways: "Always",
+			settingInitSmart: "Smart",
+			settingInitOff: "Off",
 			settingSaveFailed: "Saving {name} failed: {error}",
 			globalSettingsHeading: "Global settings",
 			globalRulesTitle: "Global rules",
@@ -419,7 +415,7 @@ window.__ModuleLoader__.load({
 			});
 		}
 
-		/** The bundle settings page: automatic initialization, the global rule and the project rule. */
+		/** The bundle settings page: the initialization mode, the global rule and the project rule. */
 		function HissSettingsPage(props) {
 			const t = typeof props.t === "function" ? props.t : (key) => key;
 			const load = props.load;
@@ -513,45 +509,6 @@ window.__ModuleLoader__.load({
 			const settings = page.kind === "ready" ? page.value : undefined;
 			const globalValue = global.kind === "ready" ? global.value : undefined;
 			const projectValue = project.kind === "ready" ? project.value : undefined;
-			const rows = [
-				{ key: "autoInitOpenspec", title: t("settingOpenspecTitle"), description: t("settingOpenspecDescription") },
-				{ key: "autoInitCodegraph", title: t("settingCodegraphTitle"), description: t("settingCodegraphDescription") },
-			];
-			const autoInitRow = (row, index) => {
-				const enabled = settings[row.key] === true;
-				return jsxs("div", {
-					"data-setting": row.key,
-					style: index === rows.length - 1 ? SETTINGS_ROW_STYLE : { ...SETTINGS_ROW_STYLE, ...SETTINGS_DIVIDER_STYLE },
-					children: [
-						jsxs("div", { style: SETTINGS_ROW_TEXT_STYLE, children: [
-							jsx("div", { style: SETTINGS_ROW_TITLE_STYLE, children: row.title }),
-							jsx("div", { style: SETTINGS_ROW_DESCRIPTION_STYLE, children: row.description }),
-						] }),
-						jsx("button", {
-							type: "button",
-							role: "switch",
-							"aria-checked": enabled,
-							"aria-label": t("settingToggleAria", { name: row.title }),
-							disabled: busy.has(row.key),
-							style: {
-								...(enabled ? SETTINGS_TOGGLE_ON_STYLE : SETTINGS_TOGGLE_STYLE),
-								opacity: busy.has(row.key) ? 0.5 : 1,
-								cursor: busy.has(row.key) ? "default" : "pointer",
-							},
-							onClick: () => {
-									toggle(row.key, row.title, !enabled);
-							},
-							children: jsx("span", {
-								style: {
-									...SETTINGS_TOGGLE_THUMB_STYLE,
-									background: enabled ? "var(--dsw-alias-label-primary-foreground)" : "var(--dsw-alias-switch-thumb, var(--dsw-alias-label-primary-foreground))",
-									transform: enabled ? "translateX(16px)" : "none",
-								},
-							}),
-						}),
-					],
-				});
-			};
 			return jsxs("div", {
 				style: SETTINGS_PAGE_STYLE,
 				"data-settings": "hiss-plugins",
@@ -561,12 +518,30 @@ window.__ModuleLoader__.load({
 					page.kind === "loading" ? jsx("p", { role: "status", style: SETTINGS_STATUS_STYLE, children: t("settingsLoading") }) : null,
 					page.kind === "error" ? jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingsError", { error: page.message }) }) : null,
 					settings === undefined ? null : jsxs("section", {
-						style: SETTINGS_GROUP_STYLE,
-						children: [
-							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("settingsHeading") }),
-							jsx("p", { style: SETTINGS_GROUP_INTRO_STYLE, children: t("settingsIntro") }),
-							jsx("div", { style: SETTINGS_CARD_STYLE, children: rows.map(autoInitRow) }),
-						notice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingSaveFailed", { name: notice.name, error: notice.message }) }),
+							style: SETTINGS_GROUP_STYLE,
+							children: [
+								jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("settingsHeading") }),
+								jsx("div", { style: SETTINGS_CARD_STYLE, children: jsx("div", {
+									"data-setting": "initMode",
+									style: SETTINGS_ROW_STYLE,
+									children: jsx("select", {
+										"aria-label": t("settingInitLabel"),
+										value: settings.initMode,
+										disabled: busy.has("initMode"),
+										style: {
+											...SETTINGS_INPUT_STYLE,
+											width: "auto",
+											minWidth: "160px",
+											opacity: busy.has("initMode") ? 0.5 : 1,
+											cursor: busy.has("initMode") ? "default" : "pointer",
+										},
+										onChange: (event) => {
+											toggle("initMode", t("settingInitLabel"), event.currentTarget.value);
+										},
+										children: INIT_OPTIONS.map((option) => jsx("option", { value: option.value, children: t(option.label) }, option.value)),
+									}),
+								}) }),
+							notice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingSaveFailed", { name: notice.name, error: notice.message }) }),
 						],
 					}),
 					settings === undefined || globalValue === undefined ? null : jsxs("section", {

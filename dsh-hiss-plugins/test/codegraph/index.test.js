@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bundledCodegraph, codegraphCommand } from "../../lib/codegraph/cli.js";
@@ -141,23 +141,21 @@ test("missing bundled CodeGraph is logged and never substituted by an external c
 	assert.ok(captures.logs.some((line) => line.includes("CodeGraph platform package missing")));
 });
 
-test("guidanceFor points at the bundled tool, workspace and bundled init command", () => {
-	const missing = mkdtempSync(join(tmpdir(), "codegraph-guidance-"));
+test("guidanceFor describes the bundled tool without prescribing initialization", () => {
+	const dir = mkdtempSync(join(tmpdir(), "codegraph-guidance-"));
 	try {
-		const text = guidanceFor(missing, "codegraph");
+		const text = guidanceFor(dir, "codegraph");
 		assert.match(text, /mcp__codegraph__codegraph_explore/u);
-		assert.ok(text.includes(missing), text);
+		assert.ok(text.includes(dir), text);
 		assert.match(text, /projectPath/u);
-		assert.match(text, /no index yet/u);
-		assert.ok(text.includes(codegraphCommand(["init", "-y"])), text);
-		assert.equal(text.includes("codegraph init -y"), false, "does not advise a bare external command");
-		mkdirSync(join(missing, ".codegraph"));
-		const indexed = guidanceFor(missing, "codegraph");
-		assert.doesNotMatch(indexed, /no index yet/u);
-		assert.ok(indexed.includes(missing));
-		const fallback = guidanceFor(missing, "codegraph_bundled");
+		assert.match(text, /bundled CodeGraph/u);
+		assert.equal(text.includes("init -y"), false, "no unconditional initialization nudge");
+		assert.equal(text.includes("no index yet"), false, "an unindexed workspace is not told to initialize here");
+		assert.equal(text.includes(codegraphCommand(["init", "-y"])), false);
+		const fallback = guidanceFor(dir, "codegraph_bundled");
 		assert.match(fallback, /mcp__codegraph_bundled__codegraph_explore/u);
+		assert.equal(fallback.includes("init -y"), false);
 	} finally {
-		rmSync(missing, { recursive: true, force: true });
+		rmSync(dir, { recursive: true, force: true });
 	}
 });

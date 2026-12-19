@@ -199,8 +199,8 @@ function mountSettings(calls, overrides = {}) {
 	const { registration, component } = settingsOf(calls);
 	const base = {
 		t: registration.inject().t,
-		load: async () => ({ autoInitOpenspec: false, autoInitCodegraph: true }),
-		save: async () => ({ autoInitOpenspec: false, autoInitCodegraph: true }),
+		load: async () => ({ initMode: "smart" }),
+		save: async () => ({ initMode: "smart" }),
 		loadGlobalRules: async () => ({ content: "old global", storePath: "C:/home/.dsh/hiss-rules.json" }),
 		saveGlobalRules: async (content) => ({ content, storePath: "C:/home/.dsh/hiss-rules.json" }),
 		loadWorkspaces: async () => ({ workspaces: [
@@ -568,37 +568,59 @@ test("the settings page registers under the package id in the settings slot", ()
 	}
 });
 
-test("the settings page renders the switches, the global editor and the project editor", async () => {
+/** The one initialization selector, distinguished from the workspace picker. */
+function initSelectOf(tree, label = "Initialization") {
+	return flatten(tree).find((node) => node.type === "select" && node.props["aria-label"] === label);
+}
+
+test("the settings page renders one initialization selector, the global editor and the project editor", async () => {
 	const { calls } = applyBundle();
 	const tree = await mountSettings(calls).settle();
 	const text = textOf(tree);
-	for (const copy of ["Automatic initialization", "Global settings", "Global rules", "Project settings", "Project rules", "Repo (C:/repo)"]) {
+	for (const copy of ["Initialization", "Always", "Smart", "Off", "Global settings", "Global rules", "Project settings", "Project rules", "Repo (C:/repo)"]) {
 		assert.ok(text.includes(copy), `the page shows ${copy}`);
 	}
 	const headings = flatten(tree).filter((node) => node.type === "h2" || node.type === "h3").map((node) => node.props.children);
-	assert.deepEqual(headings, ["dsh-hiss-plugins", "Automatic initialization", "Global settings", "Project settings"], "the page uses the native title and group-heading hierarchy");
-	const switches = flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch");
-	assert.equal(switches.length, 2);
-	assert.deepEqual(switches.map((node) => node.props["aria-checked"]), [false, true]);
-	assert.deepEqual(switches.map((node) => node.props.type), ["button", "button"]);
+	assert.deepEqual(headings, ["dsh-hiss-plugins", "Initialization", "Global settings", "Project settings"], "the page uses the native title and group-heading hierarchy");
+	assert.equal(flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch").length, 0, "no per-tool initialization switches remain");
+	assert.equal(flatten(tree).some((node) => node.props?.["data-setting"] === "initMode"), true);
+	const select = initSelectOf(tree);
+	assert.ok(select, "one labelled initialization selector renders");
+	assert.equal(select.props.value, "smart");
+	const options = flatten(select.props.children).filter((node) => node.type === "option");
+	assert.deepEqual(options.map((node) => [node.props.value, node.props.children]), [["always", "Always"], ["smart", "Smart"], ["off", "Off"]]);
 	const areas = flatten(tree).filter((node) => node.type === "textarea");
 	assert.deepEqual(areas.map((node) => node.props.value), ["old global", "old project"]);
-	const select = flatten(tree).find((node) => node.type === "select");
-	assert.ok(select, "the workspace picker renders");
-	assert.equal(select.props.value, "w1");
-	assert.equal(select.props["aria-label"], "Workspace");
+	const workspace = flatten(tree).find((node) => node.type === "select" && node.props["aria-label"] === "Workspace");
+	assert.ok(workspace, "the workspace picker still renders");
+	assert.equal(workspace.props.value, "w1");
+	assert.equal(text.includes("Initialize OpenSpec automatically") || text.includes("Initialize CodeGraph automatically"), false);
 });
 
-test("the settings page persists the switches and both rules", async () => {
+test("the initialization selector uses the paired Chinese labels", async () => {
+	const { calls } = applyBundle({ language: "zh" });
+	const tree = await mountSettings(calls, { load: async () => ({ initMode: "always" }) }).settle();
+	const select = initSelectOf(tree, "初始化");
+	assert.ok(select, "the selector is labelled 初始化");
+	assert.equal(select.props.value, "always");
+	const options = flatten(select.props.children).filter((node) => node.type === "option");
+	assert.deepEqual(options.map((node) => node.props.children), ["总是", "智能", "关闭"]);
+	const text = textOf(tree);
+	assert.ok(text.includes("初始化"));
+	assert.equal(text.includes("自动初始化"), false);
+	assert.equal(text.includes("不初始化"), false);
+});
+
+test("the settings page persists the mode and both rules", async () => {
 	const { calls } = applyBundle();
 	const savedSettings = [];
 	const savedGlobal = [];
 	const savedProject = [];
 	const pump = mountSettings(calls, {
-		load: async () => ({ autoInitOpenspec: false, autoInitCodegraph: false }),
+		load: async () => ({ initMode: "off" }),
 		save: async (key, value) => {
 			savedSettings.push([key, value]);
-			return { autoInitOpenspec: key === "autoInitOpenspec" ? value : false, autoInitCodegraph: key === "autoInitCodegraph" ? value : false };
+			return { initMode: value };
 		},
 		saveGlobalRules: async (content) => {
 			savedGlobal.push(content);
@@ -610,10 +632,10 @@ test("the settings page persists the switches and both rules", async () => {
 		},
 	});
 	let tree = await pump.settle();
-	const switches = flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch");
-	await switches[0].props.onClick();
+	initSelectOf(tree).props.onChange({ currentTarget: { value: "always" } });
 	tree = await pump.settle();
-	assert.deepEqual(savedSettings, [["autoInitOpenspec", true]]);
+	assert.deepEqual(savedSettings, [["initMode", "always"]]);
+	assert.equal(initSelectOf(tree).props.value, "always", "the displayed mode becomes the saved result");
 
 	const globalArea = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Global rules");
 	globalArea.props.onChange({ currentTarget: { value: "new global" } });
@@ -623,7 +645,7 @@ test("the settings page persists the switches and both rules", async () => {
 	assert.deepEqual(savedGlobal, ["new global"]);
 	assert.ok(textOf(tree).includes("Saved."));
 
-	const select = flatten(tree).find((node) => node.type === "select");
+	const select = flatten(tree).find((node) => node.type === "select" && node.props["aria-label"] === "Workspace");
 	select.props.onChange({ currentTarget: { value: "w2" } });
 	tree = await pump.settle();
 	const projectArea = flatten(tree).find((node) => node.type === "textarea" && node.props["aria-label"] === "Project rules");
@@ -635,19 +657,38 @@ test("the settings page persists the switches and both rules", async () => {
 	assert.deepEqual(savedProject, [["w2", "new project"]]);
 });
 
-test("a refused switch save is reported and leaves the switches standing", async () => {
+test("a refused initialization save is reported and keeps the previous mode", async () => {
 	const { calls } = applyBundle();
 	const pump = mountSettings(calls, {
-		load: async () => ({ autoInitOpenspec: false, autoInitCodegraph: false }),
+		load: async () => ({ initMode: "off" }),
 		save: async () => {
 			throw new Error("the host refused the request");
 		},
 	});
-	const toggle = flatten(await pump.settle()).find((node) => node.type === "button" && node.props.role === "switch");
-	await toggle.props.onClick();
+	const select = initSelectOf(await pump.settle());
+	select.props.onChange({ currentTarget: { value: "smart" } });
 	const tree = await pump.settle();
-	assert.match(textOf(tree), /the host refused the request/u);
-	assert.equal(flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch").length, 2, "the page keeps both rows");
+	const text = textOf(tree);
+	assert.match(text, /the host refused the request/u);
+	assert.match(text, /Saving Initialization failed/u, "the error names the setting, not its config key");
+	assert.equal(text.includes("initMode"), false, "the internal key stays out of the copy");
+	assert.equal(initSelectOf(tree).props.value, "off", "the control returns to the previously saved mode");
+});
+
+test("the initialization selector disables while its save is in flight", async () => {
+	let release;
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "off" }),
+		save: () => new Promise((resolve) => { release = resolve; }),
+	});
+	initSelectOf(await pump.settle()).props.onChange({ currentTarget: { value: "smart" } });
+	let tree = await pump.settle();
+	assert.equal(initSelectOf(tree).props.disabled, true, "the selector is disabled while saving");
+	release({ initMode: "smart" });
+	tree = await pump.settle();
+	assert.equal(initSelectOf(tree).props.disabled, false);
+	assert.equal(initSelectOf(tree).props.value, "smart");
 });
 
 test("a failed page load shows the diagnostic instead of the editors", async () => {
@@ -661,6 +702,7 @@ test("a failed page load shows the diagnostic instead of the editors", async () 
 	assert.match(textOf(tree), /settings\.json is unreadable/u);
 	assert.equal(flatten(tree).filter((node) => node.type === "input").length, 0);
 	assert.equal(flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch").length, 0);
+	assert.equal(initSelectOf(tree), undefined);
 	assert.equal(flatten(tree).filter((node) => node.type === "textarea").length, 0);
 });
 
@@ -685,6 +727,7 @@ test("the settings page shows its loading line until the host answers", async ()
 	assert.ok(textOf(tree).includes("Reading settings…"));
 	assert.equal(flatten(tree).filter((node) => node.type === "input").length, 0);
 	assert.equal(flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch").length, 0);
+	assert.equal(initSelectOf(tree), undefined);
 	assert.equal(flatten(tree).filter((node) => node.type === "textarea").length, 0);
 });
 
@@ -700,7 +743,8 @@ test("a page without workspaces keeps the global editor and hides the project ed
 	});
 	const tree = await pump.settle();
 	assert.ok(textOf(tree).includes("No registered workspaces"));
-	assert.equal(flatten(tree).find((node) => node.type === "select"), undefined);
+	assert.equal(flatten(tree).find((node) => node.type === "select" && node.props["aria-label"] === "Workspace"), undefined);
+	assert.ok(initSelectOf(tree), "the initialization selector remains when no workspace is registered");
 	assert.equal(flatten(tree).filter((node) => node.type === "textarea").length, 1);
 	assert.equal(projectLoads, 0);
 });
@@ -737,7 +781,7 @@ test("the settings face sends the host settings and rule actions", async () => {
 		const { calls } = applyBundle();
 		const face = settingsOf(calls).registration.inject();
 		await face.load();
-		await face.save("autoInitOpenspec", true);
+		await face.save("initMode", "smart");
 		await face.loadGlobalRules();
 		await face.saveGlobalRules("g");
 		await face.loadWorkspaces();
@@ -745,7 +789,7 @@ test("the settings face sends the host settings and rule actions", async () => {
 		await face.saveProjectRules("w1", "p");
 		assert.deepEqual(bodies.map((entry) => entry.body), [
 			{ action: "read" },
-			{ action: "set", key: "autoInitOpenspec", value: true },
+			{ action: "set", key: "initMode", value: "smart" },
 			{ action: "read-rules", scope: "global" },
 			{ action: "write-rules", scope: "global", content: "g" },
 			{ action: "list-workspaces" },
@@ -784,23 +828,13 @@ test("a later successful switch clears the previous failure", async () => {
 	assert.ok(!textOf(await tab.settle()).includes("DSH manages this plugin itself"), "the old failure is gone");
 });
 
-test("a failed setting save names the setting, not its config key", async () => {
-	const { calls } = applyBundle();
-	const pump = mountSettings(calls, { save: async () => { throw new Error("disk full"); } });
-	const switcher = flatten(await pump.settle()).find((node) => node.type === "button" && node.props.role === "switch");
-	await switcher.props.onClick();
-	const text = textOf(await pump.settle());
-	assert.ok(text.includes("Initialize OpenSpec automatically"), text);
-	assert.ok(!text.includes("autoInitOpenspec"), "the internal key stays out of the copy");
-});
-
 test("the workspace picker is locked while its rule saves", async () => {
 	let release;
 	const { calls } = applyBundle();
 	const pump = mountSettings(calls, { saveProjectRules: () => new Promise((resolve) => { release = resolve; }) });
 	const saveButton = flatten(await pump.settle()).find((node) => node.type === "button" && node.props["aria-label"] === "Save project rules");
 	saveButton.props.onClick();
-	const select = flatten(await pump.settle()).find((node) => node.type === "select");
+	const select = flatten(await pump.settle()).find((node) => node.type === "select" && node.props["aria-label"] === "Workspace");
 	assert.equal(select.props.disabled, true, "the picker cannot switch workspaces mid-save");
 	release({ content: "old project", storePath: "p", workspace: { id: "w1", title: "Repo", path: "C:/repo" } });
 	await pump.settle();

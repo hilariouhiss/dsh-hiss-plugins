@@ -54,7 +54,7 @@ export function workflowSkillText(cliCommand) {
 		"",
 		"When OpenSpec is selected, inspect the project and call its pinned CLI. Start with `context --json`, `list --json` and `instructions --json` (or the artifact-specific `instructions`) and follow the returned schema.",
 		"Bundled command prefix: " + cliCommand,
-		"Never run openspec init or install anything without the user's permission. OpenSpec exclusively owns proposal, spec, design, task and status artifacts; do not create docs/superpowers specs or plans or another plan format.",
+		"Do not run `openspec init` unless the active dsh-hiss-plugins initialization guidance or the user explicitly authorizes it. Never install or upgrade a global CLI. OpenSpec exclusively owns proposal, spec, design, task and status artifacts; do not create docs/superpowers specs or plans or another plan format.",
 		"",
 		"During implementation use the engineering discipline that matches the risk: `test-driven-development`, `systematic-debugging`, `verification-before-completion`, and review skills. Prefer the smallest sufficient change, existing patterns and the fewest files; do not introduce speculative abstraction, dependencies, configuration or compatibility code.",
 		"After implementation run the checks the project actually has, report what changed, and only then update/archive OpenSpec state through its workflow.",
@@ -75,7 +75,7 @@ export function workflowPrompt({ request, cliCommand }) {
 		"Work in the session's current directory.",
 		"Bundled CLI: " + cliCommand,
 		subject,
-		"Run `openspec context --json` and `openspec list --json` first. If the project has no OpenSpec root, stop and ask before initializing. Never install or upgrade a global CLI.",
+		"Run `openspec context --json` and `openspec list --json` first. If the project has no OpenSpec root, initialize only when the active dsh-hiss-plugins initialization guidance authorizes it; if it does not, stop without initializing and ask the user how to proceed. Never install or upgrade a global CLI.",
 		"Otherwise run `openspec instructions --json` (or artifact-specific instructions) and follow the returned workflow. Do not write a second plan or specification under docs/superpowers.",
 	].join("\n");
 }

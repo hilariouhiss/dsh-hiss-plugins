@@ -4,10 +4,8 @@
  * workspace-aware guidance pointing at that bundled tool.
  * @module dsh-hiss-plugins/codegraph
  */
-import { existsSync } from "node:fs";
-import { join } from "node:path";
 import { apply as mcpClientApply, inject as mcpClientInject } from "@deepseek-ai/dsh-mcp-client";
-import { bundledCodegraph, codegraphCommand } from "./cli.js";
+import { bundledCodegraph } from "./cli.js";
 
 /** Preferred server namespace: exposes `mcp__codegraph__codegraph_explore`. */
 export const CODEGRAPH_SERVER_NAME = "codegraph";
@@ -80,20 +78,15 @@ export function codegraphConfig(cwd = process.cwd(), serverName = CODEGRAPH_SERV
  * Model-facing guidance for the bundled CodeGraph tool.
  * @param {string} cwd current session workspace.
  * @param {string} [serverName] active bundled server namespace.
- * @param {(path: string) => boolean} [exists] probe for tests.
- * @returns {string} guidance text.
+ * @returns {string} guidance text; initialization decisions live in setup guidance.
  */
-export function guidanceFor(cwd, serverName = CODEGRAPH_SERVER_NAME, exists = existsSync) {
+export function guidanceFor(cwd, serverName = CODEGRAPH_SERVER_NAME) {
 	const tool = `mcp__${serverName}__codegraph_explore`;
-	const text = [
+	return [
 		`CodeGraph (semantic code intelligence) is bundled with dsh-hiss-plugins and available through the \`${tool}\` tool.`,
 		"For structural questions about the codebase — how a component works, how X reaches Y, the blast radius of a change — call it directly instead of grepping or reading files one by one; it returns the relevant symbols' source, call paths, and impact in one call.",
 		`Always pass \`projectPath\` as the workspace directory you are working in (${cwd}); do not call any other CodeGraph tool or rely on an external CodeGraph installation, because this plugin always uses its bundled CodeGraph.`,
 	].join(" ");
-	if (cwd && !exists(join(cwd, ".codegraph"))) {
-		return `${text} This workspace has no index yet — initialize it with the bundled CodeGraph command \`${codegraphCommand(["init", "-y"])}\`, then retry.`;
-	}
-	return text;
 }
 
 /**

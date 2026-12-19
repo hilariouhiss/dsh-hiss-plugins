@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { WORKFLOW_POLICY, adoptionText, commandPrompt, workflowPrompt } from "../../lib/workflow/policy.js";
+import { WORKFLOW_POLICY, adoptionText, commandPrompt, workflowPrompt, workflowSkillText } from "../../lib/workflow/policy.js";
+import { initGuidance } from "../../lib/setup/plan.js";
 
 const CLI = 'node "C:/pkg/vendor/openspec/bin/openspec.js"';
 
@@ -26,6 +27,27 @@ test("the /openspec instruction selects the full workflow and carries the reques
 	assert.match(text, /full change|full workflow/iu);
 	assert.match(text, /openspec instructions/u);
 	assert.match(text, /do not install|never install/iu);
+	assert.match(text, /active dsh-hiss-plugins initialization guidance/u);
+	assert.match(text, /if it does not, stop without initializing and ask the user/u);
+	assert.doesNotMatch(text, /If the project has no OpenSpec root, stop and ask before initializing/u);
+});
+
+test("local workflow skills defer initialization to active setup guidance", () => {
+	const text = workflowSkillText(CLI);
+	assert.match(text, /active dsh-hiss-plugins initialization guidance/u);
+	assert.match(text, /Do not run `openspec init` unless/u);
+	assert.doesNotMatch(text, /Never run openspec init or install anything without the user's permission/u);
+	assert.match(text, /Never install or upgrade a global CLI/u);
+});
+
+test("smart guidance and the /openspec prompt do not demand a second confirmation", () => {
+	const smart = initGuidance({ mode: "smart", workflowActive: true });
+	const prompt = workflowPrompt({ request: "add CSV export", cliCommand: CLI });
+	const combined = `${smart}\n${prompt}`;
+	assert.match(smart, /standing permission/u);
+	assert.match(smart, /overrides generic instructions to ask before initializing/u);
+	assert.match(prompt, /initialize only when the active dsh-hiss-plugins initialization guidance authorizes it/u);
+	assert.doesNotMatch(combined, /If the project has no OpenSpec root, stop and ask before initializing/u);
 });
 
 test("linked /feat and /fix prompts triage first and preserve the confirmation gate", () => {

@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v5.2.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、内置 OpenSpec 技能、OpenSpec 规格流程与随包固定 CLI）、**ponytail**（内置 6 个技能）、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、自动初始化、随包 CodeGraph MCP 与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v5.2.1）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、内置 OpenSpec 技能、OpenSpec 规格流程与随包固定 CLI）、**ponytail**（内置 6 个技能）、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、项目初始化模式、随包 CodeGraph MCP 与插件规则。
 
 ## 五条顶层行、四个功能开关
 
@@ -8,15 +8,17 @@
 
 | 行 id | 模块 | 作用 |
 |---|---|---|
-| `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体：浏览器半、规则与设置路由、随包 CodeGraph MCP、引导与自动初始化 |
+| `dsh-hiss-plugins` | `dsh-hiss-plugins` | 载体：浏览器半、规则与设置路由、随包 CodeGraph MCP、引导与项目初始化 |
 | `dsh-hiss-plugins-gitbash` | `dsh-hiss-plugins/gitbash` | Windows 上接入 Git Bash（非 Windows 默认禁用） |
-| `dsh-hiss-plugins-workflow` | `dsh-hiss-plugins/workflow` | 统一工作流、Superpowers 与 OpenSpec runtime 技能包、`/openspec`、OpenSpec 自动初始化、可选 extend 联动 |
+| `dsh-hiss-plugins-workflow` | `dsh-hiss-plugins/workflow` | 统一工作流、Superpowers 与 OpenSpec runtime 技能包、`/openspec`、OpenSpec 初始化许可、可选 extend 联动 |
 | `dsh-hiss-plugins-ponytail` | `dsh-hiss-plugins/ponytail` | 内置 6 个 Ponytail runtime 技能、提示段与 `/ponytail` 等级命令 |
 | `dsh-hiss-plugins-extend` | `dsh-hiss-plugins/extend` | `/init`、`/fix`、`/feat`、`/review`、`/simplify` |
 
 v5.1.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 两行合并为 `dsh-hiss-plugins-workflow`，移除 `./superpowers`、`./openspec` 导出。旧 profile 覆盖已找不到目标行：升级后应删除这两条覆盖；原先关闭任一旧行的用户应关闭新的 workflow 开关（默认开启）。旧开关状态不自动迁移。
 
 v5.2.0 将 6 个 Ponytail 技能与完整 13 个 OpenSpec 技能内置为 runtime 技能，并固定 `@colbymchenry/codegraph@1.6.7` 为直接依赖：载体行用随包 CodeGraph 注册 MCP 与自动初始化，不再依赖外部 CodeGraph。
+
+v5.2.1 将 OpenSpec 与 CodeGraph 的两个初始化开关合并为 `initMode`（`always` / `smart` / `off`），设置页显示为“初始化：总是 / 智能 / 关闭”；`smart` 由模型按任务决定是否运行随包初始化，`always` 保留后台自动初始化，`off` 仅允许用户显式触发。
 
 ## workflow：按任务复杂度选择流程
 
@@ -37,7 +39,7 @@ workflow 行激活时，会自动把项目级 `.agents/skills`、`.dsh/skills` �
 `vendor/openspec/` 直接包含官方未修改的 `@fission-ai/openspec@2.4.1` 及固定依赖闭包；`upstream.lock.json` 记录版本与树摘要，`THIRD_PARTY_NOTICES.md` 列明许可。插件只通过子进程调用 `vendor/openspec/bin/openspec.js`，不导入宿主模块图，不查 `PATH`，不需要全局安装或联网。
 
 - `/openspec [request]` 显式选择完整流程，统一提示中携带随包 CLI 的绝对命令；OpenSpec 技能提供各阶段的详细操作说明，`hiss-workflow` 仍是统一分级与所有权入口。
-- 自动初始化 OpenSpec 使用同一入口和 `--tools none --no-animation --scope project`，不再生成项目级 `openspec-*` 副本；只有 workflow 行活跃且设置开启时才运行。它不属于旧的两框架开关。
+- OpenSpec 初始化使用同一入口和 `--tools none --no-animation --scope project`，不再生成项目级 `openspec-*` 副本；只有 workflow 行活跃时才可能运行：`always` 在后台自动初始化，`smart` 仅在完整规格流程或明确请求时由模型决定。它不属于旧的两框架开关。
 - `extend` 仍注册 `/feat`、`/fix`。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把请求交给统一分级与确认规则；workflow 不在时，两命令使用原独立提示。`/init`、`/review` 和仅用户可调用的原生技能 `/simplify` 不参与联动。
 
 ### 随包 CodeGraph
@@ -46,7 +48,7 @@ workflow 行激活时，会自动把项目级 `.agents/skills`、`.dsh/skills` �
 
 载体行激活时自动挂载随包 CodeGraph MCP server（`serve --mcp --no-telemetry`）：有 `mcpManager` 时通过 `ctx.mcpManager.register("codegraph", …)` 注册，没有管理器时直接用 `@deepseek-ai/dsh-mcp-client` 挂载；工具命名空间为 `mcp__codegraph__codegraph_explore`。若外部配置已占用 `codegraph`，改为注册随包服务器到 `codegraph_bundled`，不启动外部 CodeGraph，引导会指向实际可用的 `mcp__codegraph_bundled__codegraph_explore`。
 
-`codegraph:guidance` 提示段把当前会话工作区作为 `projectPath` 传给模型，并把未建索引时的提示改为随包 CodeGraph 的 `init -y` 绝对命令。自动初始化开关仍由载体行管理，行为与沙箱、跨进程锁不变，只是执行随包可执行文件。外部 CodeGraph 的全局安装或 MCP 配置不会被插件修改；名称冲突时外部服务器可能仍在别处可见，但插件自身只使用随包服务器并把引导指向它。
+`codegraph:guidance` 提示段把当前会话工作区作为 `projectPath` 传给模型，只描述随包工具、实际命名空间与 `projectPath` 要求，不再无条件要求模型初始化索引。是否需要初始化由载体行的 `initMode` 模式指引统一决定：`always` 沿用沙箱、跨进程锁与后台执行，`smart` 由模型按任务通过普通 shell 运行随包 `init -y`，`off` 不主动初始化。外部 CodeGraph 的全局安装或 MCP 配置不会被插件修改；名称冲突时外部服务器可能仍在别处可见，但插件自身只使用随包服务器并把引导指向它。
 
 ### 同步上游更新
 
@@ -73,7 +75,7 @@ node scripts/sync-upstream.mjs superpowers <git-ref>
 `/workflow` 由载体行注册，因此关闭 workflow 后命令仍在，可以再次开启。宿主 profile 需要 `pluginManager` 与 `workingDirectory` 服务（标准 DSH 配置具备）。
 
 - `/workflow status`（或不带参数）：报告 workflow 行当前状态。
-- `/workflow off` / `/workflow on`：通过宿主 `pluginManager.setPluginEnabled` 持久化启用状态，与 Plugins 页开关等价；profile 带 HMR 时立即生效，否则如实返回需要重启。`/workflow on` 会先清理当前会话项目中的冲突项目级技能并在结果中报告数量和备份路径。关闭后 workflow 的提示、runtime 技能、`/openspec` 和 OpenSpec 自动初始化一起撤下；`/workflow` 本身、`/workflow on` 与 extend 的独立命令保留。
+- `/workflow off` / `/workflow on`：通过宿主 `pluginManager.setPluginEnabled` 持久化启用状态，与 Plugins 页开关等价；profile 带 HMR 时立即生效，否则如实返回需要重启。`/workflow on` 会先清理当前会话项目中的冲突项目级技能并在结果中报告数量和备份路径。关闭后 workflow 的提示、runtime 技能、`/openspec` 和 OpenSpec 的后台及模型主动初始化许可一起撤下；`/workflow` 本身、`/workflow on` 与 extend 的独立命令保留，用户仍可显式运行随包 CLI。
 - `/workflow migrate`：**只读预览**。交给模型一个迁移协议，盘点 `openspec/`、`docs/superpowers/specs`、`docs/superpowers/plans`、`.superpowers/`、项目级 `.agents/skills` / `.dsh/skills` 和 `AGENTS.md` 引用；提出逐项处置、目标路径、冲突和待确认问题，不修改文件。
 - `/workflow migrate --apply`：执行用户显式确认的迁移。先把要移动的原文件备份到项目内 `.dsh-hiss-plugins/migration-backup/<UTC-timestamp>/`，再把活跃 Superpowers 规格/计划按 OpenSpec 工作流转为变更产物；已有 OpenSpec 内容保持权威，不覆盖、不删除；仅把冲突的项目级规划技能与旧 `openspec-*` 技能移入备份，不动无关技能；不提交 git。遇到无法判断的冲突会停下报告，留给用户决定。
 
@@ -87,7 +89,17 @@ ponytail 行内置上游 v4.9.0 的 6 个技能（`ponytail`、`ponytail-review`
 
 ## 设置与规则
 
-Settings 页的 `dsh-hiss-plugins` 一节读取/保存 `~/.dsh/hiss-plugins.json` 的两个初始化开关，以及 `~/.dsh/hiss-rules.json` 中的全局/项目规则。规则由插件注入 `hiss-rules:global`（order 6）和 `hiss-rules:project`（order 7），不写 `AGENTS.md`。OpenSpec 自动初始化受 workflow 行约束，CodeGraph 自动初始化由载体行管理并调用随包可执行文件；两者都沿用会话沙箱与跨进程项目锁。
+Settings 页的 `dsh-hiss-plugins` 一节用一个控件选择项目初始化方式（中文：初始化：总是/智能/关闭；英文：Initialization: Always/Smart/Off），保存到 `~/.dsh/hiss-plugins.json` 的 `initMode`，并读取/保存 `~/.dsh/hiss-rules.json` 中的全局/项目规则。规则由插件注入 `hiss-rules:global`（order 6）和 `hiss-rules:project`（order 7），不写 `AGENTS.md`。保存后，后续模型回合和新会话按新模式执行，无需重启；已经运行的后台初始化可以完成。
+
+`initMode` 只有三种值：
+
+- `always`（总是）：新会话打开缺少产物的可写项目时，载体行在后台用随包 CLI 初始化 `.codegraph`，并在 workflow 行活跃时初始化 `openspec`。沿用会话沙箱、只读跳过、跨进程项目锁、后台不阻塞与失败只记日志；此模式不要求模型自行决定初始化。
+- `smart`（智能）：插件不启动后台初始化。系统提示把该设置作为用户的一次性授权，让模型按当前任务分别决定两个工具，无需再次询问。CodeGraph 只在缺少 `.codegraph` 且任务确实需要代码结构探索时考虑，简单局部修改跳过；OpenSpec 只在 workflow 行活跃、缺少 `openspec`，且任务进入完整规格流程或明确请求 OpenSpec 时初始化，Direct/Focused 不初始化。模型在项目根目录通过普通 shell 直接运行随包命令，沿用会话沙箱；只读会话跳过，不绕过沙箱、不安装全局 CLI。初始化失败时继续任务并报告，同一任务内不反复重试。
+- `off`（关闭）：不后台初始化，也不指导模型主动初始化；用户明确要求时仍可运行随包初始化。缺省、损坏或无法识别的设置都读取为 `off`。
+
+旧配置只在读取时迁移，不改写原文件：`autoInitOpenspec` 与 `autoInitCodegraph` 都为 `true` 时读取为 `always`，其他旧组合（包括只开一项）读取为 `off`；文件里同时有合法 `initMode` 时以新值为准。下次通过设置页或设置路由保存时只写入 `initMode`。旧版本不识别该字段，回退后会按两个旧开关均关闭处理，需要重新开启旧开关。
+
+`smart` 中模型触发的初始化是普通 shell 命令，不受 `always` 后台运行器跨进程锁保护；这是有意的简化，后台自动初始化的锁与保障不变。
 
 ## 已知边界
 

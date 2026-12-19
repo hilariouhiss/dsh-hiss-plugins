@@ -1,6 +1,6 @@
 {
 	"meta": {
 		"title": "dsh-hiss-plugins",
-		"description": "一个 DeepSeek Harness 组合包：git-bash、随包固定 OpenSpec CLI 的统一自适应工作流、ponytail、扩展命令四个开关，并在设置页提供自动初始化与全局/项目规则。"
+		"description": "一个 DeepSeek Harness 组合包：git-bash、随包固定 OpenSpec CLI 的统一自适应工作流、ponytail、扩展命令四个开关，并在设置页提供初始化方式（总是/智能/关闭）与全局/项目规则。"
 	}
 }

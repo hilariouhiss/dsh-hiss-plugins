@@ -42,7 +42,7 @@ const WRAPPERS = [
 			"# Planning entry (unified replacement)",
 			"",
 			"First triage the task. For Direct work, do not create a design document or run a brainstorming ritual. For Focused work, clarify only the decisions that affect the change and state the approach in conversation.",
-			"For a Full change, OpenSpec is the sole owner: use its explore/propose workflow and write only its artifacts. Do not write docs/superpowers/specs or any second specification. Ask before initializing OpenSpec.",
+			"For a Full change, OpenSpec is the sole owner: use its explore/propose workflow and write only its artifacts. Do not write docs/superpowers/specs or any second specification. Do not run openspec init unless the active dsh-hiss-plugins initialization guidance or the user explicitly authorizes it. Never install or upgrade a global CLI.",
 		].join("\n"),
 	},
 	{

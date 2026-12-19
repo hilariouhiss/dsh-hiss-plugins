@@ -1,11 +1,11 @@
-import { SETTING_KEYS, withSetting } from "./settings.js";
+import { INIT_MODES, SETTING_KEYS, withSetting } from "./settings.js";
 import { messageOf } from "./rules.js";
 
 /**
  * Interpret one settings route request.
  *
  * Separate from the HTTP glue so every branch (read, valid write, unknown
- * switch, wrong value type, failed write) is testable without a server.
+ * setting, invalid mode, failed write) is testable without a server.
  *
  * @module dsh-hiss-plugins/setup/actions
  */
@@ -25,8 +25,8 @@ export async function dispatch(body, { read, write }) {
 	if (!SETTING_KEYS.includes(body?.key)) {
 		return { ok: false, error: { code: "invalid-setting", message: `unknown setting: ${String(body?.key)}` } };
 	}
-	if (typeof body.value !== "boolean") {
-		return { ok: false, error: { code: "invalid-value", message: "a switch value must be a boolean" } };
+	if (typeof body.value !== "string" || !INIT_MODES.includes(body.value)) {
+		return { ok: false, error: { code: "invalid-value", message: "initMode must be always, smart, or off" } };
 	}
 	const next = withSetting(await read(), body.key, body.value);
 	try {

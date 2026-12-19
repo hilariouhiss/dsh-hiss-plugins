@@ -107,7 +107,7 @@ test("the retired init and fix subpaths stay removed", () => {
 });
 
 test("the two old planning rows are replaced by the single workflow export", () => {
-	assert.equal(manifest.version, "5.2.0");
+	assert.equal(manifest.version, "5.2.1");
 	assert.equal(manifest.exports?.["./workflow"], "./lib/workflow/index.js");
 	for (const retired of ["superpowers", "openspec"]) {
 		assert.equal(manifest.exports?.[`./${retired}`], undefined);

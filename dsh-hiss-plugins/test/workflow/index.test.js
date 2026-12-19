@@ -189,3 +189,19 @@ test("activating the row also cleans projects of already-active agents", () => {
 		rmSync(root, { recursive: true, force: true });
 	}
 });
+
+test("mounted local skills defer OpenSpec initialization to the active setup guidance", () => {
+	const { ctx, calls } = makeContext();
+	apply(ctx);
+	try {
+		const byName = new Map(calls.skills.map((skill) => [skill.name, skill]));
+		for (const name of ["hiss-workflow", "brainstorming"]) {
+			const content = byName.get(name).content;
+			assert.match(content, /active dsh-hiss-plugins initialization guidance/u, name);
+			assert.doesNotMatch(content, /Ask before initializing OpenSpec/u, name);
+			assert.match(content, /install or upgrade a global CLI|Never install or upgrade a global CLI/u, name);
+		}
+	} finally {
+		calls.effects[0]();
+	}
+});

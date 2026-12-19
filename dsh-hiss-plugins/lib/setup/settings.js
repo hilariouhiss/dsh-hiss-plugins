@@ -1,47 +1,56 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 /**
  * Bundle settings, owned by the carrier row.
  *
- * Two opt-in switches decide whether a new session may initialize a project
- * automatically. The document is untrusted local state: a corrupt or hand-edited
- * file degrades to both switches off instead of failing the row.
+ * One tri-state switch decides how a project may be initialized. The document
+ * is untrusted local state: a corrupt, unrecognized, or legacy mixed file
+ * degrades to off instead of failing the row.
  *
  * @module dsh-hiss-plugins/setup/settings
  */
 
-/** The switches this bundle owns, in the settings page's order. */
-export const SETTING_KEYS = ["autoInitOpenspec", "autoInitCodegraph"];
+/** The initialization modes this bundle owns. */
+export const INIT_MODES = ["always", "smart", "off"];
 
-/** The switches with automatic initialization off. */
+/** The switches this bundle owns, in the settings page's order. */
+export const SETTING_KEYS = ["initMode"];
+
+/** The settings with initialization off. */
 export function emptySettings() {
-	return { autoInitOpenspec: false, autoInitCodegraph: false };
+	return { initMode: "off" };
 }
 
 /**
  * Coerce anything read from disk into a usable settings object.
  * @param {unknown} raw - parsed JSON, or whatever readSettings managed to produce.
- * @returns {{ autoInitOpenspec: boolean, autoInitCodegraph: boolean }} the normalized switches.
+ * @returns {{ initMode: "always" | "smart" | "off" }} the normalized setting.
  */
 export function normalizeSettings(raw) {
 	const settings = emptySettings();
 	if (raw === null || typeof raw !== "object") return settings;
-	for (const key of SETTING_KEYS) if (typeof raw[key] === "boolean") settings[key] = raw[key];
+	if (INIT_MODES.includes(raw.initMode)) {
+		settings.initMode = raw.initMode;
+		return settings;
+	}
+	// Both old opt-in switches on is the one legacy state with a single-mode equivalent.
+	if (raw.autoInitOpenspec === true && raw.autoInitCodegraph === true) settings.initMode = "always";
 	return settings;
 }
 
 /**
- * Return a copy with one switch set.
+ * Return a copy with initMode set.
  * @param {unknown} settings - the current settings; never mutated.
  * @param {string} key - one of {@link SETTING_KEYS}.
- * @param {boolean} value - the switch position to record.
- * @returns {{ autoInitOpenspec: boolean, autoInitCodegraph: boolean }} the new settings.
+ * @param {unknown} value - one of {@link INIT_MODES}.
+ * @returns {{ initMode: "always" | "smart" | "off" }} the new settings.
  */
 export function withSetting(settings, key, value) {
 	const next = normalizeSettings(settings);
-	if (SETTING_KEYS.includes(key) && typeof value === "boolean") next[key] = value;
+	if (key === "initMode" && INIT_MODES.includes(value)) next.initMode = value;
 	return next;
 }
 
@@ -55,9 +64,9 @@ export function settingsPath(home) {
 }
 
 /**
- * Read the settings document; a missing, corrupt, or unrecognizable file reads as both switches off.
+ * Read the settings document; a missing, corrupt, or unrecognizable file reads as off.
  * @param {string} path - the settings path.
- * @returns {Promise<{ autoInitOpenspec: boolean, autoInitCodegraph: boolean }>} the normalized switches.
+ * @returns {Promise<{ initMode: "always" | "smart" | "off" }>} the normalized setting.
  */
 export async function readSettings(path) {
 	try {
@@ -68,9 +77,22 @@ export async function readSettings(path) {
 }
 
 /**
+ * Synchronous counterpart used when assembling the model prompt.
+ * @param {string} path - the settings path.
+ * @returns {{ initMode: "always" | "smart" | "off" }} the normalized setting.
+ */
+export function readSettingsSync(path) {
+	try {
+		return normalizeSettings(JSON.parse(readFileSync(path, "utf8")));
+	} catch {
+		return emptySettings();
+	}
+}
+
+/**
  * Write the settings document atomically: a rename never leaves a half-written file.
  * @param {string} path - the settings path.
- * @param {unknown} settings - the switches to record.
+ * @param {unknown} settings - the setting to record.
  * @returns {Promise<void>}
  */
 export async function writeSettings(path, settings) {
