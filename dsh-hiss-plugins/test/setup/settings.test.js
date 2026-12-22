@@ -6,9 +6,12 @@ import { join } from "node:path";
 import {
 	SETTING_KEYS,
 	emptySettings,
+	isSubagentName,
 	normalizeSettings,
+	normalizeSubagents,
 	readSettings,
 	settingsPath,
+	subagentsError,
 	withSetting,
 	writeSettings,
 } from "../../lib/setup/settings.js";
@@ -23,41 +26,105 @@ test.after(() => {
 	for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
 });
 
-test("the only setting defaults to off", () => {
-	assert.deepEqual(SETTING_KEYS, ["initMode"]);
-	assert.deepEqual(emptySettings(), { initMode: "off" });
+const reviewer = { name: "reviewer", model: null, tools: "read-only", description: "Review code changes.", prompt: "Be rigorous." };
+const tester = { name: "tester", model: { provider: "p", model: "m" }, tools: "read-write-web", description: "Run tests.", prompt: "" };
+
+test("initialization defaults to off with no configured Subagents", () => {
+	assert.deepEqual(SETTING_KEYS, ["initMode", "subagents"]);
+	assert.deepEqual(emptySettings(), { initMode: "off", subagents: [] });
 });
 
 test("normalization accepts only the three modes", () => {
 	for (const initMode of ["always", "smart", "off"]) {
-		assert.deepEqual(normalizeSettings({ initMode, extra: true }), { initMode });
+		assert.deepEqual(normalizeSettings({ initMode, extra: true }), { ...emptySettings(), initMode });
 	}
 	for (const raw of [null, "nope", {}, { initMode: "auto" }, { initMode: true }, { autoInitOpenspec: true }, { autoInitCodegraph: true }]) {
 		assert.deepEqual(normalizeSettings(raw), emptySettings());
 	}
 });
 
+test("Subagent names accept the runtime naming rule", () => {
+	assert.equal(isSubagentName("reviewer"), true);
+	assert.equal(isSubagentName("code-reviewer-2"), true);
+	for (const value of ["", "lead", "Reviewer", "-bad", "a".repeat(33), "a_b", "1abc"]) {
+		assert.equal(isSubagentName(value), false, `${JSON.stringify(value)} is rejected`);
+	}
+});
+
+test("normalization trims valid profiles and drops invalid or duplicate entries", () => {
+	assert.deepEqual(normalizeSettings({
+		initMode: "smart",
+		subagents: [
+			{ name: " reviewer ", model: { provider: " p ", model: " m " }, tools: "read-only-web", description: " Review\ncode  changes. ", prompt: " Be rigorous.\n", extra: true },
+			{ name: "reviewer", description: "Duplicate name.", prompt: "" },
+			{ name: "tester", model: null, tools: "bogus", description: "Run tests.", prompt: "" },
+			{ name: "Bad", description: "Invalid name.", prompt: "" },
+			{ name: "lead", description: "Reserved name.", prompt: "" },
+			{ name: "empty-description", model: null, description: "   ", prompt: "x" },
+			{ name: "bad-model", model: { provider: "", model: "m" }, description: "Incomplete model.", prompt: "" },
+		],
+		subagentName: "old-single-name",
+		subagentPrompt: "old single prompt",
+	}), {
+		initMode: "smart",
+		subagents: [
+			{ name: "reviewer", model: { provider: "p", model: "m" }, tools: "read-only-web", description: "Review code changes.", prompt: "Be rigorous." },
+			{ name: "tester", model: null, tools: "all", description: "Run tests.", prompt: "" },
+			{ name: "bad-model", model: null, tools: "all", description: "Incomplete model.", prompt: "" },
+		],
+	});
+	assert.deepEqual(normalizeSubagents("not an array"), []);
+});
+
+test("legacy single-Subagent fields are ignored rather than failing the document", () => {
+	assert.deepEqual(normalizeSettings({ initMode: "smart", subagentName: "reviewer", subagentPrompt: "Be brief." }), { initMode: "smart", subagents: [] });
+});
+
 test("legacy switches migrate to always only when both were enabled", () => {
-	assert.deepEqual(normalizeSettings({ autoInitOpenspec: true, autoInitCodegraph: true }), { initMode: "always" });
-	assert.deepEqual(normalizeSettings({ autoInitOpenspec: true, autoInitCodegraph: false }), { initMode: "off" });
-	assert.deepEqual(normalizeSettings({ autoInitOpenspec: false, autoInitCodegraph: true }), { initMode: "off" });
-	assert.deepEqual(normalizeSettings({ autoInitOpenspec: false, autoInitCodegraph: false }), { initMode: "off" });
+	assert.deepEqual(normalizeSettings({ autoInitOpenspec: true, autoInitCodegraph: true }), { ...emptySettings(), initMode: "always" });
+	assert.deepEqual(normalizeSettings({ autoInitOpenspec: true, autoInitCodegraph: false }), emptySettings());
+	assert.deepEqual(normalizeSettings({ autoInitOpenspec: false, autoInitCodegraph: true }), emptySettings());
+	assert.deepEqual(normalizeSettings({ autoInitOpenspec: false, autoInitCodegraph: false }), emptySettings());
 });
 
 test("a valid new mode wins over legacy switches", () => {
-	assert.deepEqual(normalizeSettings({ initMode: "smart", autoInitOpenspec: true, autoInitCodegraph: true }), { initMode: "smart" });
-	assert.deepEqual(normalizeSettings({ initMode: "off", autoInitOpenspec: true, autoInitCodegraph: true }), { initMode: "off" });
-	assert.deepEqual(normalizeSettings({ initMode: "auto", autoInitOpenspec: true, autoInitCodegraph: true }), { initMode: "always" });
+	assert.deepEqual(normalizeSettings({ initMode: "smart", autoInitOpenspec: true, autoInitCodegraph: true }), { ...emptySettings(), initMode: "smart" });
+	assert.deepEqual(normalizeSettings({ initMode: "off", autoInitOpenspec: true, autoInitCodegraph: true }), emptySettings());
+	assert.deepEqual(normalizeSettings({ initMode: "auto", autoInitOpenspec: true, autoInitCodegraph: true }), { ...emptySettings(), initMode: "always" });
 });
 
-test("withSetting copies and only accepts initMode with a known string mode", () => {
-	const current = { initMode: "always" };
-	assert.deepEqual(withSetting(current, "initMode", "smart"), { initMode: "smart" });
+test("withSetting copies and accepts valid modes and whole profile lists", () => {
+	const current = emptySettings();
+	current.initMode = "always";
+	assert.deepEqual(withSetting(current, "initMode", "smart"), { ...emptySettings(), initMode: "smart" });
 	assert.equal(current.initMode, "always", "the input is never mutated");
 	assert.deepEqual(withSetting(current, "autoInitCodegraph", true), current);
 	assert.deepEqual(withSetting(current, "unknown", "off"), current);
 	assert.deepEqual(withSetting(current, "initMode", true), current);
 	assert.deepEqual(withSetting(current, "initMode", "auto"), current);
+	assert.deepEqual(withSetting(current, "subagents", [reviewer, tester]), { ...emptySettings(), initMode: "always", subagents: [reviewer, tester] });
+	assert.deepEqual(withSetting(current, "subagents", [{ name: "reviewer", description: "", prompt: "" }]), current, "invalid lists leave the saved value alone");
+	assert.deepEqual(withSetting(current, "subagents", "nope"), current);
+	assert.deepEqual(withSetting({ ...current, subagents: [reviewer] }, "subagents", []), current);
+});
+
+test("subagentsError rejects malformed lists, names, descriptions, and models", () => {
+	assert.equal(subagentsError([reviewer, tester]), undefined);
+	assert.equal(subagentsError([]), undefined);
+	for (const value of [
+		"nope",
+		[null],
+		[{ name: "reviewer", description: "x", prompt: "" }].map((item) => ({ ...item, name: "lead" })),
+		[reviewer, reviewer],
+		[{ name: "reviewer", description: "  ", prompt: "" }],
+		[{ name: "reviewer", description: "x", prompt: 5 }],
+		[{ name: "reviewer", description: "x", prompt: "", model: { provider: "p" } }],
+		[{ name: "reviewer", description: "x", prompt: "", model: { provider: "", model: "m" } }],
+		[{ name: "reviewer", description: "x", prompt: "", model: "route" }],
+		[{ name: "reviewer", description: "x", prompt: "", tools: "root" }],
+	]) {
+		assert.equal(typeof subagentsError(value), "string", `${JSON.stringify(value)} is refused`);
+	}
 });
 
 test("the settings path lives under the harness home", () => {
@@ -77,11 +144,11 @@ test("legacy files read through migration without being rewritten", async () => 
 	const bothOn = join(dir, "both-on.json");
 	const legacy = JSON.stringify({ autoInitOpenspec: true, autoInitCodegraph: true });
 	writeFileSync(bothOn, legacy);
-	assert.deepEqual(await readSettings(bothOn), { initMode: "always" });
+	assert.deepEqual(await readSettings(bothOn), { ...emptySettings(), initMode: "always" });
 	assert.equal(readFileSync(bothOn, "utf8"), legacy);
 	const mixed = join(dir, "mixed.json");
 	writeFileSync(mixed, JSON.stringify({ autoInitOpenspec: true, autoInitCodegraph: false }));
-	assert.deepEqual(await readSettings(mixed), { initMode: "off" });
+	assert.deepEqual(await readSettings(mixed), emptySettings());
 });
 
 test("a failed write leaves no temporary file behind", async () => {
@@ -92,12 +159,18 @@ test("a failed write leaves no temporary file behind", async () => {
 	assert.deepEqual(readdirSync(dir).filter((name) => name.endsWith(".tmp")), []);
 });
 
-test("a write round-trips only initMode through normalization", async () => {
+test("a write round-trips only the known settings through normalization", async () => {
 	const dir = workspace();
 	const path = join(dir, "nested", "hiss-plugins.json");
-	await writeSettings(path, { initMode: "smart", autoInitOpenspec: true, autoInitCodegraph: true, extra: 1 });
-	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart" });
-	assert.deepEqual(await readSettings(path), { initMode: "smart" });
+	await writeSettings(path, {
+		initMode: "smart",
+		subagents: [reviewer, { name: "Bad" }, tester],
+		autoInitOpenspec: true,
+		autoInitCodegraph: true,
+		extra: 1,
+	});
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart", subagents: [reviewer, tester] });
+	assert.deepEqual(await readSettings(path), { initMode: "smart", subagents: [reviewer, tester] });
 	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: true });
-	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "always" });
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...emptySettings(), initMode: "always" });
 });

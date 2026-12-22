@@ -164,13 +164,31 @@ test("the route reads and writes the settings document", async () => {
 	const read = fakeResponse();
 	await serveSettings(path, fakeRequest('{"action":"read"}'), read);
 	assert.equal(read.out.status, 200);
-	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { initMode: "off" } });
+	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { initMode: "off", subagents: [] } });
 
 	const write = fakeResponse();
 	await serveSettings(path, fakeRequest('{"action":"set","key":"initMode","value":"smart"}'), write);
 	assert.equal(write.out.status, 200);
 	assert.equal(JSON.parse(write.out.body).ok, true);
-	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart" });
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart", subagents: [] });
+
+	const profiles = [
+		{ name: "reviewer", model: { provider: "p", model: "m" }, tools: "read-only", description: " Review code. ", prompt: " Be rigorous. " },
+		{ name: "tester", model: null, tools: "all", description: "Run tests.", prompt: "" },
+	];
+	const subagentWrite = fakeResponse();
+	await serveSettings(path, fakeRequest(JSON.stringify({ action: "set", key: "subagents", value: profiles })), subagentWrite);
+	assert.deepEqual(JSON.parse(subagentWrite.out.body).value, {
+		initMode: "smart",
+		subagents: [
+			{ name: "reviewer", model: { provider: "p", model: "m" }, tools: "read-only", description: "Review code.", prompt: "Be rigorous." },
+			{ name: "tester", model: null, tools: "all", description: "Run tests.", prompt: "" },
+		],
+	});
+	const refused = fakeResponse();
+	await serveSettings(path, fakeRequest(JSON.stringify({ action: "set", key: "subagents", value: [{ name: "lead", description: "x", prompt: "" }] })), refused);
+	assert.equal(JSON.parse(refused.out.body).ok, false);
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")).subagents.map((item) => item.name), ["reviewer", "tester"]);
 });
 
 test("the route refuses a non-POST method and a malformed body", async () => {

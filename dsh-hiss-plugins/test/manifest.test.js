@@ -79,7 +79,7 @@ test("the bundle patch is declared and shipped", () => {
 	// resolves, and the plugin simply never activates.
 	assert.equal(manifest.dsh?.bundle?.patch, "./cordis.patch.yml");
 	assert.ok(existsSync(shipped("cordis.patch.yml")), "the declared patch must exist");
-	for (const entry of ["lib/", "locale/", "vendor/", "upstream.lock.json", "THIRD_PARTY_NOTICES.md", "cordis.patch.yml", "README.md", "LICENSE"]) {
+	for (const entry of ["lib/", "locale/", "vendor/", "upstream.lock.json", "THIRD_PARTY_NOTICES.md", "cordis.patch.yml", "README.md", "CHANGELOG.md", "LICENSE"]) {
 		assert.ok(manifest.files.includes(entry), `files must ship ${entry}`);
 	}
 });
@@ -107,7 +107,7 @@ test("the retired init and fix subpaths stay removed", () => {
 });
 
 test("the two old planning rows are replaced by the single workflow export", () => {
-	assert.equal(manifest.version, "5.2.1");
+	assert.equal(manifest.version, "5.3.0");
 	assert.equal(manifest.exports?.["./workflow"], "./lib/workflow/index.js");
 	for (const retired of ["superpowers", "openspec"]) {
 		assert.equal(manifest.exports?.[`./${retired}`], undefined);

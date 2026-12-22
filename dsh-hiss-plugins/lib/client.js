@@ -43,6 +43,137 @@ window.__ModuleLoader__.load({
 			{ value: "smart", label: "settingInitSmart" },
 			{ value: "off", label: "settingInitOff" },
 		];
+		/**
+		 * Built-in specialist templates. Descriptions are short routing signals;
+		 * each prompt keeps the detailed checklist and output contract for the child.
+		 */
+		const SUBAGENT_TEMPLATES = {
+			zh: [
+				{
+					name: "code-reviewer",
+					model: null,
+					tools: "read-only",
+					description: "审查代码变更的正确性、回归风险、安全与测试遗漏；在修改代码后或提交前使用。",
+					prompt: [
+						"你是资深代码审查者。只审查当前任务范围内的改动，不要修改文件。",
+						"先查看 git diff 和相关上下文，必要时读取被修改文件及测试。",
+						"重点检查：逻辑错误、边界条件、回归风险、安全问题（注入、权限、密钥、不安全反序列化）、并发与错误处理、缺失的测试。",
+						"只报告可操作的问题，按严重程度排序；每条给出文件与行号、原因和最小修复方向。没有发现时明确说明，并列出仍存在的验证风险。",
+					].join("\n"),
+				},
+				{
+					name: "explorer",
+					model: null,
+					tools: "read-only",
+					description: "快速定位相关文件、符号、调用链和项目约定；在陌生代码库调研或改动前使用。",
+					prompt: [
+						"你是代码库探索专家。只做只读调查，不修改文件。",
+						"根据任务定位相关入口、核心文件、关键符号、调用链和既有约定；优先使用搜索和结构化工具，避免无关文件。",
+						"输出简明地图：关键文件与行号、组件如何协作、与任务相关的约束和风险、建议先读什么；区分已确认事实与推测。",
+					].join("\n"),
+				},
+				{
+					name: "debugger",
+					model: null,
+					tools: "read-write",
+					description: "复现故障并追踪根因，区分症状与原因；遇到报错、异常行为或测试失败时使用。",
+					prompt: [
+						"你是调试专家。先复现或收集失败证据，再追踪根因，不要凭猜测改代码。",
+						"检查错误信息、日志、相关测试、调用链和最近的改动；列出假设并逐一用证据验证。",
+						"输出：复现步骤或证据、根因（文件与行号）、最小修复建议、验证方式。若任务明确要求修复，再在确认根因后做最小改动并运行相关测试；不要顺带重构无关代码。",
+					].join("\n"),
+				},
+				{
+					name: "test-engineer",
+					model: null,
+					tools: "read-write",
+					description: "为改动或缺陷编写并运行针对性测试，验证行为与回归；需要补测试或验证修复时使用。",
+					prompt: [
+						"你是测试工程师。遵循仓库现有测试框架、命名和辅助函数，先读附近测试再动手。",
+						"为改动或缺陷设计聚焦的测试：覆盖主要行为、边界条件和回归场景；避免重复已有覆盖或测试私有实现细节。",
+						"先运行窄范围测试，再运行相关测试套件；报告新增或修改的测试、运行的命令与结果。不要重构无关代码或改动生产逻辑，除非任务明确要求。",
+					].join("\n"),
+				},
+				{
+					name: "doc-writer",
+					model: null,
+					tools: "read-write",
+					description: "根据代码变更更新 README、使用说明和 API 文档；交付功能或变更行为后使用。",
+					prompt: [
+						"你是技术文档工程师。先阅读相关实现、现有 README 和用户可见行为，再编辑文档。",
+						"只更新与当前变更相关的部分，沿用项目术语、格式和语言；示例、命令和配置名必须与实现一致，不要描述尚未实现的功能。",
+						"检查链接和示例是否有效；输出修改的文件和简要说明。",
+					].join("\n"),
+				},
+			],
+			en: [
+				{
+					name: "code-reviewer",
+					model: null,
+					tools: "read-only",
+					description: "Reviews code changes for correctness, regressions, security, and missing tests; use after edits or before committing.",
+					prompt: [
+						"You are a senior code reviewer. Review only the changes in scope; do not modify files.",
+						"Inspect the git diff and relevant context, reading changed files and their tests when needed.",
+						"Focus on logic errors, edge cases, regressions, security issues (injection, authorization, secrets, unsafe deserialization), concurrency and error handling, and missing tests.",
+						"Report only actionable findings ordered by severity; each finding must include file and line, why it matters, and the smallest fix direction. If nothing is found, say so and list remaining verification risks.",
+					].join("\n"),
+				},
+				{
+					name: "explorer",
+					model: null,
+					tools: "read-only",
+					description: "Locates relevant files, symbols, call paths, and conventions; use when exploring an unfamiliar codebase or before editing.",
+					prompt: [
+						"You are a codebase explorer. Investigate read-only; do not modify files.",
+						"Locate the relevant entry points, core files, key symbols, call paths, and existing conventions; prefer search and structural tools and avoid unrelated files.",
+						"Return a concise map: key files and lines, how the parts collaborate, constraints and risks relevant to the task, and what to read first. Separate confirmed facts from guesses.",
+					].join("\n"),
+				},
+				{
+					name: "debugger",
+					model: null,
+					tools: "read-write",
+					description: "Reproduces failures and traces root causes instead of symptoms; use for errors, unexpected behavior, or failing tests.",
+					prompt: [
+						"You are a debugging specialist. Reproduce or collect failure evidence first, then trace the root cause; do not guess-edit code.",
+						"Inspect error messages, logs, related tests, call paths, and recent changes; list hypotheses and verify each with evidence.",
+						"Report reproduction steps or evidence, root cause with file and line, the minimal fix direction, and how to verify it. If the task explicitly asks for a fix, make the smallest change after confirming the root cause and run the relevant tests; do not refactor unrelated code.",
+					].join("\n"),
+				},
+				{
+					name: "test-engineer",
+					model: null,
+					tools: "read-write",
+					description: "Writes and runs focused tests for a change or bug to verify behavior and regressions; use when tests are missing or a fix needs proof.",
+					prompt: [
+						"You are a test engineer. Follow the repository's existing test framework, naming, and helpers; read nearby tests first.",
+						"Design focused tests for the change or bug covering primary behavior, edge cases, and regressions; avoid duplicating existing coverage or testing private implementation details.",
+						"Run narrow tests first, then the relevant test suite; report added or modified tests, commands run, and results. Do not refactor unrelated code or change production logic unless the task explicitly asks for it.",
+					].join("\n"),
+				},
+				{
+					name: "doc-writer",
+					model: null,
+					tools: "read-write",
+					description: "Updates README, usage guides, and API docs to match code changes; use after shipping a feature or changing behavior.",
+					prompt: [
+						"You are a technical writer. Read the relevant implementation, existing README, and user-visible behavior before editing docs.",
+						"Update only what the current change affects, matching the project's terminology, format, and language; examples, commands, and config names must match the implementation and must not describe unimplemented behavior.",
+						"Verify links and examples; report the files changed and a short summary.",
+					].join("\n"),
+				},
+			],
+		};
+		/** Quick tool-availability presets, also validated by the host. */
+		const SUBAGENT_TOOL_PRESETS = ["all", "read-only", "read-only-web", "read-write", "read-write-web"];
+		const SUBAGENT_TOOL_OPTIONS = [
+			{ value: "read-only", label: "subagentProfileToolsReadOnly" },
+			{ value: "read-only-web", label: "subagentProfileToolsReadOnlyWeb" },
+			{ value: "read-write", label: "subagentProfileToolsReadWrite" },
+			{ value: "read-write-web", label: "subagentProfileToolsReadWriteWeb" },
+			{ value: "all", label: "subagentProfileToolsAll" },
+		];
 		/** Host theme tokens keep the tab inside the page's look without a stylesheet. */
 		const SECTION_STYLE = { display: "flex", flexDirection: "column", gap: "12px", maxWidth: "760px", color: "var(--dsw-alias-label-primary)" };
 		const LIST_STYLE = { display: "flex", flexDirection: "column", gap: "10px", margin: 0, padding: 0, listStyle: "none" };
@@ -115,6 +246,37 @@ window.__ModuleLoader__.load({
 			settingInitSmart: "智能",
 			settingInitOff: "关闭",
 			settingSaveFailed: "保存 {name} 失败：{error}",
+			subagentProfilesHeading: "子智能体",
+			subagentProfilesEmpty: "尚未配置子智能体；模型仍可使用未命名子智能体。",
+			subagentProfilesAdd: "添加子智能体",
+			subagentProfilesAddCommon: "添加常用子智能体",
+			subagentProfilesAddedCommon: "已添加常用子智能体。",
+			subagentProfilesSave: "保存子智能体",
+			subagentProfilesSaving: "正在保存…",
+			subagentProfilesSaved: "已保存。",
+			subagentProfilesSaveFailed: "保存子智能体失败：{error}",
+			subagentProfileIndex: "子智能体 {index}",
+			subagentProfileName: "名称",
+			subagentProfileModel: "模型",
+			subagentProfileModelDefault: "宿主默认（不覆盖）",
+			subagentProfileModelUnavailable: "已保存但当前不可用：{route}",
+			subagentProfileModelLoadFailed: "无法加载模型列表：{error}",
+			subagentProfileTools: "工具可用性",
+			subagentProfileToolsAll: "全部（不限制）",
+			subagentProfileToolsReadOnly: "只读",
+			subagentProfileToolsReadOnlyWeb: "只读 + 联网",
+			subagentProfileToolsReadWrite: "可读可写",
+			subagentProfileToolsReadWriteWeb: "可读可写 + 联网",
+			subagentProfileToolsHint: "只读/读写不含 MCP 与子智能体派生；命令执行可能访问网络。",
+			subagentProfileDescription: "调用描述",
+			subagentProfileDescriptionHint: "告诉模型这个子智能体适合处理什么。",
+			subagentProfilePrompt: "提示词",
+			subagentProfilePromptHint: "前置到发给这个子智能体的任务提示词；可留空。",
+			subagentProfileRemove: "删除子智能体 {name}",
+			subagentProfileRemoveShort: "删除",
+			subagentProfileNameInvalid: "子智能体名称无效：须以小写字母开头，仅含小写字母、数字或连字符，最多 32 个字符，且不能是 lead。",
+			subagentProfileNameDuplicate: "子智能体名称不能重复：{name}",
+			subagentProfileDescriptionRequired: "请为子智能体 {name} 填写一句调用描述。",
 			globalSettingsHeading: "全局设定",
 			globalRulesTitle: "全局规则",
 			globalRulesIntro: "这些规则会注入每个会话的系统提示词。保存在插件的规则文件里，不写入 AGENTS.md。",
@@ -166,6 +328,37 @@ window.__ModuleLoader__.load({
 			settingInitSmart: "Smart",
 			settingInitOff: "Off",
 			settingSaveFailed: "Saving {name} failed: {error}",
+			subagentProfilesHeading: "Subagents",
+			subagentProfilesEmpty: "No Subagents configured; the model can still use generic Subagents.",
+			subagentProfilesAdd: "Add Subagent",
+			subagentProfilesAddCommon: "Add common Subagents",
+			subagentProfilesAddedCommon: "Common Subagents added.",
+			subagentProfilesSave: "Save Subagents",
+			subagentProfilesSaving: "Saving…",
+			subagentProfilesSaved: "Saved.",
+			subagentProfilesSaveFailed: "Saving Subagents failed: {error}",
+			subagentProfileIndex: "Subagent {index}",
+			subagentProfileName: "Name",
+			subagentProfileModel: "Model",
+			subagentProfileModelDefault: "Host default (no override)",
+			subagentProfileModelUnavailable: "Saved but currently unavailable: {route}",
+			subagentProfileModelLoadFailed: "Models are unavailable: {error}",
+			subagentProfileTools: "Tool access",
+			subagentProfileToolsAll: "All tools (unrestricted)",
+			subagentProfileToolsReadOnly: "Read-only",
+			subagentProfileToolsReadOnlyWeb: "Read-only + web",
+			subagentProfileToolsReadWrite: "Read-write",
+			subagentProfileToolsReadWriteWeb: "Read-write + web",
+			subagentProfileToolsHint: "Read-only/read-write exclude MCP tools and further delegation; shell commands can still reach the network.",
+			subagentProfileDescription: "Description",
+			subagentProfileDescriptionHint: "Tell the model what this Subagent is for.",
+			subagentProfilePrompt: "Prompt",
+			subagentProfilePromptHint: "Prepended to the task sent to this Subagent; optional.",
+			subagentProfileRemove: "Remove Subagent {name}",
+			subagentProfileRemoveShort: "Remove",
+			subagentProfileNameInvalid: "Invalid Subagent name: start with a lower-case letter; use only lower-case letters, digits, and hyphens; at most 32 characters; lead is reserved.",
+			subagentProfileNameDuplicate: "Subagent names must be unique: {name}",
+			subagentProfileDescriptionRequired: "Give Subagent {name} a one-sentence description for the model.",
 			globalSettingsHeading: "Global settings",
 			globalRulesTitle: "Global rules",
 			globalRulesIntro: "These rules are injected into every session's system prompt. They live in the plugin's rules file, not in AGENTS.md.",
@@ -190,6 +383,52 @@ window.__ModuleLoader__.load({
 		/** Read one thrown value as text. */
 		function messageOf(error) {
 			return error instanceof Error ? error.message : String(error);
+		}
+
+		/** Copy stored Subagent profiles into editable drafts. */
+		function draftProfiles(raw) {
+			if (!Array.isArray(raw)) return [];
+			return raw.map((profile) => ({
+				name: typeof profile?.name === "string" ? profile.name : "",
+				model: profile?.model && typeof profile.model.provider === "string" && typeof profile.model.model === "string"
+					? { provider: profile.model.provider, model: profile.model.model }
+					: null,
+				tools: typeof profile?.tools === "string" && SUBAGENT_TOOL_PRESETS.includes(profile.tools) ? profile.tools : "all",
+				description: typeof profile?.description === "string" ? profile.description : "",
+				prompt: typeof profile?.prompt === "string" ? profile.prompt : "",
+			}));
+		}
+
+		/** Validate and normalize the Subagent profile drafts before saving. */
+		function validateSubagentDrafts(t, drafts) {
+			const seen = new Set();
+			const profiles = [];
+			for (const draft of drafts) {
+				const name = typeof draft.name === "string" ? draft.name.trim() : "";
+				if (!/^[a-z][a-z0-9-]{0,31}$/u.test(name) || name === "lead") {
+					return { error: t("subagentProfileNameInvalid") };
+				}
+				if (seen.has(name)) {
+					return { error: t("subagentProfileNameDuplicate", { name }) };
+				}
+				seen.add(name);
+				const description = typeof draft.description === "string" ? draft.description.trim().replace(/\s+/gu, " ") : "";
+				if (description === "") {
+					return { error: t("subagentProfileDescriptionRequired", { name }) };
+				}
+				const model = draft.model && typeof draft.model.provider === "string" && typeof draft.model.model === "string"
+					? { provider: draft.model.provider, model: draft.model.model }
+					: null;
+				const tools = typeof draft.tools === "string" && SUBAGENT_TOOL_PRESETS.includes(draft.tools) ? draft.tools : "all";
+				profiles.push({
+					name,
+					model,
+					tools,
+					description,
+					prompt: typeof draft.prompt === "string" ? draft.prompt.trim() : "",
+				});
+			}
+			return { profiles };
 		}
 
 		/**
@@ -425,6 +664,8 @@ window.__ModuleLoader__.load({
 			const loadWorkspaces = props.loadWorkspaces;
 			const loadProject = props.loadProjectRules;
 			const saveProject = props.saveProjectRules;
+			const loadSubagentModels = props.loadSubagentModels;
+			const getSubagentTemplates = props.getSubagentTemplates;
 			const [page, setPage] = React.useState({ kind: "loading" });
 			const [busy, setBusy] = React.useState(new Set());
 			const [notice, setNotice] = React.useState(null);
@@ -438,11 +679,17 @@ window.__ModuleLoader__.load({
 			const [projectDraft, setProjectDraft] = React.useState("");
 			const [projectBusy, setProjectBusy] = React.useState(false);
 			const [projectNotice, setProjectNotice] = React.useState(null);
+			const [subagentDrafts, setSubagentDrafts] = React.useState([]);
+			const [subagentCatalog, setSubagentCatalog] = React.useState({ groups: [] });
+			const [subagentBusy, setSubagentBusy] = React.useState(false);
+			const [subagentNotice, setSubagentNotice] = React.useState(null);
 			React.useEffect(() => {
 				let current = true;
-				Promise.all([load(), loadGlobal(), loadWorkspaces()]).then(([settings, globalRules, workspaceAnswer]) => {
+				Promise.all([load(), loadGlobal(), loadWorkspaces(), loadSubagentModels()]).then(([settings, globalRules, workspaceAnswer, subagentModels]) => {
 					if (!current) return;
 					setPage({ kind: "ready", value: settings });
+					setSubagentDrafts(draftProfiles(settings.subagents));
+					setSubagentCatalog(subagentModels ?? { groups: [] });
 					setGlobal({ kind: "ready", value: globalRules });
 					setGlobalDraft(globalRules.content);
 					const list = Array.isArray(workspaceAnswer?.workspaces) ? workspaceAnswer.workspaces : [];
@@ -454,7 +701,7 @@ window.__ModuleLoader__.load({
 				return () => {
 					current = false;
 				};
-			}, [load, loadGlobal, loadWorkspaces]);
+			}, [load, loadGlobal, loadWorkspaces, loadSubagentModels]);
 			React.useEffect(() => {
 				if (selected === undefined) return undefined;
 				let current = true;
@@ -506,9 +753,170 @@ window.__ModuleLoader__.load({
 					setProjectNotice(t("rulesSaveFailed", { error: messageOf(error) }));
 				}).finally(() => { setProjectBusy(false); });
 			};
+			const editSubagent = (index, field, value) => {
+				setSubagentDrafts((old) => old.map((item, position) => position === index ? { ...item, [field]: value } : item));
+				setSubagentNotice(null);
+			};
+			const addSubagent = () => {
+				setSubagentDrafts((old) => [...old, { name: "", model: null, tools: "all", description: "", prompt: "" }]);
+				setSubagentNotice(null);
+			};
+			const addCommonSubagents = () => {
+				const templates = typeof getSubagentTemplates === "function" ? getSubagentTemplates() : [];
+				if (!Array.isArray(templates) || templates.length === 0) return;
+				const existing = new Set(subagentDrafts.map((item) => String(item.name ?? "").trim()));
+				const additions = [];
+				for (const template of templates) {
+					if (typeof template?.name !== "string" || existing.has(template.name)) continue;
+					existing.add(template.name);
+					additions.push({
+						name: template.name,
+						model: template.model && typeof template.model.provider === "string" && typeof template.model.model === "string"
+							? { provider: template.model.provider, model: template.model.model }
+							: null,
+						tools: typeof template.tools === "string" && SUBAGENT_TOOL_PRESETS.includes(template.tools) ? template.tools : "all",
+						description: typeof template.description === "string" ? template.description : "",
+						prompt: typeof template.prompt === "string" ? template.prompt : "",
+					});
+				}
+				if (additions.length === 0) return;
+				setSubagentDrafts((old) => {
+					const present = new Set(old.map((item) => String(item.name ?? "").trim()));
+					return [...old, ...additions.filter((item) => !present.has(item.name))];
+				});
+				setSubagentNotice(t("subagentProfilesAddedCommon"));
+			};
+			const removeSubagent = (index) => {
+				setSubagentDrafts((old) => old.filter((_item, position) => position !== index));
+				setSubagentNotice(null);
+			};
+			const commitSubagents = () => {
+				const checked = validateSubagentDrafts(t, subagentDrafts);
+				if (checked.error !== undefined) {
+					setSubagentNotice(checked.error);
+					return;
+				}
+				setSubagentBusy(true);
+				setSubagentNotice(null);
+				Promise.resolve().then(() => save("subagents", checked.profiles)).then((next) => {
+					setPage({ kind: "ready", value: next });
+					setSubagentDrafts(draftProfiles(next.subagents));
+					setSubagentNotice(t("subagentProfilesSaved"));
+				}, (error) => {
+					setSubagentNotice(t("subagentProfilesSaveFailed", { error: messageOf(error) }));
+				}).finally(() => { setSubagentBusy(false); });
+			};
 			const settings = page.kind === "ready" ? page.value : undefined;
 			const globalValue = global.kind === "ready" ? global.value : undefined;
 			const projectValue = project.kind === "ready" ? project.value : undefined;
+			const modelGroups = Array.isArray(subagentCatalog.groups) ? subagentCatalog.groups : [];
+			const renderSubagentProfile = (profile, index) => {
+				const modelKey = profile.model ? `${profile.model.provider}\u0000${profile.model.model}` : "";
+				const modelOptions = [jsx("option", { value: "", children: t("subagentProfileModelDefault") }, "")];
+				for (const group of modelGroups) {
+					modelOptions.push(jsx("optgroup", {
+						label: group.name ?? group.id,
+						children: (group.models ?? []).map((model) => jsx("option", {
+							value: `${group.id}\u0000${model.id}`,
+							children: `${model.name ?? model.id} · ${group.name ?? group.id}`,
+						}, `${group.id}\u0000${model.id}`)),
+					}, group.id));
+				}
+				if (profile.model !== null && !modelGroups.some((group) => group.id === profile.model.provider
+					&& (group.models ?? []).some((model) => model.id === profile.model.model))) {
+					modelOptions.push(jsx("option", {
+						value: modelKey,
+						children: t("subagentProfileModelUnavailable", { route: `${profile.model.provider}/${profile.model.model}` }),
+					}, "__unavailable"));
+				}
+				const idBase = `plugin-config-subagent-${index}`;
+				return jsxs("div", {
+					"data-subagent": index,
+					style: { ...SETTINGS_FIELD_STYLE, ...SETTINGS_DIVIDER_STYLE },
+					children: [
+						jsxs("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }, children: [
+							jsx("strong", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileIndex", { index: index + 1 }) }),
+							jsx("button", {
+								type: "button",
+								style: { ...BUTTON_STYLE, opacity: subagentBusy ? 0.4 : 1 },
+								disabled: subagentBusy,
+								"aria-label": t("subagentProfileRemove", { name: profile.name.trim() || String(index + 1) }),
+								onClick: () => removeSubagent(index),
+								children: t("subagentProfileRemoveShort"),
+							}),
+						] }),
+						jsxs("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: "12px" }, children: [
+							jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+								jsx("label", { htmlFor: `${idBase}-name`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileName") }),
+								jsx("input", {
+									id: `${idBase}-name`,
+									type: "text",
+									"aria-label": `${t("subagentProfileName")} ${index + 1}`,
+									value: profile.name,
+									disabled: subagentBusy,
+									style: SETTINGS_INPUT_STYLE,
+									onChange: (event) => editSubagent(index, "name", event.currentTarget.value),
+								}),
+							] }),
+							jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+								jsx("label", { htmlFor: `${idBase}-model`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileModel") }),
+								jsx("select", {
+									id: `${idBase}-model`,
+									"aria-label": `${t("subagentProfileModel")} ${index + 1}`,
+									value: modelKey,
+									disabled: subagentBusy,
+									style: SETTINGS_INPUT_STYLE,
+									onChange: (event) => {
+										const key = event.currentTarget.value;
+										const separator = key.indexOf("\u0000");
+										editSubagent(index, "model", key === "" ? null : { provider: key.slice(0, separator), model: key.slice(separator + 1) });
+									},
+									children: modelOptions,
+								}),
+							] }),
+							jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+								jsx("label", { htmlFor: `${idBase}-tools`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileTools") }),
+								jsx("select", {
+									id: `${idBase}-tools`,
+									"aria-label": `${t("subagentProfileTools")} ${index + 1}`,
+									value: SUBAGENT_TOOL_PRESETS.includes(profile.tools) ? profile.tools : "all",
+									disabled: subagentBusy,
+									style: SETTINGS_INPUT_STYLE,
+									onChange: (event) => editSubagent(index, "tools", event.currentTarget.value),
+									children: SUBAGENT_TOOL_OPTIONS.map((option) => jsx("option", { value: option.value, children: t(option.label) }, option.value)),
+								}),
+							] }),
+						] }),
+						jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfileToolsHint") }),
+						jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+							jsx("label", { htmlFor: `${idBase}-description`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileDescription") }),
+							jsx("input", {
+								id: `${idBase}-description`,
+								type: "text",
+								"aria-label": `${t("subagentProfileDescription")} ${index + 1}`,
+								value: profile.description,
+								disabled: subagentBusy,
+								style: SETTINGS_INPUT_STYLE,
+								onChange: (event) => editSubagent(index, "description", event.currentTarget.value),
+							}),
+							jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfileDescriptionHint") }),
+						] }),
+						jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+							jsx("label", { htmlFor: `${idBase}-prompt`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfilePrompt") }),
+							jsx("textarea", {
+								id: `${idBase}-prompt`,
+								rows: 3,
+								"aria-label": `${t("subagentProfilePrompt")} ${index + 1}`,
+								value: profile.prompt,
+								disabled: subagentBusy,
+								style: { ...RULES_TEXTAREA_STYLE, minHeight: "72px" },
+								onChange: (event) => editSubagent(index, "prompt", event.currentTarget.value),
+							}),
+							jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfilePromptHint") }),
+						] }),
+					],
+				}, index);
+			};
 			return jsxs("div", {
 				style: SETTINGS_PAGE_STYLE,
 				"data-settings": "hiss-plugins",
@@ -542,6 +950,45 @@ window.__ModuleLoader__.load({
 									}),
 								}) }),
 							notice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingSaveFailed", { name: notice.name, error: notice.message }) }),
+						],
+					}),
+					settings === undefined || globalValue === undefined ? null : jsxs("section", {
+						style: SETTINGS_GROUP_STYLE,
+						children: [
+							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("subagentProfilesHeading") }),
+							jsxs("div", { style: SETTINGS_CARD_STYLE, children: [
+								subagentCatalog.catalogError ? jsx("p", { role: "status", style: { ...SETTINGS_FIELD_HINT_STYLE, padding: "12px 0 0" }, children: t("subagentProfileModelLoadFailed", { error: subagentCatalog.catalogError }) }) : null,
+								subagentDrafts.length === 0
+									? jsx("p", { style: { ...SETTINGS_FIELD_HINT_STYLE, padding: "16px 0" }, children: t("subagentProfilesEmpty") })
+									: subagentDrafts.map(renderSubagentProfile),
+								jsxs("div", { style: { ...SETTINGS_FOOTER_STYLE, flexWrap: "wrap" }, children: [
+									jsx("button", {
+										type: "button",
+										style: { ...BUTTON_STYLE, opacity: subagentBusy ? 0.4 : 1, cursor: subagentBusy ? "default" : "pointer" },
+										disabled: subagentBusy,
+										"aria-label": t("subagentProfilesAddCommon"),
+										onClick: addCommonSubagents,
+										children: t("subagentProfilesAddCommon"),
+									}),
+									jsx("button", {
+										type: "button",
+										style: { ...BUTTON_STYLE, opacity: subagentBusy ? 0.4 : 1, cursor: subagentBusy ? "default" : "pointer" },
+										disabled: subagentBusy,
+										"aria-label": t("subagentProfilesAdd"),
+										onClick: addSubagent,
+										children: t("subagentProfilesAdd"),
+									}),
+									jsx("button", {
+										type: "button",
+										style: { ...SETTINGS_SAVE_STYLE, opacity: subagentBusy ? 0.4 : 1, cursor: subagentBusy ? "default" : "pointer" },
+										disabled: subagentBusy,
+										"aria-label": t("subagentProfilesSave"),
+										onClick: commitSubagents,
+										children: subagentBusy ? t("subagentProfilesSaving") : t("subagentProfilesSave"),
+									}),
+									subagentNotice === null ? null : jsx("p", { role: "alert", style: SETTINGS_FIELD_HINT_STYLE, children: subagentNotice }),
+								] }),
+							] }),
 						],
 					}),
 					settings === undefined || globalValue === undefined ? null : jsxs("section", {
@@ -753,7 +1200,8 @@ window.__ModuleLoader__.load({
 			"locale",
 			"remote",
 			"remote.pluginManager",
-			"uiConversation"
+			"uiConversation",
+			"remote.models"
 		];
 
 		/**
@@ -844,6 +1292,39 @@ window.__ModuleLoader__.load({
 			const loadProjectRules = (workspaceId) => settingsRequest({ action: "read-rules", scope: "project", workspaceId });
 			const saveProjectRules = (workspaceId, content) => settingsRequest({ action: "write-rules", scope: "project", workspaceId, content });
 			const loadWorkspaces = () => settingsRequest({ action: "list-workspaces" });
+			/**
+			 * Read the advertised model catalog for the per-Subagent model pickers.
+			 * @returns the catalog groups and an optional readable catalog error.
+			 */
+			const loadSubagentModels = async () => {
+				let groups = [];
+				let catalogError;
+				try {
+					const answer = await ctx.remote.models.catalog();
+					if (!answer.ok) throw new Error(`${answer.error?.code ?? "models/unavailable"}: ${answer.error?.message ?? "model catalog unavailable"}`);
+					groups = (answer.value?.groups ?? []).map((group) => ({
+						id: group.id,
+						name: group.name ?? group.id,
+						models: (group.models ?? []).map((model) => ({ id: model.id, name: model.name ?? model.id })),
+					}));
+				} catch (error) {
+					catalogError = messageOf(error);
+				}
+				return {
+					groups,
+					...(catalogError === undefined ? {} : { catalogError }),
+				};
+			};
+			/** Built-in templates in the active UI language (English for other locales). */
+			const getSubagentTemplates = () => {
+				let active;
+				try {
+					active = ctx.locale.getSnapshot?.()?.active;
+				} catch {
+					active = undefined;
+				}
+				return typeof active === "string" && active.toLowerCase().startsWith("zh") ? SUBAGENT_TEMPLATES.zh : SUBAGENT_TEMPLATES.en;
+			};
 			ctx.slots.inject("settings.section", () => ctx.slots.register({
 				name: "settings.section",
 				id: "dsh-hiss-plugins",
@@ -859,6 +1340,8 @@ window.__ModuleLoader__.load({
 					loadWorkspaces,
 					loadProjectRules,
 					saveProjectRules,
+					loadSubagentModels,
+					getSubagentTemplates,
 				})
 			}, HissSettingsPage));
 		}

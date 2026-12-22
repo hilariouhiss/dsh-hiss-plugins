@@ -2,7 +2,7 @@
 
 DeepSeek Harness（DSH）插件仓库。pnpm 单仓，唯一发布包为 [`dsh-hiss-plugins`](dsh-hiss-plugins/README.md)（npm 同名包）。
 
-功能、五条顶层行与四个开关、内置技能、随包 CodeGraph、`/workflow` 命令、上游同步及已知边界，统一见 [包 README](dsh-hiss-plugins/README.md)。许可与第三方来源见 [THIRD_PARTY_NOTICES.md](dsh-hiss-plugins/THIRD_PARTY_NOTICES.md) 和 [upstream.lock.json](dsh-hiss-plugins/upstream.lock.json)。
+功能、五条顶层行与四个开关、内置技能、随包 CodeGraph、`/workflow` 命令、上游同步及已知边界，统一见 [包 README](dsh-hiss-plugins/README.md)；版本变更见 [CHANGELOG.md](dsh-hiss-plugins/CHANGELOG.md)。许可与第三方来源见 [THIRD_PARTY_NOTICES.md](dsh-hiss-plugins/THIRD_PARTY_NOTICES.md) 和 [upstream.lock.json](dsh-hiss-plugins/upstream.lock.json)。
 
 ## 安装与升级
 

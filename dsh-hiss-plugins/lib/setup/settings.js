@@ -6,9 +6,9 @@ import { dirname, join } from "node:path";
 /**
  * Bundle settings, owned by the carrier row.
  *
- * One tri-state switch decides how a project may be initialized. The document
- * is untrusted local state: a corrupt, unrecognized, or legacy mixed file
- * degrades to off instead of failing the row.
+ * The document carries the project initialization mode and the configured
+ * specialist Subagents. It is untrusted local state: corrupt, unknown, or
+ * legacy values degrade to defaults instead of failing the row.
  *
  * @module dsh-hiss-plugins/setup/settings
  */
@@ -16,41 +16,120 @@ import { dirname, join } from "node:path";
 /** The initialization modes this bundle owns. */
 export const INIT_MODES = ["always", "smart", "off"];
 
-/** The switches this bundle owns, in the settings page's order. */
-export const SETTING_KEYS = ["initMode"];
+/** The settings this bundle owns, in the settings page's order. */
+export const SETTING_KEYS = ["initMode", "subagents"];
 
-/** The settings with initialization off. */
+/** Quick tool-availability presets for a configured Subagent. */
+export const SUBAGENT_TOOL_PRESETS = ["all", "read-only", "read-only-web", "read-write", "read-write-web"];
+
+/** Whether a value is a valid Subagent name. */
+export function isSubagentName(value) {
+	return /^[a-z][a-z0-9-]{0,31}$/u.test(value) && value !== "lead";
+}
+
+/** The settings with initialization off and no configured Subagents. */
 export function emptySettings() {
-	return { initMode: "off" };
+	return { initMode: "off", subagents: [] };
+}
+
+/**
+ * Normalize one configured Subagent profile, or drop it when invalid.
+ * @param {unknown} raw - one stored profile.
+ * @returns {{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string } | undefined} the profile.
+ */
+function normalizeSubagent(raw) {
+	if (raw === null || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+	const name = typeof raw.name === "string" ? raw.name.trim() : "";
+	if (!isSubagentName(name)) return undefined;
+	const description = typeof raw.description === "string" ? raw.description.trim().replace(/\s+/gu, " ") : "";
+	if (description === "") return undefined;
+	const prompt = typeof raw.prompt === "string" ? raw.prompt.trim() : "";
+	const tools = SUBAGENT_TOOL_PRESETS.includes(raw.tools) ? raw.tools : "all";
+	let model = null;
+	if (raw.model !== null && raw.model !== undefined && typeof raw.model === "object" && !Array.isArray(raw.model)) {
+		const provider = typeof raw.model.provider === "string" ? raw.model.provider.trim() : "";
+		const modelId = typeof raw.model.model === "string" ? raw.model.model.trim() : "";
+		if (provider !== "" && modelId !== "") model = { provider, model: modelId };
+	}
+	return { name, model, tools, description, prompt };
+}
+
+/**
+ * Normalize a stored Subagent profile list, dropping invalid and duplicate names.
+ * @param {unknown} raw - parsed profile array.
+ * @returns {Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }>} valid profiles.
+ */
+export function normalizeSubagents(raw) {
+	const profiles = [];
+	if (!Array.isArray(raw)) return profiles;
+	const seen = new Set();
+	for (const item of raw) {
+		const profile = normalizeSubagent(item);
+		if (profile === undefined || seen.has(profile.name)) continue;
+		seen.add(profile.name);
+		profiles.push(profile);
+	}
+	return profiles;
+}
+
+/**
+ * Validate one settings route write of the whole Subagent list.
+ * @param {unknown} value - the proposed profile array.
+ * @returns {string | undefined} a readable validation error, or undefined when valid.
+ */
+export function subagentsError(value) {
+	if (!Array.isArray(value)) return "subagents must be an array";
+	const seen = new Set();
+	for (const [index, item] of value.entries()) {
+		const label = `subagent ${index + 1}`;
+		if (item === null || typeof item !== "object" || Array.isArray(item)) return `${label} must be an object`;
+		const name = typeof item.name === "string" ? item.name.trim() : "";
+		if (!isSubagentName(name)) return `${label} needs a name of 1-32 lower-case letters, digits, or hyphens starting with a letter, other than lead`;
+		if (seen.has(name)) return `subagent name "${name}" is repeated`;
+		seen.add(name);
+		if (typeof item.description !== "string" || item.description.trim() === "") return `subagent "${name}" needs a non-empty description`;
+		if (typeof item.prompt !== "string") return `subagent "${name}" prompt must be a string`;
+		if (item.tools !== undefined && !SUBAGENT_TOOL_PRESETS.includes(item.tools)) return `subagent "${name}" tools must be all, read-only, read-only-web, read-write, or read-write-web`;
+		if (item.model !== null && item.model !== undefined) {
+			if (typeof item.model !== "object" || Array.isArray(item.model)
+				|| typeof item.model.provider !== "string" || item.model.provider.trim() === ""
+				|| typeof item.model.model !== "string" || item.model.model.trim() === "") {
+				return `subagent "${name}" model must be empty or carry provider and model ids`;
+			}
+		}
+	}
+	return undefined;
 }
 
 /**
  * Coerce anything read from disk into a usable settings object.
  * @param {unknown} raw - parsed JSON, or whatever readSettings managed to produce.
- * @returns {{ initMode: "always" | "smart" | "off" }} the normalized setting.
+ * @returns {{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the normalized settings.
  */
 export function normalizeSettings(raw) {
 	const settings = emptySettings();
 	if (raw === null || typeof raw !== "object") return settings;
 	if (INIT_MODES.includes(raw.initMode)) {
 		settings.initMode = raw.initMode;
-		return settings;
+	} else if (raw.autoInitOpenspec === true && raw.autoInitCodegraph === true) {
+		// Both old opt-in switches on is the one legacy state with a single-mode equivalent.
+		settings.initMode = "always";
 	}
-	// Both old opt-in switches on is the one legacy state with a single-mode equivalent.
-	if (raw.autoInitOpenspec === true && raw.autoInitCodegraph === true) settings.initMode = "always";
+	settings.subagents = normalizeSubagents(raw.subagents);
 	return settings;
 }
 
 /**
- * Return a copy with initMode set.
+ * Return a copy with one setting set.
  * @param {unknown} settings - the current settings; never mutated.
  * @param {string} key - one of {@link SETTING_KEYS}.
- * @param {unknown} value - one of {@link INIT_MODES}.
- * @returns {{ initMode: "always" | "smart" | "off" }} the new settings.
+ * @param {unknown} value - a valid value for that setting.
+ * @returns {{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the new settings.
  */
 export function withSetting(settings, key, value) {
 	const next = normalizeSettings(settings);
 	if (key === "initMode" && INIT_MODES.includes(value)) next.initMode = value;
+	else if (key === "subagents" && subagentsError(value) === undefined) next.subagents = normalizeSubagents(value);
 	return next;
 }
 
@@ -66,7 +145,7 @@ export function settingsPath(home) {
 /**
  * Read the settings document; a missing, corrupt, or unrecognizable file reads as off.
  * @param {string} path - the settings path.
- * @returns {Promise<{ initMode: "always" | "smart" | "off" }>} the normalized setting.
+ * @returns {Promise<{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }>} the normalized settings.
  */
 export async function readSettings(path) {
 	try {
@@ -79,7 +158,7 @@ export async function readSettings(path) {
 /**
  * Synchronous counterpart used when assembling the model prompt.
  * @param {string} path - the settings path.
- * @returns {{ initMode: "always" | "smart" | "off" }} the normalized setting.
+ * @returns {{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the normalized settings.
  */
 export function readSettingsSync(path) {
 	try {

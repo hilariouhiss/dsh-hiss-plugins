@@ -1,6 +1,6 @@
 # dsh-hiss-plugins
 
-一个 DeepSeek Harness **bundle 插件**（v5.2.1）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、内置 OpenSpec 技能、OpenSpec 规格流程与随包固定 CLI）、**ponytail**（内置 6 个技能）、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页、项目初始化模式、随包 CodeGraph MCP 与插件规则。
+一个 DeepSeek Harness **bundle 插件**（v5.3.0）。安装一个包得到四个可开关功能：**git-bash**、**workflow**（统一 Superpowers 方法、内置 OpenSpec 技能、OpenSpec 规格流程与随包固定 CLI）、**ponytail**（内置 6 个技能）、**extend**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）。另有一个载体行提供 `/workflow` 控制与迁移命令、管理标签、设置页（含用途子智能体配置、工具可用性与常用模板）、项目初始化模式、随包 CodeGraph MCP 与插件规则。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 五条顶层行、四个功能开关
 
@@ -19,6 +19,8 @@ v5.1.0 将旧的 `dsh-hiss-plugins-superpowers` 与 `dsh-hiss-plugins-openspec` 
 v5.2.0 将 6 个 Ponytail 技能与完整 13 个 OpenSpec 技能内置为 runtime 技能，并固定 `@colbymchenry/codegraph@1.6.7` 为直接依赖：载体行用随包 CodeGraph 注册 MCP 与自动初始化，不再依赖外部 CodeGraph。
 
 v5.2.1 将 OpenSpec 与 CodeGraph 的两个初始化开关合并为 `initMode`（`always` / `smart` / `off`），设置页显示为“初始化：总是 / 智能 / 关闭”；`smart` 由模型按任务决定是否运行随包初始化，`always` 保留后台自动初始化，`off` 仅允许用户显式触发。
+
+v5.3.0 在设置页新增可增删的用途子智能体列表：每个子智能体分别配置名称、模型、调用描述、提示词与工具可用性，保存在 `~/.dsh/hiss-plugins.json` 的 `subagents`。载体行把已配置子智能体的名称和调用描述注入系统提示词；模型通过原生 `subagent` 工具的 `name` 参数选择对应配置，插件在委托启动时自动应用其模型和提示词。内置 5 个常用模板：`code-reviewer`、`explorer`、`debugger`、`test-engineer`、`doc-writer`，可一键加入缺少的模板。工具可用性提供只读、只读 + 联网、可读可写、可读可写 + 联网、全部（默认）五个快捷预设，并在进程内子智能体首次调用模型前限制可见工具、用守卫拒绝绕过限制的调用；模板默认将审查/探索设为只读，调试/测试/文档设为可读可写。旧的单子智能体字段 `subagentName`、`subagentPrompt` 读取时忽略；无需修改宿主包。
 
 ## workflow：按任务复杂度选择流程
 
@@ -91,6 +93,25 @@ ponytail 行内置上游 v4.9.0 的 6 个技能（`ponytail`、`ponytail-review`
 
 Settings 页的 `dsh-hiss-plugins` 一节用一个控件选择项目初始化方式（中文：初始化：总是/智能/关闭；英文：Initialization: Always/Smart/Off），保存到 `~/.dsh/hiss-plugins.json` 的 `initMode`，并读取/保存 `~/.dsh/hiss-rules.json` 中的全局/项目规则。规则由插件注入 `hiss-rules:global`（order 6）和 `hiss-rules:project`（order 7），不写 `AGENTS.md`。保存后，后续模型回合和新会话按新模式执行，无需重启；已经运行的后台初始化可以完成。
 
+同一页面的“子智能体”（Subagents）一节维护用途子智能体列表，可添加、删除并用一个保存按钮提交整组配置：
+
+- **名称**（Name）：模型的调用标识，同时作为子智能体实例名。须以小写字母开头，仅含小写字母、数字和连字符，最多 32 字符，不能是 `lead`，列表内唯一。同父已有同名子智能体时自动追加 `-2`、`-3`…。
+- **模型**（Model）：每项可选一个模型，或保留“宿主默认（不覆盖）”以沿用原生默认子智能体模型/父 Agent。已保存但当前目录不提供的模型仍保留显示并标注不可用。
+- **工具可用性**（Tool access）：按快捷预设限制该子智能体可用的工具：
+  - 只读：读文件、检索、只读分析与代码探索工具；不允许写文件、命令执行、联网、MCP 工具或继续派生子智能体。
+  - 只读 + 联网：只读工具加上 `web_search`、`web_fetch`。
+  - 可读可写：只读工具加上写文件/编辑工具与 shell/终端/后台任务执行；不含联网、MCP 工具或继续派生。
+  - 可读可写 + 联网：可读可写工具再加上联网工具。
+  - 全部（默认）：不限制，行为与原生子智能体一致。
+
+  限制同时通过每个子智能体的工具集掩码和运行时守卫执行，未识别的 MCP/自定义工具在受限预设中默认拒绝；需要这些工具时请选择“全部”。
+- **调用描述**（Description）：一句话告诉模型该子智能体适合处理什么；名称和描述会出现在系统提示词中，提示词和模型设置不会暴露给父模型。
+- **提示词**（Prompt）：非空时前置到发给该子智能体的初始任务提示词之前；可留空。
+
+“添加常用子智能体”提供 5 个内置模板：代码审查（`code-reviewer`）、代码库探索（`explorer`）、调试（`debugger`）、测试（`test-engineer`）、文档（`doc-writer`）。模板的名称与调用描述保持简短、互不重叠，详细检查项和输出要求放在各自提示词中；加入后可继续编辑或删除。
+
+模型调用原生 `subagent` 工具并传入已配置的 `name` 时，插件应用该配置的模型与提示词；未配置的名称或省略名称仍走原生通用子智能体行为。配置在每次委托启动和每次系统提示词组装时读取当前保存值，保存后下一次调用即生效，无需重启；插件卸载时恢复宿主原始委托入口。该功能由载体行实现，不依赖对宿主包的修改。
+
 `initMode` 只有三种值：
 
 - `always`（总是）：新会话打开缺少产物的可写项目时，载体行在后台用随包 CLI 初始化 `.codegraph`，并在 workflow 行活跃时初始化 `openspec`。沿用会话沙箱、只读跳过、跨进程项目锁、后台不阻塞与失败只记日志；此模式不要求模型自行决定初始化。
@@ -107,6 +128,8 @@ Settings 页的 `dsh-hiss-plugins` 一节用一个控件选择项目初始化方
 - `/simplify` 遵循同一优先级：项目级同名技能可以覆盖插件 runtime 版本，同名宿主命令也优先；其清理规则是模型指令，不是强制检查或确定性改写器。
 - 这些是模型指令与技能注册层面的编排，不是文件系统强制拦截；模型仍可能误判复杂度或写出额外文件。
 - 已存在的 `docs/superpowers` 与 OpenSpec 产物不会自动删除；项目级冲突技能只移入备份，不删除。
+- 用途子智能体的模型覆盖依赖后端声明 `agentOptions` 能力（随包 spawn/fork 支持）；不支持的后端只应用名称和提示词。修改已配置子智能体列表会改变注入的系统提示词段。
+- 工具可用性限制应用于进程内 spawn/fork 子智能体；外部或 ACP 后端自行管理工具权限。受限预设中的 shell 命令仍可能访问网络，联网预设控制的是 `web_search`/`web_fetch` 工具可见性。
 - CodeGraph 平台 bundle 体积较大（当前 win32-x64 解包约 277 MB），由安装时的可选依赖提供；不支持或缺少对应平台包时 CodeGraph MCP 会记录警告且不启动，其余功能继续工作。
 - 插件要求 DSH `0.3.0-rc.1` 兼容线（peer/dev 保持 `^0.3.0-rc.1` / 精确版本）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev，唯一非宿主运行时直接依赖是固定版本的 `@colbymchenry/codegraph`。
 

@@ -1,4 +1,4 @@
-import { INIT_MODES, SETTING_KEYS, withSetting } from "./settings.js";
+import { INIT_MODES, SETTING_KEYS, subagentsError, withSetting } from "./settings.js";
 import { messageOf } from "./rules.js";
 
 /**
@@ -25,10 +25,16 @@ export async function dispatch(body, { read, write }) {
 	if (!SETTING_KEYS.includes(body?.key)) {
 		return { ok: false, error: { code: "invalid-setting", message: `unknown setting: ${String(body?.key)}` } };
 	}
-	if (typeof body.value !== "string" || !INIT_MODES.includes(body.value)) {
+	const key = body.key;
+	const value = body.value;
+	if (key === "initMode" && (typeof value !== "string" || !INIT_MODES.includes(value))) {
 		return { ok: false, error: { code: "invalid-value", message: "initMode must be always, smart, or off" } };
 	}
-	const next = withSetting(await read(), body.key, body.value);
+	if (key === "subagents") {
+		const error = subagentsError(value);
+		if (error !== undefined) return { ok: false, error: { code: "invalid-value", message: error } };
+	}
+	const next = withSetting(await read(), key, value);
 	try {
 		await write(next);
 	} catch (error) {

@@ -1,7 +1,7 @@
 {
 	"name": "dsh-hiss-plugins",
-	"version": "5.2.1",
-	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying four independently switchable plugins (git-bash, unified workflow, ponytail, extension commands), with a bundled pinned OpenSpec CLI and adaptive engineering workflow, a management tab, one Always/Smart/Off project-initialization setting and plugin-owned rules.",
+	"version": "5.3.0",
+	"description": "dsh-hiss-plugins — one DeepSeek Harness bundle carrying four independently switchable plugins (git-bash, unified workflow, ponytail, extension commands), with a bundled pinned OpenSpec CLI and adaptive engineering workflow, a management tab, one Always/Smart/Off project-initialization setting, configurable specialist Subagents with per-profile tool access and common templates, and plugin-owned rules.",
 	"keywords": [
 		"dsh",
 		"deepseek-harness",
@@ -10,6 +10,7 @@
 		"superpowers",
 		"ponytail",
 		"agents-md",
+		"subagent",
 		"init",
 		"fix",
 		"feat",
@@ -57,6 +58,7 @@
 		"THIRD_PARTY_NOTICES.md",
 		"cordis.patch.yml",
 		"README.md",
+		"CHANGELOG.md",
 		"LICENSE",
 		"icon.svg"
 	],

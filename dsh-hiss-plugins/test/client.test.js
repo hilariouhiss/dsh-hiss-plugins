@@ -90,7 +90,7 @@ function changeOk(application = "applied", error = undefined) {
 function applyBundle(options = {}) {
 	const list = options.list ?? (() => listOk());
 	const setEnabled = options.setEnabled ?? (() => changeOk());
-	const calls = { effects: [], injected: [], slotReturns: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null };
+	const calls = { effects: [], injected: [], slotReturns: [], optionalInjected: [], registered: [], definitions: [], toggled: [], listed: 0, dictionaries: null, catalogCalls: 0 };
 	const manager = {
 		async listPlugins() {
 			calls.listed += 1;
@@ -123,6 +123,9 @@ function applyBundle(options = {}) {
 			resolveText(value) {
 				return typeof value === "string" ? value : String(value?.en ?? value);
 			},
+			getSnapshot() {
+				return { active: language };
+			},
 		},
 		slots: {
 			inject(name, callback) {
@@ -144,7 +147,15 @@ function applyBundle(options = {}) {
 				},
 			},
 		},
-		remote: { pluginManager: manager },
+		remote: {
+			pluginManager: manager,
+			models: {
+				async catalog() {
+					calls.catalogCalls += 1;
+					return typeof options.catalog === "function" ? options.catalog() : options.catalog ?? { ok: true, value: { groups: [], failures: [] } };
+				},
+			},
+		},
 		inject(services, callback) {
 			calls.optionalInjected.push(services.join(","));
 			return callback(ctx);
@@ -217,6 +228,8 @@ function mountSettings(calls, overrides = {}) {
 			storePath: "C:/home/.dsh/hiss-rules.json",
 			workspace: { id: workspaceId, title: "Repo", path: "C:/repo" },
 		}),
+		loadSubagentModels: async () => ({ groups: [] }),
+		getSubagentTemplates: () => [],
 		close() {},
 	};
 	return mountComponent(component, { ...base, ...overrides });
@@ -284,7 +297,7 @@ test("the bundle registers a lazy factory under the package id", () => {
 test("the bundle exports apply and the client services it uses", () => {
 	const exported = loadBundle();
 	assert.equal(typeof exported.apply, "function");
-	assert.deepEqual(exported.inject, ["slots", "locale", "remote", "remote.pluginManager", "uiConversation"]);
+	assert.deepEqual(exported.inject, ["slots", "locale", "remote", "remote.pluginManager", "uiConversation", "remote.models"]);
 });
 
 test("apply registers the dictionaries, the chat projection, the tab and the settings page", () => {
@@ -563,7 +576,7 @@ test("the settings page registers under the package id in the settings slot", ()
 	assert.equal(typeof component, "function");
 	const face = registration.inject();
 	assert.equal(typeof face.t, "function");
-	for (const name of ["load", "save", "loadGlobalRules", "saveGlobalRules", "loadWorkspaces", "loadProjectRules", "saveProjectRules"]) {
+	for (const name of ["load", "save", "loadGlobalRules", "saveGlobalRules", "loadWorkspaces", "loadProjectRules", "saveProjectRules", "loadSubagentModels", "getSubagentTemplates"]) {
 		assert.equal(typeof face[name], "function", `the face exposes ${name}`);
 	}
 });
@@ -581,7 +594,7 @@ test("the settings page renders one initialization selector, the global editor a
 		assert.ok(text.includes(copy), `the page shows ${copy}`);
 	}
 	const headings = flatten(tree).filter((node) => node.type === "h2" || node.type === "h3").map((node) => node.props.children);
-	assert.deepEqual(headings, ["dsh-hiss-plugins", "Initialization", "Global settings", "Project settings"], "the page uses the native title and group-heading hierarchy");
+	assert.deepEqual(headings, ["dsh-hiss-plugins", "Initialization", "Subagents", "Global settings", "Project settings"], "the page uses the native title and group-heading hierarchy");
 	assert.equal(flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch").length, 0, "no per-tool initialization switches remain");
 	assert.equal(flatten(tree).some((node) => node.props?.["data-setting"] === "initMode"), true);
 	const select = initSelectOf(tree);
@@ -951,4 +964,241 @@ test("finishing one feature toggle does not re-enable another row's in-flight to
 	tree = await tab.settle();
 	inputs = flatten(tree).filter((node) => node.type === "input");
 	assert.equal(inputs[2].props.disabled, false);
+});
+
+test("the settings face reads the model catalog and reports catalog failures", async () => {
+	const { calls } = applyBundle({
+		catalog: { ok: true, value: { groups: [{ id: "p", name: "Provider", models: [{ id: "m", name: "Model M" }] }], failures: [] } },
+	});
+	const face = settingsOf(calls).registration.inject();
+	assert.deepEqual(await face.loadSubagentModels(), {
+		groups: [{ id: "p", name: "Provider", models: [{ id: "m", name: "Model M" }] }],
+	});
+	assert.equal(calls.catalogCalls, 1);
+	assert.equal(face.saveSubagentModel, undefined, "profile models save through the plugin settings document");
+	const offline = applyBundle({ catalog: { ok: false, error: { code: "models/unavailable", message: "offline" } } });
+	const failed = await settingsOf(offline.calls).registration.inject().loadSubagentModels();
+	assert.deepEqual(failed.groups, []);
+	assert.match(failed.catalogError, /offline/u);
+});
+
+/** One labelled profile control. */
+function profileField(tree, label) {
+	return flatten(tree).find((node) => (node.type === "input" || node.type === "select" || node.type === "textarea") && node.props["aria-label"] === label);
+}
+
+/** One button by its aria-label. */
+function buttonOf(tree, label) {
+	return flatten(tree).find((node) => node.type === "button" && node.props["aria-label"] === label);
+}
+
+test("the settings page renders each configured Subagent with its model, description and prompt", async () => {
+	const profiles = [
+		{ name: "reviewer", model: { provider: "p", model: "m" }, tools: "read-only", description: "Review code.", prompt: "Be rigorous." },
+		{ name: "tester", model: { provider: "old", model: "gone" }, tools: "read-write-web", description: "Run tests.", prompt: "" },
+	];
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: profiles }),
+		loadSubagentModels: async () => ({
+			groups: [{ id: "p", name: "Provider", models: [{ id: "m", name: "Model M" }, { id: "n", name: "Model N" }] }],
+			catalogError: "partial",
+		}),
+	});
+	const tree = await pump.settle();
+	const text = textOf(tree);
+	for (const copy of ["Subagents", "Subagent 1", "Subagent 2", "Tell the model what this Subagent is for.", "Prepended to the task sent to this Subagent; optional.", "Models are unavailable: partial"]) {
+		assert.ok(text.includes(copy), `the page shows ${copy}`);
+	}
+	assert.equal(profileField(tree, "Name 1").props.value, "reviewer");
+	assert.equal(profileField(tree, "Model 1").props.value, "p\u0000m");
+	assert.equal(profileField(tree, "Tool access 1").props.value, "read-only");
+	const toolOptions = flatten(profileField(tree, "Tool access 1").props.children).filter((node) => node.type === "option");
+	assert.deepEqual(toolOptions.map((node) => node.props.value), ["read-only", "read-only-web", "read-write", "read-write-web", "all"]);
+	assert.equal(toolOptions[4].props.children, "All tools (unrestricted)");
+	assert.equal(profileField(tree, "Description 1").props.value, "Review code.");
+	assert.equal(profileField(tree, "Prompt 1").props.value, "Be rigorous.");
+	assert.equal(profileField(tree, "Name 2").props.value, "tester");
+	assert.equal(profileField(tree, "Model 2").props.value, "old\u0000gone");
+	const modelOptions = flatten(profileField(tree, "Model 1").props.children).filter((node) => node.type === "option");
+	assert.ok(modelOptions.some((node) => node.props.value === "" && node.props.children === "Host default (no override)"));
+	assert.ok(modelOptions.some((node) => node.props.value === "p\u0000n" && node.props.children === "Model N · Provider"));
+	const savedUnavailable = flatten(profileField(tree, "Model 2").props.children).filter((node) => node.type === "option");
+	assert.ok(savedUnavailable.some((node) => node.props.children === "Saved but currently unavailable: old/gone"));
+	assert.ok(buttonOf(tree, "Remove Subagent reviewer"));
+	assert.ok(buttonOf(tree, "Remove Subagent tester"));
+	assert.ok(buttonOf(tree, "Add Subagent"));
+	assert.ok(buttonOf(tree, "Save Subagents"));
+});
+
+test("the settings page adds, edits, removes and saves multiple Subagent profiles", async () => {
+	const saved = [];
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [] }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			return key === "subagents" ? { initMode: "smart", subagents: value } : { initMode: "smart", subagents: [] };
+		},
+		loadSubagentModels: async () => ({
+			groups: [{ id: "p", name: "Provider", models: [{ id: "m", name: "Model M" }, { id: "n", name: "Model N" }] }],
+		}),
+	});
+	let tree = await pump.settle();
+	assert.ok(textOf(tree).includes("No Subagents configured; the model can still use generic Subagents."));
+	assert.equal(profileField(tree, "Name 1"), undefined);
+	buttonOf(tree, "Add Subagent").props.onClick();
+	tree = await pump.settle();
+	profileField(tree, "Name 1").props.onChange({ currentTarget: { value: " reviewer " } });
+	profileField(tree, "Model 1").props.onChange({ currentTarget: { value: "p\u0000n" } });
+	profileField(tree, "Tool access 1").props.onChange({ currentTarget: { value: "read-only" } });
+	profileField(tree, "Description 1").props.onChange({ currentTarget: { value: " Review code. " } });
+	profileField(tree, "Prompt 1").props.onChange({ currentTarget: { value: " Be rigorous. " } });
+	tree = await pump.settle();
+	buttonOf(tree, "Add Subagent").props.onClick();
+	tree = await pump.settle();
+	profileField(tree, "Name 2").props.onChange({ currentTarget: { value: "tester" } });
+	profileField(tree, "Description 2").props.onChange({ currentTarget: { value: "Run tests." } });
+	tree = await pump.settle();
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.deepEqual(saved, [["subagents", [
+		{ name: "reviewer", model: { provider: "p", model: "n" }, tools: "read-only", description: "Review code.", prompt: "Be rigorous." },
+		{ name: "tester", model: null, tools: "all", description: "Run tests.", prompt: "" },
+	]]]);
+	assert.ok(textOf(tree).includes("Saved."));
+	assert.equal(profileField(tree, "Name 1").props.value, "reviewer");
+	assert.equal(profileField(tree, "Name 2").props.value, "tester");
+	buttonOf(tree, "Remove Subagent tester").props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 1").props.value, "reviewer");
+	assert.equal(profileField(tree, "Name 2"), undefined);
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.deepEqual(saved[1], ["subagents", [
+		{ name: "reviewer", model: { provider: "p", model: "n" }, tools: "read-only", description: "Review code.", prompt: "Be rigorous." },
+	]]);
+});
+
+test("invalid, duplicate, and descriptionless Subagent profiles are blocked before saving", async () => {
+	const saved = [];
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [] }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			return { initMode: "smart", subagents: value };
+		},
+	});
+	let tree = await pump.settle();
+	buttonOf(tree, "Add Subagent").props.onClick();
+	tree = await pump.settle();
+	profileField(tree, "Name 1").props.onChange({ currentTarget: { value: "Bad Name" } });
+	profileField(tree, "Description 1").props.onChange({ currentTarget: { value: "x" } });
+	tree = await pump.settle();
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.equal(saved.length, 0);
+	assert.ok(textOf(tree).includes("Invalid Subagent name"));
+
+	profileField(tree, "Name 1").props.onChange({ currentTarget: { value: "reviewer" } });
+	profileField(tree, "Description 1").props.onChange({ currentTarget: { value: "   " } });
+	tree = await pump.settle();
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.equal(saved.length, 0);
+	assert.ok(textOf(tree).includes("Give Subagent reviewer a one-sentence description for the model."));
+
+	profileField(tree, "Description 1").props.onChange({ currentTarget: { value: "Review code." } });
+	tree = await pump.settle();
+	buttonOf(tree, "Add Subagent").props.onClick();
+	tree = await pump.settle();
+	profileField(tree, "Name 2").props.onChange({ currentTarget: { value: "reviewer" } });
+	profileField(tree, "Description 2").props.onChange({ currentTarget: { value: "Also review." } });
+	tree = await pump.settle();
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.equal(saved.length, 0);
+	assert.ok(textOf(tree).includes("Subagent names must be unique: reviewer"));
+});
+
+test("a failed Subagent save keeps the drafts and reports the failure", async () => {
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [{ name: "reviewer", model: null, description: "Review code.", prompt: "" }] }),
+		save: async () => { throw new Error("disk full"); },
+	});
+	let tree = await pump.settle();
+	profileField(tree, "Name 1").props.onChange({ currentTarget: { value: "helper" } });
+	tree = await pump.settle();
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.ok(textOf(tree).includes("Saving Subagents failed: disk full"));
+	assert.equal(profileField(tree, "Name 1").props.value, "helper");
+});
+
+test("the Subagent profile controls render their Chinese labels", async () => {
+	const { calls } = applyBundle({ language: "zh" });
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [{ name: "reviewer", model: null, description: "审查代码。", prompt: "严谨。" }] }),
+	});
+	const tree = await pump.settle();
+	const text = textOf(tree);
+	for (const copy of ["子智能体", "子智能体 1", "名称", "模型", "工具可用性", "调用描述", "提示词", "添加子智能体", "保存子智能体", "删除", "告诉模型这个子智能体适合处理什么。"]) {
+		assert.ok(text.includes(copy), `the page shows ${copy}`);
+	}
+	assert.equal(profileField(tree, "名称 1").props.value, "reviewer");
+	assert.equal(profileField(tree, "模型 1").props.value, "");
+	assert.equal(profileField(tree, "工具可用性 1").props.value, "all");
+	assert.equal(profileField(tree, "调用描述 1").props.value, "审查代码。");
+	assert.equal(profileField(tree, "提示词 1").props.value, "严谨。");
+	assert.ok(buttonOf(tree, "删除子智能体 reviewer"));
+});
+
+test("built-in common Subagent templates are distinct, localized, and valid", () => {
+	const zhFace = settingsOf(applyBundle({ language: "zh" }).calls).registration.inject();
+	const enFace = settingsOf(applyBundle({ language: "en" }).calls).registration.inject();
+	const zh = zhFace.getSubagentTemplates();
+	const en = enFace.getSubagentTemplates();
+	assert.deepEqual(zh.map((item) => item.name), ["code-reviewer", "explorer", "debugger", "test-engineer", "doc-writer"]);
+	assert.deepEqual(en.map((item) => item.name), zh.map((item) => item.name));
+	for (const [index, item] of zh.entries()) {
+		assert.match(item.name, /^[a-z][a-z0-9-]{0,31}$/u);
+		assert.notEqual(item.name, "lead");
+		assert.equal(item.model, null, "templates inherit the Host default model until the user picks one");
+		assert.ok(item.description.length > 0 && item.prompt.length > 0);
+		assert.ok(en[index].description.length > 0 && en[index].prompt.length > 0);
+		assert.notEqual(en[index].description, item.description, "the English and Chinese templates differ");
+		assert.ok(!item.description.includes("\n"), "routing descriptions stay one line");
+	}
+	assert.match(zh[0].description, /审查代码/u);
+	assert.match(en[0].description, /Reviews code/u);
+	assert.deepEqual(zh.map((item) => item.tools), ["read-only", "read-only", "read-write", "read-write", "read-write"]);
+	assert.deepEqual(en.map((item) => item.tools), zh.map((item) => item.tools));
+});
+
+test("Add common Subagents appends only missing templates and keeps custom profiles", async () => {
+	const templates = [
+		{ name: "code-reviewer", model: null, tools: "read-only", description: "Review.", prompt: "Be rigorous." },
+		{ name: "explorer", model: null, tools: "read-only", description: "Explore.", prompt: "Map the code." },
+	];
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [{ name: "code-reviewer", model: null, description: "Custom.", prompt: "Mine." }] }),
+		getSubagentTemplates: () => templates,
+	});
+	let tree = await pump.settle();
+	buttonOf(tree, "Add common Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 1").props.value, "code-reviewer");
+	assert.equal(profileField(tree, "Description 1").props.value, "Custom.", "the existing profile is not overwritten");
+	assert.equal(profileField(tree, "Name 2").props.value, "explorer");
+	assert.equal(profileField(tree, "Description 2").props.value, "Explore.");
+	assert.equal(profileField(tree, "Prompt 2").props.value, "Map the code.");
+	assert.equal(profileField(tree, "Model 2").props.value, "");
+	assert.equal(profileField(tree, "Tool access 2").props.value, "read-only");
+	assert.ok(textOf(tree).includes("Common Subagents added."));
+	buttonOf(tree, "Add common Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 3"), undefined, "a second click does not duplicate templates");
 });
