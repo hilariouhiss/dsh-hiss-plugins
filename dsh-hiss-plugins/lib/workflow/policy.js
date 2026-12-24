@@ -7,6 +7,7 @@
 /** Compact always-on policy; detailed procedures live in `hiss-workflow`. */
 export const WORKFLOW_POLICY = [
 	"Before any coding task, judge intrinsic complexity before choosing process depth. Do not confuse file count or diff size with complexity.",
+	"Workflows also start from natural-language intent, not only from slash commands. When the request clearly matches the description of an available model-invocable workflow skill, load that skill with the `skill` tool and follow it directly without asking the user to type a command. Explicit commands and user instructions keep priority. Do not force a workflow on ordinary questions, explanations, incidental mentions, or requests with no clear match.",
 	"Use one of three proportional paths:",
 	"Direct: clear, local, reversible work with an obvious change. Inspect the target and nearby tests, edit, and run the narrowest useful check. Create no specification, plan, or durable workflow record.",
 	"Focused: a bounded bug or small feature inside one module. State the reproduction or acceptance in conversation, use test-driven development or systematic debugging when useful, and run focused plus related checks. Create no durable design or plan file.",

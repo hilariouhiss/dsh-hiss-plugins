@@ -10,13 +10,16 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildReviewPrompt } from "../../lib/extend/review-prompt.js";
+import { buildReviewPrompt, buildReviewSkill } from "../../lib/extend/review-prompt.js";
 
 /** The target named in the prompt, shared by the assertions below. */
 const TARGET = "origin/main...HEAD";
 
 /** The prompt for a known target, with surrounding whitespace on purpose. */
 const PROMPT = buildReviewPrompt(`  ${TARGET}  `);
+
+/** The content of the model-invocable `review` workflow skill. */
+const SKILL = buildReviewSkill();
 
 test("the target is embedded and trimmed", () => {
 	assert.ok(PROMPT.includes(TARGET));
@@ -96,4 +99,21 @@ test("a large change is bounded and may use a review skill or a subagent", () =>
 
 test("an existing file or directory is reviewed as code, not as a missing diff", () => {
 	assert.match(PROMPT, /If the target is existing code rather than a change, review that code as written; the diff and baseline steps do not apply\./u);
+});
+
+test("the automatic review skill takes a natural-language target and shares the read-only stages", () => {
+	assert.match(SKILL, /Use when the user asks to review code, changes, or a diff/u);
+	assert.match(SKILL, /Treat the user's request and conversation as the review target/u);
+	assert.match(SKILL, /With no named target, follow this default scope/u);
+	assert.match(SKILL, /uncommitted changes in this repository/u);
+	let cursor = -1;
+	for (const stage of ["Establish the scope", "Read the code the change touches", "Look for problems, most important first", "Verify before reporting", "Report", "Report and stop"]) {
+		const at = SKILL.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear in the automatic skill after the previous stage`);
+		cursor = at;
+	}
+	assert.match(SKILL, /Review only/u);
+	assert.match(SKILL, /do not edit or write files/u);
+	assert.match(SKILL, /Do not apply the fixes/u);
+	assert.doesNotMatch(SKILL, /No target was supplied with \/review/u);
 });

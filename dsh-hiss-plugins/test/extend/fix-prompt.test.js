@@ -9,13 +9,16 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFixPrompt } from "../../lib/extend/fix-prompt.js";
+import { buildFixPrompt, buildFixSkill } from "../../lib/extend/fix-prompt.js";
 
 /** The symptom named in the prompt, shared by the assertions below. */
 const SYMPTOM = "checkout fails after token refresh";
 
 /** The prompt for a known symptom, with surrounding whitespace on purpose. */
 const PROMPT = buildFixPrompt(`  ${SYMPTOM}  `);
+
+/** The content of the model-invocable `fix` workflow skill. */
+const SKILL = buildFixSkill();
 
 test("the symptom is embedded and trimmed", () => {
 	assert.ok(PROMPT.includes(SYMPTOM));
@@ -89,4 +92,27 @@ test("there is no routine confirmation gate before implementation", () => {
 	assert.doesNotMatch(PROMPT, /A question or a comment on the report is not confirmation/u);
 	assert.doesNotMatch(PROMPT, /Do not edit or write files/u);
 	assert.doesNotMatch(PROMPT, /Read-only checks and failing tests/u);
+});
+
+test("the automatic fix skill frames a natural-language request and shares the stages", () => {
+	assert.match(SKILL, /Use when the user asks to diagnose or fix a bug, failure, or regression/u);
+	assert.match(SKILL, /Treat the user's request and conversation as the bug report/u);
+	let cursor = -1;
+	for (const stage of ["Locate the root cause", "Explore solutions", "Choose a solution", "Implement and verify"]) {
+		const at = SKILL.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear in the automatic skill after the previous stage`);
+		cursor = at;
+	}
+	assert.match(SKILL, /Continue without asking when the choice is clear/u);
+	assert.match(SKILL, /requirements conflict/u);
+	assert.match(SKILL, /Do not claim a check you did not run/u);
+	assert.match(SKILL, /ask the user for the failing behavior, the expected behavior, and the reproduction, then stop and wait/u);
+	assert.doesNotMatch(SKILL, /No symptom was supplied with \/fix/u);
+});
+
+test("the automatic fix skill keeps active workflow triage and OpenSpec ownership", () => {
+	assert.match(SKILL, /If `hiss-workflow` is available in this session/u);
+	assert.match(SKILL, /classify complexity first/u);
+	assert.match(SKILL, /OpenSpec own Full-change artifacts/u);
+	assert.match(SKILL, /confirmation or new-request apply boundary/u);
 });

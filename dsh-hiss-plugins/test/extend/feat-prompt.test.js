@@ -10,13 +10,16 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildFeatPrompt } from "../../lib/extend/feat-prompt.js";
+import { buildFeatPrompt, buildFeatSkill } from "../../lib/extend/feat-prompt.js";
 
 /** The feature named in the prompt, shared by the assertions below. */
 const FEATURE = "add CSV export to the report page";
 
 /** The prompt for a known feature, with surrounding whitespace on purpose. */
 const PROMPT = buildFeatPrompt(`  ${FEATURE}  `);
+
+/** The content of the model-invocable `feat` workflow skill. */
+const SKILL = buildFeatSkill();
 
 test("the feature request is embedded and trimmed", () => {
 	assert.ok(PROMPT.includes(FEATURE));
@@ -102,4 +105,28 @@ test("there is no routine confirmation gate before implementation", () => {
 	assert.doesNotMatch(PROMPT, /A question or a comment on the plan is not confirmation/u);
 	assert.doesNotMatch(PROMPT, /Do not edit or write files/u);
 	assert.doesNotMatch(PROMPT, /install dependencies/u);
+});
+
+test("the automatic feature skill frames a natural-language request and shares the stages", () => {
+	assert.match(SKILL, /Use when the user asks to add, build, implement, or change a feature/u);
+	assert.match(SKILL, /Treat the user's request and conversation as the feature request/u);
+	let cursor = -1;
+	for (const stage of ["Understand the request and the code", "Explore designs", "Choose a design", "Implement test-first", "Verify and report"]) {
+		const at = SKILL.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear in the automatic skill after the previous stage`);
+		cursor = at;
+	}
+	assert.match(SKILL, /Continue without asking when the choice is clear/u);
+	assert.match(SKILL, /requirements conflict/u);
+	assert.match(SKILL, /Do not implement until it is answered/u);
+	assert.match(SKILL, /Do not claim a check you did not run/u);
+	assert.match(SKILL, /ask the user for the feature, expected behavior, and acceptance criteria, then stop and wait/u);
+	assert.doesNotMatch(SKILL, /No feature was supplied with \/feat/u);
+});
+
+test("the automatic feature skill keeps active workflow triage and OpenSpec ownership", () => {
+	assert.match(SKILL, /If `hiss-workflow` is available in this session/u);
+	assert.match(SKILL, /classify complexity first/u);
+	assert.match(SKILL, /OpenSpec own Full-change artifacts/u);
+	assert.match(SKILL, /confirmation or new-request apply boundary/u);
 });

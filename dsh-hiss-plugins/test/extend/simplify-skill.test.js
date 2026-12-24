@@ -82,6 +82,15 @@ test("the skill follows ordered stages and asks only when a cleanup decision nee
 	assert.match(CONTENT, /Continue without asking when the scope is clear and the chosen simplifications preserve behavior, contracts, and coverage/u);
 });
 
+test("the skill applies to direct natural-language cleanup requests as well as /simplify", () => {
+	assert.match(simplifySkill.description, /Use automatically when the user asks to simplify, tighten, or clean up/iu);
+	assert.match(simplifySkill.description, /even without typing \/simplify/iu);
+	assert.match(CONTENT, /Apply when the user asks to simplify, tighten, or clean up/iu);
+	assert.match(CONTENT, /Treat a natural-language target or focus the same as text after the command/iu);
+	assert.match(CONTENT, /When the user supplies a target or focus in the request or after `\/simplify`/iu);
+	assert.match(CONTENT, /With no argument or explicit target/u);
+});
+
 test("the adapted skill ships its pinned MIT attribution", () => {
 	const notice = new URL("../../lib/extend/simplify-NOTICE.md", import.meta.url);
 	assert.ok(existsSync(notice), "the adapted skill must keep its upstream notice beside it");

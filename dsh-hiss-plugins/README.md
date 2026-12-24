@@ -40,9 +40,10 @@ workflow 行激活时，会自动把项目级 `.agents/skills`、`.dsh/skills` �
 
 `vendor/openspec/` 直接包含官方未修改的 `@fission-ai/openspec@2.4.1` 及固定依赖闭包；`upstream.lock.json` 记录版本与树摘要，`THIRD_PARTY_NOTICES.md` 列明许可。插件只通过子进程调用 `vendor/openspec/bin/openspec.js`，不导入宿主模块图，不查 `PATH`，不需要全局安装或联网。
 
+- 工作流也按自然语言意图启动：请求明确匹配模型可调用的 workflow 技能描述时，模型直接用 `skill` 工具加载并执行，不要求用户输入斜杠命令；显式命令和直接指令优先，普通提问、解释、偶然提及或没有明确匹配时不强制套用流程。
 - `/openspec [request]` 显式选择完整流程，统一提示中携带随包 CLI 的绝对命令；OpenSpec 技能提供各阶段的详细操作说明，`hiss-workflow` 仍是统一分级与所有权入口。
 - OpenSpec 初始化使用同一入口和 `--tools none --no-animation --scope project`，不再生成项目级 `openspec-*` 副本；只有 workflow 行活跃时才可能运行：`always` 在后台自动初始化，`smart` 仅在完整规格流程或明确请求时由模型决定。它不属于旧的两框架开关。
-- `extend` 仍注册 `/feat`、`/fix`。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把请求交给统一分级、阶段推进与按需询问规则：Direct/Focused 在对话中完成并直接实施，Full 变更由 OpenSpec 唯一编写规划产物并遵守其规划/应用边界；workflow 不在时，两命令使用独立的阶段化提示。`/init`、`/review` 和仅用户可调用的原生技能 `/simplify` 不参与联动。
+- `extend` 仍注册 `/feat`、`/fix`，并把 `hiss-fix`、`hiss-feat`、`hiss-review`、`hiss-init`、`simplify` 注册为模型可调用的 workflow 技能；前四个仅模型调用（用户仍使用原斜杠命令），`simplify` 同时保留用户与模型调用。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把 `/feat`、`/fix` 请求交给统一分级、阶段推进与按需询问规则：Direct/Focused 在对话中完成并直接实施，Full 变更由 OpenSpec 唯一编写规划产物并遵守其规划/应用边界；workflow 不在时，两命令使用独立的阶段化提示。自动技能始终使用独立阶段化提示；workflow 活跃时由常驻策略和技能首段提醒先分级，并让 OpenSpec 拥有 Full 产物。`/init`、`/review` 与 `/simplify` 不参与该联动。
 
 ### 随包 CodeGraph
 
@@ -66,11 +67,11 @@ node scripts/sync-upstream.mjs superpowers <git-ref>
 
 ## extend 命令
 
-- `/init`：按阶段定位目标、收集证据、选择内容并写入、验证 `AGENTS.md`；证据充分时直接完成，仅在目标或指令确有歧义时询问；不接受参数。
-- `/fix [symptom]`：按“定位根因 → 探索方案 → 选择方案 → 实施验证”推进。清晰的 Direct/Focused 工作在证据充分且变更局部、可逆时自主选择并完成，不设例行确认；仅在范围或需求不清、需求冲突、取舍依赖用户偏好、缺少授权或风险较高时提出一个具体问题并等待。workflow 活跃时先分级：Direct/Focused 不写持久计划；Full 变更由 OpenSpec 唯一编写规划产物，并遵守其确认或新请求后再应用的边界。
-- `/feat [feature]`：按“理解需求与代码 → 探索设计 → 选择设计 → 测试先行实施 → 验证报告”推进；与 `/fix` 相同，清晰、局部、可逆的选择自主继续，必要时才提出一个具体问题，不设例行确认。需求不清或冲突时先探索可行设计，再在需要用户决定时询问。workflow 活跃时先分级：Direct/Focused 不写持久计划，Full 变更走 OpenSpec 并遵守其规划/应用边界；workflow 不活跃时使用独立阶段提示。
-- `/review [target]`：按“确定范围 → 阅读上下文 → 分析问题 → 核实 → 报告并停止”推进；只读，不修改文件，不创建规格或计划；报告后不强制询问是否应用修复，用户可再请求修复或运行 `/fix`。
-- `/simplify [target or focus]`：由 extend 的可选 `skills` 注入注册为仅用户可调用的 runtime 技能，走 DSH 原生 `/技能名` 调用，不注册同名宿主命令。按“确定范围 → 整理候选清理 → 选择安全改动 → 应用并验证 → 报告”推进；精炼中英文文字、统一术语并简化代码和测试，保留含义、行为、公共契约和有意义的覆盖。不带参数时处理当前任务及其直接相关文件，不作无提示的全仓清理；范围或术语不明确、或改动会影响受支持行为时先提出一个具体问题，否则不设例行确认。规则改编自 [Legend Skills 的 simplify](https://github.com/legendapp/legend-skills)，MIT 许可与固定版本见包内 `lib/extend/simplify-NOTICE.md`。
+- `/init`：按阶段定位目标、收集证据、选择内容并写入、验证 `AGENTS.md`；证据充分时直接完成，仅在目标或指令确有歧义时询问；不接受参数。模型识别到创建或更新 `AGENTS.md`、为未来编码代理记录仓库约定的自然语言意图时，会自动加载 `hiss-init` 技能，无需用户输入命令。
+- `/fix [symptom]`：按“定位根因 → 探索方案 → 选择方案 → 实施验证”推进。清晰的 Direct/Focused 工作在证据充分且变更局部、可逆时自主选择并完成，不设例行确认；仅在范围或需求不清、需求冲突、取舍依赖用户偏好、缺少授权或风险较高时提出一个具体问题并等待。workflow 活跃时先分级：Direct/Focused 不写持久计划；Full 变更由 OpenSpec 唯一编写规划产物，并遵守其确认或新请求后再应用的边界。用户直接用自然语言要求诊断或修复故障时，模型会自动加载 `hiss-fix` 技能，按相同阶段执行，无需输入 `/fix`。
+- `/feat [feature]`：按“理解需求与代码 → 探索设计 → 选择设计 → 测试先行实施 → 验证报告”推进；与 `/fix` 相同，清晰、局部、可逆的选择自主继续，必要时才提出一个具体问题，不设例行确认。需求不清或冲突时先探索可行设计，再在需要用户决定时询问。workflow 活跃时先分级：Direct/Focused 不写持久计划，Full 变更走 OpenSpec 并遵守其规划/应用边界；workflow 不活跃时使用独立阶段提示。用户直接用自然语言要求新增或修改功能时，模型会自动加载 `hiss-feat` 技能，无需输入 `/feat`。
+- `/review [target]`：按“确定范围 → 阅读上下文 → 分析问题 → 核实 → 报告并停止”推进；只读，不修改文件，不创建规格或计划；报告后不强制询问是否应用修复，用户可再请求修复或运行 `/fix`。用户直接用自然语言要求审查代码、变更或 diff 时，模型会自动加载 `hiss-review` 技能，保持只读，无需输入 `/review`。
+- `/simplify [target or focus]`：由 extend 的可选 `skills` 注入注册为模型与用户都可调用的 runtime 技能，用户仍走 DSH 原生 `/技能名` 调用，不注册同名宿主命令；用户直接要求精简、统一或清理范围内的文字、术语、代码或测试时，模型也会自动加载该技能。按“确定范围 → 整理候选清理 → 选择安全改动 → 应用并验证 → 报告”推进；精炼中英文文字、统一术语并简化代码和测试，保留含义、行为、公共契约和有意义的覆盖。不带参数或未指定目标时处理当前任务及其直接相关文件，不作无提示的全仓清理；范围或术语不明确、或改动会影响受支持行为时先提出一个具体问题，否则不设例行确认。规则改编自 [Legend Skills 的 simplify](https://github.com/legendapp/legend-skills)，MIT 许可与固定版本见包内 `lib/extend/simplify-NOTICE.md`。
 
 ## `/workflow` 控制与迁移命令
 
@@ -132,9 +133,9 @@ Settings 页的 `dsh-hiss-plugins` 一节用一个控件选择项目初始化方
 
 ## 已知边界
 
-- DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件内置的 Superpowers、OpenSpec、Ponytail runtime 技能覆盖同名用户级副本；项目目录里另放的同名技能仍不能被 runtime 覆盖（OpenSpec 旧项目副本由 `project-skills.js` 备份移走）。
-- `/simplify` 遵循同一优先级：项目级同名技能可以覆盖插件 runtime 版本，同名宿主命令也优先；其清理规则是模型指令，不是强制检查或确定性改写器。
-- 这些是模型指令与技能注册层面的编排，不是文件系统强制拦截；模型仍可能误判复杂度或写出额外文件。
+- DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件内置的 Superpowers、OpenSpec、Ponytail runtime 技能覆盖同名用户级副本；项目目录里另放的同名技能仍不能被 runtime 覆盖（OpenSpec 旧项目副本由 `project-skills.js` 备份移走）。新增自动工作流技能使用 `hiss-fix`、`hiss-feat`、`hiss-review`、`hiss-init` 前缀名，避免覆盖用户级常见同名技能；项目级同名技能仍可覆盖它们。`/simplify` 沿用既有 runtime 名称，因此仍会覆盖同名用户级副本。
+- `/simplify` 与新增的自动 workflow 技能遵循同一优先级：项目级同名技能可以覆盖插件 runtime 版本，同名宿主命令也优先；模型可能误判意图而未选用或选错流程，自动选择是技能描述与策略引导，不是强制拦截。`/simplify` 的清理规则也是模型指令，不是强制检查或确定性改写器。
+- 这些是模型指令与技能注册层面的编排，不是文件系统强制拦截；模型仍可能误判复杂度、意图或写出额外文件。
 - 已存在的 `docs/superpowers` 与 OpenSpec 产物不会自动删除；项目级冲突技能只移入备份，不删除。
 - 用途子智能体的模型覆盖依赖后端声明 `agentOptions` 能力（随包 spawn/fork 支持）；不支持的后端只应用名称和提示词。修改已配置子智能体列表会改变注入的系统提示词段。
 - 工具可用性限制应用于进程内 spawn/fork 子智能体；外部或 ACP 后端自行管理工具权限。受限预设中的 shell 命令仍可能访问网络，联网预设控制的是 `web_search`/`web_fetch` 工具可见性。

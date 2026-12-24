@@ -93,3 +93,16 @@ export function buildInitPrompt(cwd) {
 		"Finish with a short report: the absolute path, the line count, the evidence behind each command, and anything you could not verify or deliberately left out.",
 	].join("\n");
 }
+
+/**
+ * Build the model-invocable `init` workflow skill for a natural-language request.
+ *
+ * @returns {string} the automatic AGENTS.md workflow instruction.
+ */
+export function buildInitSkill() {
+	return [
+		"Use when the user asks to create or update `AGENTS.md` or document repository conventions for future coding agents.",
+		"",
+		buildInitPrompt(undefined),
+	].join("\n");
+}

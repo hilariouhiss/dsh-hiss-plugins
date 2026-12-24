@@ -13,6 +13,17 @@ test("the policy triages intrinsic complexity into three proportional paths", ()
 	assert.match(WORKFLOW_POLICY, /Do not create a separate plan or specification/u);
 });
 
+test("the policy routes natural-language intent to matching model-invocable workflows without forcing one", () => {
+	assert.match(WORKFLOW_POLICY, /natural-language intent/u);
+	assert.match(WORKFLOW_POLICY, /not only from slash commands/u);
+	assert.match(WORKFLOW_POLICY, /model-invocable workflow skill/u);
+	assert.match(WORKFLOW_POLICY, /load that skill with the `skill` tool/u);
+	assert.match(WORKFLOW_POLICY, /without asking the user to type a command/u);
+	assert.match(WORKFLOW_POLICY, /Explicit commands and user instructions keep priority/u);
+	assert.match(WORKFLOW_POLICY, /Do not force a workflow on ordinary questions/u);
+	assert.match(WORKFLOW_POLICY, /no clear match/u);
+});
+
 test("the always-on adoption text names the bundled CLI and stays free of install detection", () => {
 	const text = adoptionText(CLI);
 	assert.ok(text.includes(CLI));

@@ -50,15 +50,15 @@ test("removing the workflow link immediately restores the standalone extend prom
 	assert.notEqual(standalone.sent[0].content[0].text, "linked");
 });
 
-test("the simplify skill is registered whether or not a workflow link exists", () => {
+test("the automatic workflow skills are registered whether or not a workflow link exists", () => {
 	const standalone = setup();
 	const unregister = registerWorkflowLink({ commandPrompt: () => "linked" });
 	try {
 		const linked = setup();
-		assert.deepEqual(linked.skills.map((skill) => skill.name), ["simplify"]);
+		assert.deepEqual(linked.skills.map((skill) => skill.name).sort(), ["hiss-feat", "hiss-fix", "hiss-init", "hiss-review", "simplify"]);
 	} finally {
 		unregister();
 	}
-	assert.deepEqual(standalone.skills.map((skill) => skill.name), ["simplify"]);
-	assert.equal(standalone.skills[0].content.includes("linked"), false);
+	assert.deepEqual(standalone.skills.map((skill) => skill.name).sort(), ["hiss-feat", "hiss-fix", "hiss-init", "hiss-review", "simplify"]);
+	assert.equal(standalone.skills.every((skill) => !skill.content.includes("linked")), true);
 });

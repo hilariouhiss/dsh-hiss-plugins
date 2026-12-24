@@ -1,24 +1,27 @@
 /**
  * The `extend` row: one host half for the four extension commands and the
- * user-invocable `simplify` skill.
+ * user- and model-invocable workflow skills.
  *
  * `/fix` and `/feat` drive staged end-to-end fix and feature flows with targeted
  * questions; `/init` writes AGENTS.md and `/review` reports findings without
- * editing. The commands do no filesystem work of their own — the agent already
+ * editing. The same procedures are registered as model-invocable workflow skills
+ * so clear natural-language intent can select them without a slash command;
+ * `/simplify` is both user- and model-invocable. The commands do no filesystem
+ * work of their own — the agent already
  * has the reading, search, and writing tools, and the prompt is the product.
  * `/init` is registered through an optional injection because it is the only
  * command that needs the session working directory: a profile without that
  * service keeps `/fix`, `/feat`, and `/review`.
- * `simplify` is registered through its own optional injection and uses DSH's
- * native user-invoked skill path, so it needs no host command or workflow link.
+ * All workflow skills use DSH's optional runtime skill registry, so they need no
+ * host command or workflow link.
  *
  * @module dsh-hiss-plugins/extend
  */
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
-import { buildInitPrompt } from "./init-prompt.js";
-import { buildFixPrompt } from "./fix-prompt.js";
-import { buildFeatPrompt } from "./feat-prompt.js";
-import { buildReviewPrompt } from "./review-prompt.js";
+import { buildInitPrompt, buildInitSkill } from "./init-prompt.js";
+import { buildFixPrompt, buildFixSkill } from "./fix-prompt.js";
+import { buildFeatPrompt, buildFeatSkill } from "./feat-prompt.js";
+import { buildReviewPrompt, buildReviewSkill } from "./review-prompt.js";
 import { simplifySkill } from "./simplify-skill.js";
 import { currentWorkflowLink } from "../workflow/link.js";
 
@@ -41,6 +44,44 @@ function messageOf(error) {
  */
 function enqueue(invocation, text, source) {
 	invocation.agent.followup(createUserMessage({ content: [{ type: "text", text }], source }));
+}
+
+/**
+ * The workflow skills the model can load from natural-language intent. Model-only
+ * skills mirror existing host commands; simplify keeps its native user path too.
+ * @returns {object[]} registrations for ctx.skills.register, without the source.
+ */
+function automaticWorkflowSkills() {
+	return [
+		{
+			name: "hiss-fix",
+			description: "Use automatically when the user asks to diagnose or fix a bug, failure, or regression, even without typing /fix; locates the root cause, chooses a fix, and implements and verifies it",
+			content: buildFixSkill(),
+			invocation: { modelInvocable: true, userInvocable: false },
+		},
+		{
+			name: "hiss-feat",
+			description: "Use automatically when the user asks to add, build, implement, or change a feature, even without typing /feat; explores designs, chooses one, implements test-first, and verifies it",
+			content: buildFeatSkill(),
+			invocation: { modelInvocable: true, userInvocable: false },
+		},
+		{
+			name: "hiss-review",
+			description: "Use automatically when the user asks to review code, changes, or a diff, even without typing /review; reports evidence-backed findings without editing",
+			content: buildReviewSkill(),
+			invocation: { modelInvocable: true, userInvocable: false },
+		},
+		{
+			name: "hiss-init",
+			description: "Use automatically when the user asks to create or update AGENTS.md or document repository conventions for future coding agents, even without typing /init",
+			content: buildInitSkill(),
+			invocation: { modelInvocable: true, userInvocable: false },
+		},
+		{
+			...simplifySkill,
+			invocation: { modelInvocable: true, userInvocable: true },
+		},
+	];
 }
 
 /**
@@ -75,11 +116,9 @@ export function apply(ctx) {
 		});
 	});
 	ctx.inject(["skills"], (skillsCtx) => {
-		skillsCtx.skills.register({
-			...simplifySkill,
-			source: "plugin",
-			invocation: { modelInvocable: false, userInvocable: true },
-		});
+		for (const skill of automaticWorkflowSkills()) {
+			skillsCtx.skills.register({ ...skill, source: "plugin" });
+		}
 	});
 }
 

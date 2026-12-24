@@ -6,7 +6,7 @@
 - Pinned source: https://github.com/legendapp/legend-skills/blob/ae2899de0f3ae2f8e6242a644558c4547afcf0f0/simplify/SKILL.md
 - Commit: `ae2899de0f3ae2f8e6242a644558c4547afcf0f0`
 - Retrieved: 2026-12-16
-- Changes: narrowed to the explicit `/simplify [target or focus]` command, added Chinese and English wording and terminology rules, adjusted verification and reporting, and removed construction-time cadence and branch-audit guidance.
+- Changes: adapted for both explicit `/simplify [target or focus]` invocation and natural-language cleanup requests, added Chinese and English wording and terminology rules, adjusted verification and reporting, and removed construction-time cadence and branch-audit guidance.
 
 The upstream license follows.
 

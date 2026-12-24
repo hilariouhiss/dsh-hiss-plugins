@@ -8,10 +8,13 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SECTIONS, TARGET, buildInitPrompt } from "../../lib/extend/init-prompt.js";
+import { SECTIONS, TARGET, buildInitPrompt, buildInitSkill } from "../../lib/extend/init-prompt.js";
 
 /** The prompt for a known session directory, shared by the assertions below. */
 const PROMPT = buildInitPrompt("C:/work/project");
+
+/** The content of the model-invocable `init` workflow skill. */
+const SKILL = buildInitSkill();
 
 test("the target is AGENTS.md and a known session directory is named", () => {
 	assert.equal(TARGET, "AGENTS.md");
@@ -93,4 +96,17 @@ test("the init runs as ordered stages without routine confirmation", () => {
 	assert.match(PROMPT, /Work through the stages below in order/u);
 	assert.match(PROMPT, /without pausing for routine confirmation/u);
 	assert.match(PROMPT, /Ask the user only when the repository target or these instructions are genuinely ambiguous/u);
+});
+
+test("the automatic init skill frames a natural-language request and keeps the init stages", () => {
+	assert.match(SKILL, /Use when the user asks to create or update `AGENTS\.md` or document repository conventions for future coding agents/u);
+	let cursor = -1;
+	for (const stage of ["Locate the target", "Gather evidence", "Choose content and write the file", "Verify before you finish"]) {
+		const at = SKILL.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear in the automatic skill after the previous stage`);
+		cursor = at;
+	}
+	assert.match(SKILL, /Start from the current session working directory/u);
+	assert.match(SKILL, /Change only `AGENTS\.md`/u);
+	assert.doesNotMatch(SKILL, /undefined/u);
 });

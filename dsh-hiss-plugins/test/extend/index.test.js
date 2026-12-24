@@ -1,18 +1,20 @@
 /**
- * The extend row's contract: one host half registers `/init`, `/fix`, `/feat`
- * and `/review`, plus the user-only `simplify` skill. The working-directory and
- * skills services are optional, and every command injects its prompt through
- * `agent.followup` as non-user context.
+ * The extend row's contract: one host half registers `/init`, `/fix`, `/feat`,
+ * and `/review`, plus the five model-invocable workflow skills (simplify also
+ * keeps its user invocation). The working-directory and skills services are
+ * optional, and every command injects its prompt through `agent.followup` as
+ * non-user context.
  *
  * @module dsh-hiss-plugins/test/extend
  */
 import test from "node:test";
 import assert from "node:assert/strict";
 import { apply, inject, name } from "../../lib/extend/index.js";
-import { buildInitPrompt } from "../../lib/extend/init-prompt.js";
-import { buildFixPrompt } from "../../lib/extend/fix-prompt.js";
-import { buildFeatPrompt } from "../../lib/extend/feat-prompt.js";
-import { buildReviewPrompt } from "../../lib/extend/review-prompt.js";
+import { buildInitPrompt, buildInitSkill } from "../../lib/extend/init-prompt.js";
+import { buildFixPrompt, buildFixSkill } from "../../lib/extend/fix-prompt.js";
+import { buildFeatPrompt, buildFeatSkill } from "../../lib/extend/feat-prompt.js";
+import { buildReviewPrompt, buildReviewSkill } from "../../lib/extend/review-prompt.js";
+import { simplifySkill } from "../../lib/extend/simplify-skill.js";
 
 /**
  * A fake host context holding the command registry and, optionally, the
@@ -89,17 +91,27 @@ test("the row declares only the commands service", () => {
 	assert.deepEqual(inject, ["commands"]);
 });
 
-test("apply registers the four host commands and one user-only simplify skill", () => {
+test("apply registers the four host commands and five automatic workflow skills", () => {
 	const { calls, command } = setup();
 	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "init", "review"]);
 	assert.deepEqual(calls.injected, [["workingDirectory"], ["skills"]], "both optional lookups run through their own injection");
-	assert.equal(calls.skills.length, 1, "the row contributes exactly one runtime skill");
-	const [simplify] = calls.skills;
-	assert.equal(simplify.name, "simplify");
-	assert.deepEqual(simplify.invocation, { modelInvocable: false, userInvocable: true });
-	assert.equal(simplify.source, "plugin");
-	assert.ok(simplify.description.length > 0);
-	assert.ok(simplify.content.length > 50);
+	assert.equal(calls.skills.length, 5, "the row contributes the five workflow skills");
+	const skills = new Map(calls.skills.map((skill) => [skill.name, skill]));
+	assert.deepEqual([...skills.keys()].sort(), ["hiss-feat", "hiss-fix", "hiss-init", "hiss-review", "simplify"]);
+	for (const [name, invocation, trigger, content] of [
+		["hiss-fix", { modelInvocable: true, userInvocable: false }, /diagnose or fix a bug, failure, or regression.*even without typing \/fix/u, buildFixSkill()],
+		["hiss-feat", { modelInvocable: true, userInvocable: false }, /add, build, implement, or change a feature.*even without typing \/feat/u, buildFeatSkill()],
+		["hiss-review", { modelInvocable: true, userInvocable: false }, /review code, changes, or a diff.*even without typing \/review/u, buildReviewSkill()],
+		["hiss-init", { modelInvocable: true, userInvocable: false }, /create or update AGENTS\.md or document repository conventions.*even without typing \/init/u, buildInitSkill()],
+		["simplify", { modelInvocable: true, userInvocable: true }, /simplify, tighten, or clean up scoped wording.*even without typing \/simplify/u, simplifySkill.content],
+	]) {
+		const skill = skills.get(name);
+		assert.ok(skill, `the row must register ${name}`);
+		assert.deepEqual(skill.invocation, invocation, `${name} invocation policy`);
+		assert.equal(skill.source, "plugin");
+		assert.match(skill.description, trigger);
+		assert.equal(skill.content, content);
+	}
 	const init = command("init");
 	const fix = command("fix");
 	const feat = command("feat");
@@ -120,18 +132,18 @@ test("apply registers the four host commands and one user-only simplify skill", 
 	assert.deepEqual(Object.keys(review).sort(), ["description", "handler", "input", "name"]);
 });
 
-test("a missing workingDirectory keeps the other commands and drops only /init", () => {
+test("a missing workingDirectory drops only the /init command and keeps automatic workflow skills", () => {
 	const { calls, sent, run } = setup({ workingDirectory: false });
 	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "review"]);
 	assert.deepEqual(calls.injected, [["workingDirectory"], ["skills"]]);
-	assert.equal(calls.skills.length, 1, "/simplify needs the skills service, not a working directory");
+	assert.equal(calls.skills.length, 5, "automatic workflows need the skills service, not a working directory");
 	assert.equal(run("fix", "").kind, "success");
 	assert.equal(run("feat", "").kind, "success");
 	assert.equal(run("review", "").kind, "success");
 	assert.equal(sent.length, 3, "the registered commands still inject their prompts");
 });
 
-test("a missing skills service keeps every command and drops only /simplify", () => {
+test("a missing skills service keeps every command and drops automatic workflow skills", () => {
 	const { calls, sent, run } = setup({ skills: false });
 	assert.deepEqual(calls.commands.map((definition) => definition.name).sort(), ["feat", "fix", "init", "review"]);
 	assert.equal(calls.skills.length, 0);

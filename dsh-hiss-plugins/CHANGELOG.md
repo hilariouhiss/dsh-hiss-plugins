@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [5.3.0] - 2026-12-23
+## [5.3.0] - 2026-12-24
 
 ### Added
 
@@ -16,11 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 内置 5 个常用子智能体模板：`code-reviewer`、`explorer`、`debugger`、`test-engineer`、`doc-writer`；支持一键添加缺少的模板，已有同名配置不覆盖，模板跟随中英文界面。
 - 工具可用性快捷预设：只读、只读 + 联网、可读可写、可读可写 + 联网、全部（默认）。限制在进程内子智能体首次调用模型前生效，并用运行时守卫拒绝绕过限制的调用；受限预设默认排除 MCP、继续派生与未知工具。
 - 模板默认将审查与探索设为只读，将调试、测试与文档设为可读可写。
+- 新增基于自然语言意图的 workflow 自动选择：`hiss-fix`、`hiss-feat`、`hiss-review`、`hiss-init` 注册为模型可调用技能，`simplify` 同时支持用户与模型调用；显式斜杠命令继续可用，常驻策略只在意图明确匹配时自动加载，不强制套用流程。
+- 新增用途子智能体合并汇报比例 `subagentReportRatio`（1–100，默认 80），对父交付的子智能体按比例合并完成通知，其余子智能体在完成后直接汇报。
 
 ### Changed
 
 - 设置页新增工具可用性与子智能体模板编辑流程，支持客户端校验、保存失败保留草稿和错误提示。
 - 子智能体模型可按配置覆盖宿主默认模型；未配置模型时保持原生默认/父 Agent 行为。
+- `/fix` 与 `/feat` 改为端到端阶段流程：清晰、局部、可逆的 Direct/Focused 工作自主选择并完成，不设例行确认；需求不清或冲突、取舍依赖用户、缺少授权或风险较高时才询问，Full 变更仍由 OpenSpec 拥有规划产物并遵守其应用边界。
+- `/review`、`/init` 与 `/simplify` 统一为分阶段指导并按需询问，保留只读、仅写 `AGENTS.md` 与行为/覆盖保护边界；`/simplify` 同步支持自然语言清理请求并更新署名说明。
 
 ### Removed
 
