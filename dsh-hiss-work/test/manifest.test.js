@@ -30,7 +30,7 @@ const RETIRED_FEATURES = ["gitbash", "ponytail", "extend", "workflow", "superpow
 
 test("the package is published as dsh-hiss-work", () => {
 	assert.equal(manifest.name, "dsh-hiss-work");
-	assert.equal(manifest.version, "6.1.0");
+	assert.equal(manifest.version, "6.1.1");
 	assert.match(manifest.repository?.directory ?? "", /dsh-hiss-work$/u, "the repository directory follows the package name");
 });
 

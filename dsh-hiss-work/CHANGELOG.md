@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.1.1] - 2026-12-25
+
+### Changed
+
+- 精简内部共用逻辑、重复分支、提示重复语与死代码，统一原子写入与系统提示段注册；测试改用确定性等待，消除偶发时序失败，既有行为与覆盖保持不变。
+
 ### Fixed
 
 - 修正 `hiss` 与 `hiss-explore` 技能中将 `config.yml` 当作可用配置文件的说明，统一只读取 `.hiss/config.yaml`。
@@ -248,7 +254,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 初始发布 `dsh-hiss-plugins`：将 colgrep、codegraph、project-mcp 与 git-bash 四个插件合并为一个 DSH bundle。
 - 在 Plugins 页新增插件管理标签页。
 
-[Unreleased]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.0...HEAD
+[Unreleased]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.1...HEAD
+[6.1.1]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.0...dsh-hiss-work@6.1.1
 [6.1.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.0.0...dsh-hiss-work@6.1.0
 [6.0.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-plugins@5.3.0...dsh-hiss-work@6.0.0
 [5.3.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-plugins@5.2.1...dsh-hiss-plugins@5.3.0
