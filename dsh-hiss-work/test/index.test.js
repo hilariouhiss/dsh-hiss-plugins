@@ -246,6 +246,24 @@ test("apply mounts the convention add-on: both rules, both model-only skills and
 	});
 });
 
+test("apply mounts the AGENTS.md add-on after the convention add-on", () => {
+	withResolvedGitBash(() => {
+		withIsolatedHome(() => {
+			const { ctx, calls } = makeHost();
+			apply(ctx);
+
+			assert.ok(calls.effects.includes("hiss-work.agents-md"), "the AGENTS.md maintenance effect is registered");
+			assert.ok(
+				calls.effects.indexOf("hiss-work.agents-md") > calls.effects.indexOf("hiss-work.conventions"),
+				"AGENTS.md maintenance mounts after the conventions",
+			);
+			const created = calls.listeners.filter((entry) => entry.event === "agent/created");
+			assert.ok(created.length >= 4, "workflow, conventions and AGENTS.md maintenance listen for new agents");
+			assert.deepEqual(calls.logs.filter(([level]) => level === "warn"), [], "mounting with no active agents logs no warning");
+		});
+	});
+});
+
 test("a host without a web server loses only the settings route", () => {
 	withResolvedGitBash(() => {
 		const { ctx, calls } = makeHost({ omit: ["webServer"] });

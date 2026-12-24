@@ -127,13 +127,15 @@ test("Subagent report ratio writes accept only whole percentages from 1 through 
 	assert.deepEqual(store.current, original);
 });
 
-test("convention switches accept only booleans, persist them, and answer both keys", async () => {
-	for (const key of ["conventionalCommits", "keepAChangelog"]) {
-		const other = key === "conventionalCommits" ? "keepAChangelog" : "conventionalCommits";
+test("add-on switches accept only booleans, persist them, and answer every key", async () => {
+	const keys = ["conventionalCommits", "keepAChangelog", "autoAgentsMd"];
+	for (const key of keys) {
+		const others = keys.filter((name) => name !== key);
 		for (const value of [false, true]) {
-			const store = makeStore({ initMode: "smart", subagents: [profile], [key]: !value, [other]: false });
+			const stored = { initMode: "smart", subagents: [profile], [key]: !value, ...Object.fromEntries(others.map((name) => [name, false])) };
+			const store = makeStore(stored);
 			const answer = await dispatch({ action: "set", key, value }, store.deps);
-			const expected = { ...emptySettings(), initMode: "smart", subagents: [profile], [key]: value, [other]: false };
+			const expected = { ...emptySettings(), initMode: "smart", subagents: [profile], [key]: value, ...Object.fromEntries(others.map((name) => [name, false])) };
 			assert.deepEqual(answer, { ok: true, value: expected });
 			assert.deepEqual(store.calls.writes, [expected]);
 			assert.equal(store.current[key], value);
@@ -144,13 +146,38 @@ test("convention switches accept only booleans, persist them, and answer both ke
 		ok: true,
 		value: { ...emptySettings(), conventionalCommits: false },
 	});
-	const store = makeStore({ initMode: "smart", subagents: [profile], conventionalCommits: true, keepAChangelog: true });
-	for (const key of ["conventionalCommits", "keepAChangelog"]) {
+	const defaults = makeStore({ initMode: "smart", subagents: [] });
+	assert.deepEqual(await dispatch({ action: "set", key: "autoAgentsMd", value: false }, defaults.deps), {
+		ok: true,
+		value: { ...emptySettings(), initMode: "smart", autoAgentsMd: false },
+	});
+	const legacyAgents = makeStore({ initMode: "smart", subagents: [] });
+	assert.equal((await dispatch({ action: "set", key: "conventionalCommits", value: false }, legacyAgents.deps)).value.autoAgentsMd, true, "a document lacking autoAgentsMd answers the default on");
+	for (const value of ["yes", 0]) {
+		const refused = makeStore({ initMode: "smart", autoAgentsMd: true });
+		const wrong = await dispatch({ action: "set", key: "autoAgentsMd", value }, refused.deps);
+		assert.deepEqual(wrong, { ok: false, error: { code: "invalid-value", message: "autoAgentsMd must be a boolean" } }, `autoAgentsMd=${String(value)} is refused`);
+		assert.equal(refused.calls.writes.length, 0, "refusals never write");
+		assert.deepEqual(refused.current, { initMode: "smart", autoAgentsMd: true });
+	}
+	const store = makeStore({ initMode: "smart", subagents: [profile], conventionalCommits: true, keepAChangelog: true, autoAgentsMd: true });
+	for (const key of keys) {
 		for (const value of ["yes", "true", "false", 1, 0, null, undefined, {}, []]) {
 			const wrong = await dispatch({ action: "set", key, value }, store.deps);
 			assert.deepEqual(wrong, { ok: false, error: { code: "invalid-value", message: `${key} must be a boolean` } }, `${key}=${String(value)} is refused`);
 		}
 	}
 	assert.equal(store.calls.writes.length, 0, "refusals never write");
-	assert.deepEqual(store.current, { initMode: "smart", subagents: [profile], conventionalCommits: true, keepAChangelog: true });
+	assert.deepEqual(store.current, { initMode: "smart", subagents: [profile], conventionalCommits: true, keepAChangelog: true, autoAgentsMd: true });
+});
+
+test("a rejected autoAgentsMd write leaves the original settings document unchanged", async () => {
+	const original = { initMode: "smart", conventionalCommits: false, keepAChangelog: true, autoAgentsMd: false };
+	const store = makeStore(original);
+	for (const value of ["yes", 0, "false", 1, null, undefined, {}, []]) {
+		const wrong = await dispatch({ action: "set", key: "autoAgentsMd", value }, store.deps);
+		assert.deepEqual(wrong, { ok: false, error: { code: "invalid-value", message: "autoAgentsMd must be a boolean" } });
+	}
+	assert.equal(store.calls.writes.length, 0);
+	assert.deepEqual(store.current, original);
 });

@@ -273,6 +273,7 @@ test("a plugin command run is echoed as a chat node, so a never-messaged session
 	assert.equal(definition.match({ type: "command/run", seq: 6, time: 1, data: { commandId: "cmd-2", name: "goal" } }), null, "another plugin's command is not echoed");
 	assert.equal(definition.match({ type: "command/run", seq: 9, time: 1, data: { commandId: "cmd-4", name: "simplify", args: " README.md" } }), null, "/simplify is a native skill invocation, not a host command echo");
 	assert.equal(definition.match({ type: "command/done", seq: 7, time: 1, data: { commandId: "cmd-1", kind: "success", text: "done" } }), null);
+	assert.equal(definition.match({ type: "command/run", seq: 10, time: 1, data: { commandId: "cmd-5", name: "agents-md", args: "" } }), null, "the automatic maintenance notice has no command echo");
 	const match = { ...definition.match(run), event: run };
 	const state = definition.start({}, match);
 	assert.deepEqual(state, { seq: 5, commandId: "cmd-1", name: "review", text: "/review 整个插件" });
@@ -295,7 +296,7 @@ test("a command prompt handed to the model is hidden instead of becoming a turn-
 	const definition = calls.definitions.find((entry) => entry.kind === "hiss-command-prompt");
 	assert.ok(definition, "the bundle registers the prompt suppression projection");
 	assert.equal(definition.target, "chat");
-	for (const kind of ["init", "fix", "feat", "review", "hiss", "workflow-migrate"]) {
+	for (const kind of ["init", "fix", "feat", "review", "hiss", "workflow-migrate", "agents-md"]) {
 		const event = { type: "user/message", seq: 10, time: 1, data: { id: `msg-${kind}`, content: [{ type: "text", text: "instructions" }], source: { kind, form: "notice", summary: "summary" } } };
 		assert.deepEqual(definition.match(event), { id: `msg-${kind}`, role: "start", exclusive: true }, `the /${kind} prompt claims chat`);
 	}
@@ -314,6 +315,11 @@ test("a command prompt handed to the model is hidden instead of becoming a turn-
 	assert.deepEqual(state, { seq: 10 });
 	assert.equal(definition.update({ state }, {}), state, "the contract requires update; one prompt is one context");
 	assert.equal(definition.buildViewNode({ key: "hiss-command-prompt:msg-review", id: "msg-review", start: match, state }), null, "the prompt leaves no chat node behind");
+	const maintenance = { type: "user/message", seq: 15, time: 1, data: { id: "msg-agents-md", content: [{ type: "text", text: "maintain AGENTS.md" }], source: { kind: "agents-md", form: "notice", summary: "Generate AGENTS.md for this repository" } } };
+	const maintenanceMatch = { ...definition.match(maintenance), event: maintenance };
+	assert.deepEqual(definition.match(maintenance), { id: "msg-agents-md", role: "start", exclusive: true }, "the queued maintenance notice claims chat exclusively");
+	const maintenanceState = definition.start({}, maintenanceMatch);
+	assert.equal(definition.buildViewNode({ key: "hiss-command-prompt:msg-agents-md", id: "msg-agents-md", start: maintenanceMatch, state: maintenanceState }), null, "the maintenance notice publishes no chat node");
 });
 
 test("the echo view draws the typed line as a user bubble through the user-text slot", () => {
@@ -385,7 +391,7 @@ test("the settings page renders one initialization selector, the global editor a
 	const root = flatten(tree).find((node) => node.props?.["data-settings"] !== undefined);
 	assert.equal(root.props["data-settings"], "hiss-work");
 	const checkboxes = flatten(tree).filter((node) => node.type === "input" && node.props.type === "checkbox");
-	assert.equal(checkboxes.length, 2, "the Extras group carries the two convention switches");
+	assert.equal(checkboxes.length, 3, "the Extras group carries the three add-on switches");
 	assert.equal(flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch").length, 0, "no per-tool initialization switches remain");
 	assert.equal(flatten(tree).some((node) => node.props?.["data-setting"] === "initMode"), true);
 	const select = initSelectOf(tree);
@@ -415,21 +421,24 @@ test("the initialization selector uses the paired Chinese labels", async () => {
 	assert.equal(text.includes("不初始化"), false);
 });
 
-test("the Extras group shows both convention switches with localized headings", async () => {
+test("the Extras group shows all three add-on switches with localized headings", async () => {
 	for (const [language, heading, initHeading] of [["en", "Extras", "Initialization"], ["zh", "附加功能", "初始化"]]) {
 		const { calls } = applyBundle({ language });
 		const pump = mountSettings(calls, {
-			load: async () => ({ initMode: "smart", conventionalCommits: true, keepAChangelog: true }),
+			load: async () => ({ initMode: "smart", conventionalCommits: true, keepAChangelog: true, autoAgentsMd: true }),
 		});
 		const tree = await pump.settle();
 		const text = textOf(tree);
 		assert.ok(text.includes(heading), `the ${language} page shows ${heading}`);
-		for (const label of ["Conventional Commits", "Keep a Changelog"]) {
+		const agentsLabel = language === "zh" ? "自动维护 AGENTS.md" : "Maintain AGENTS.md automatically";
+		for (const label of ["Conventional Commits", "Keep a Changelog", agentsLabel]) {
 			assert.ok(text.includes(label), `the ${language} page shows ${label}`);
 		}
 		const headings = flatten(tree).filter((node) => node.type === "h2" || node.type === "h3").map((node) => node.props.children);
 		assert.equal(headings.indexOf(heading), headings.indexOf(initHeading) + 1, "Extras follows the initialization group");
-		for (const key of ["conventionalCommits", "keepAChangelog"]) {
+		const rows = flatten(tree).filter((node) => node.type === "label" && typeof node.props?.["data-setting"] === "string" && node.props["data-setting"] !== "initMode");
+		assert.deepEqual(rows.map((row) => row.props["data-setting"]), ["conventionalCommits", "keepAChangelog", "autoAgentsMd"], "autoAgentsMd follows keepAChangelog in the Extras group");
+		for (const key of ["conventionalCommits", "keepAChangelog", "autoAgentsMd"]) {
 			const row = extrasRow(tree, key);
 			assert.ok(row, `${key} is a label row`);
 			const checkbox = extrasCheckbox(tree, key);
@@ -445,12 +454,14 @@ test("the Extras group shows both convention switches with localized headings", 
 		assert.equal(copy.settingConventionalCommitsLabel, "Conventional Commits");
 		assert.equal(copy.settingKeepAChangelogLabel, "Keep a Changelog");
 	}
+	assert.equal(dictionaries.zh.settingAutoAgentsMdLabel, "自动维护 AGENTS.md");
+	assert.equal(dictionaries.en.settingAutoAgentsMdLabel, "Maintain AGENTS.md automatically");
 });
 
 test("the Extras switches reflect saved booleans and save through the settings route", async () => {
 	const realFetch = globalThis.fetch;
 	const bodies = [];
-	let stored = { initMode: "smart", conventionalCommits: true, keepAChangelog: true };
+	let stored = { initMode: "smart", conventionalCommits: true, keepAChangelog: true, autoAgentsMd: true };
 	globalThis.fetch = async (url, init) => {
 		const body = JSON.parse(init.body);
 		bodies.push({ url, body });
@@ -468,6 +479,7 @@ test("the Extras switches reflect saved booleans and save through the settings r
 		let tree = await pump.settle();
 		assert.equal(extrasCheckbox(tree, "conventionalCommits").props.checked, true);
 		assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, true);
+		assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, true);
 		extrasCheckbox(tree, "conventionalCommits").props.onChange({ currentTarget: { checked: false } });
 		tree = await pump.settle();
 		assert.deepEqual(bodies.at(-1), { url: ROUTE, body: { action: "set", key: "conventionalCommits", value: false } });
@@ -481,11 +493,69 @@ test("the Extras switches reflect saved booleans and save through the settings r
 		tree = await pump.settle();
 		assert.deepEqual(bodies.at(-1), { url: ROUTE, body: { action: "set", key: "conventionalCommits", value: true } });
 		assert.equal(extrasCheckbox(tree, "conventionalCommits").props.checked, true);
+		assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, true, "the third switch keeps its value");
+		extrasCheckbox(tree, "autoAgentsMd").props.onChange({ currentTarget: { checked: false } });
+		tree = await pump.settle();
+		assert.deepEqual(bodies.at(-1), { url: ROUTE, body: { action: "set", key: "autoAgentsMd", value: false } });
+		assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, false);
+		assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, false, "the other switches keep their values");
+		extrasCheckbox(tree, "autoAgentsMd").props.onChange({ currentTarget: { checked: true } });
+		tree = await pump.settle();
+		assert.deepEqual(bodies.at(-1), { url: ROUTE, body: { action: "set", key: "autoAgentsMd", value: true } });
+		assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, true);
 		assert.ok(bodies.every((entry) => entry.url === ROUTE));
-		assert.deepEqual(stored, { initMode: "smart", conventionalCommits: true, keepAChangelog: false });
+		assert.deepEqual(stored, { initMode: "smart", conventionalCommits: true, keepAChangelog: false, autoAgentsMd: true });
 	} finally {
 		globalThis.fetch = realFetch;
 	}
+});
+
+test("autoAgentsMd is checked when saved or absent, saves true and false, disables while pending and reports failure", async () => {
+	const loaded = deferred();
+	const { calls } = applyBundle();
+	const saved = [];
+	const pump = mountSettings(calls, {
+		load: () => loaded.promise,
+		save: (key, value) => {
+			saved.push([key, value]);
+			return gateFor(key, value);
+		},
+	});
+	const gates = new Map();
+	function gateFor(key, value) {
+		const gate = deferred();
+		gates.set(`${key}:${String(value)}`, gate);
+		return gate.promise;
+	}
+	loaded.resolve({ initMode: "smart", conventionalCommits: true, keepAChangelog: true });
+	let tree = await pump.settle();
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, true, "an absent value renders checked");
+	extrasCheckbox(tree, "autoAgentsMd").props.onChange({ currentTarget: { checked: false } });
+	tree = await pump.settle();
+	assert.deepEqual(saved, [["autoAgentsMd", false]]);
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.disabled, true, "the pending switch is disabled");
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, true, "the saved value is shown until the host answers");
+	assert.equal(extrasCheckbox(tree, "conventionalCommits").props.disabled, false, "the other switches stay usable");
+	gates.get("autoAgentsMd:false").resolve({ initMode: "smart", conventionalCommits: true, keepAChangelog: true, autoAgentsMd: false });
+	tree = await pump.settle();
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.disabled, false);
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, false, "a saved false renders unchecked");
+
+	const failed = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", conventionalCommits: true, keepAChangelog: true, autoAgentsMd: false }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			throw new Error("disk full");
+		},
+	});
+	tree = await failed.settle();
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, false);
+	extrasCheckbox(tree, "autoAgentsMd").props.onChange({ currentTarget: { checked: true } });
+	tree = await failed.settle();
+	assert.ok(textOf(tree).includes("Saving Maintain AGENTS.md automatically failed: disk full"));
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.checked, false, "the control reflects the previous saved value");
+	assert.equal(extrasCheckbox(tree, "autoAgentsMd").props.disabled, false);
+	assert.deepEqual(saved.at(-1), ["autoAgentsMd", true]);
 });
 
 test("an Extras switch disables while its save is pending and reports a failed save", async () => {

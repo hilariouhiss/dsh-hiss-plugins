@@ -197,6 +197,7 @@ window.__ModuleLoader__.load({
 			extrasHeading: "附加功能",
 			settingConventionalCommitsLabel: "Conventional Commits",
 			settingKeepAChangelogLabel: "Keep a Changelog",
+			settingAutoAgentsMdLabel: "自动维护 AGENTS.md",
 			settingSaveFailed: "保存 {name} 失败：{error}",
 			subagentProfilesHeading: "子智能体",
 			subagentProfilesEmpty: "尚未配置子智能体；模型仍可使用未命名子智能体。",
@@ -266,6 +267,7 @@ window.__ModuleLoader__.load({
 			extrasHeading: "Extras",
 			settingConventionalCommitsLabel: "Conventional Commits",
 			settingKeepAChangelogLabel: "Keep a Changelog",
+			settingAutoAgentsMdLabel: "Maintain AGENTS.md automatically",
 			settingSaveFailed: "Saving {name} failed: {error}",
 			subagentProfilesHeading: "Subagents",
 			subagentProfilesEmpty: "No Subagents configured; the model can still use generic Subagents.",
@@ -749,7 +751,7 @@ window.__ModuleLoader__.load({
 								}),
 								jsxs("label", {
 									"data-setting": "keepAChangelog",
-									style: SETTINGS_ROW_STYLE,
+									style: { ...SETTINGS_ROW_STYLE, ...SETTINGS_DIVIDER_STYLE },
 									children: [
 										jsx("span", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("settingKeepAChangelogLabel") }),
 										jsx("input", {
@@ -757,6 +759,19 @@ window.__ModuleLoader__.load({
 											checked: settings.keepAChangelog !== false,
 											disabled: busy.has("keepAChangelog"),
 											onChange: (event) => toggle("keepAChangelog", t("settingKeepAChangelogLabel"), event.currentTarget.checked),
+										}),
+									],
+								}),
+								jsxs("label", {
+									"data-setting": "autoAgentsMd",
+									style: SETTINGS_ROW_STYLE,
+									children: [
+										jsx("span", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("settingAutoAgentsMdLabel") }),
+										jsx("input", {
+											type: "checkbox",
+											checked: settings.autoAgentsMd !== false,
+											disabled: busy.has("autoAgentsMd"),
+											onChange: (event) => toggle("autoAgentsMd", t("settingAutoAgentsMdLabel"), event.currentTarget.checked),
 										}),
 									],
 								}),
@@ -945,8 +960,8 @@ window.__ModuleLoader__.load({
 		const ECHOED_COMMANDS = ["init", "fix", "feat", "review", "hiss", "ponytail", "workflow"];
 		/** Chat node kind of the command echo. */
 		const COMMAND_ECHO_KIND = "hiss-command";
-		/** Non-user prompt sources this bundle's host commands follow up with. */
-		const COMMAND_PROMPT_SOURCES = ["init", "fix", "feat", "review", "hiss", "workflow-migrate"];
+		/** Non-user prompt sources this bundle queues and hides from chat: host command prompts and automatic maintenance notices. */
+		const COMMAND_PROMPT_SOURCES = ["init", "fix", "feat", "review", "hiss", "workflow-migrate", "agents-md"];
 		/** Chat node kind of the hidden command prompt. */
 		const COMMAND_PROMPT_KIND = "hiss-command-prompt";
 

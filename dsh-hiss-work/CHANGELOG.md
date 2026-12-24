@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.1.0] - 2026-12-24
+
+### Added
+
+- 附加功能“AGENTS.md 自动维护”：Settings 页 Extras 组新增第三个默认开启开关 `autoAgentsMd`（保存到 `~/.dsh/hiss-work.json`，缺失或损坏读为开启，只接受布尔值）；关闭后不检查、不排队、不写状态，已有 `AGENTS.md` 保持不动；重新开启即时检查在线会话。
+- 自动维护检查在插件激活（已有会话）、每次 `agent/created` 与开关打开时运行：对每个可写会话的项目根（最近的含 `.git` 祖先，否则 cwd）计算仓库指纹（版本 + 根下三层内清单/配置文件的路径与内容 + 顶层条目名，排除 `.git`、`node_modules`、`.hiss` 等目录与 `AGENTS.md`、时间戳），与 `~/.dsh/hiss-work/agents-md.json` 中按项目根记录的状态比较；`done` 且指纹相同不排队，否则把隐藏的持久 follow-up（source kind `agents-md`）排入会话，要求模型按现有 `/init` 流程与 `hiss-init` 技能就地创建/更新 `AGENTS.md`（只改该文件、不提交、不设例行确认）。
+- 维护状态机：`pending` 记录指纹与 `AGENTS.md` 哈希；文件变化→`done`；文件存在未变→最多重试一次后 `done`；文件仍缺失→后续会话继续排队；指纹变化→按新指纹重新排队；只读会话跳过，失败只记 `dsh-hiss-work:` 警告；浏览器半隐藏 `agents-md` 提示消息且不显示命令芯片。
+
 ## [6.0.0] - 2026-12-24
 
 ### Added
@@ -235,7 +243,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 初始发布 `dsh-hiss-plugins`：将 colgrep、codegraph、project-mcp 与 git-bash 四个插件合并为一个 DSH bundle。
 - 在 Plugins 页新增插件管理标签页。
 
-[Unreleased]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.0.0...HEAD
+[Unreleased]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.0...HEAD
+[6.1.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.0.0...dsh-hiss-work@6.1.0
 [6.0.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-plugins@5.3.0...dsh-hiss-work@6.0.0
 [5.3.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-plugins@5.2.1...dsh-hiss-plugins@5.3.0
 [5.2.1]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-plugins@5.2.0...dsh-hiss-plugins@5.2.1

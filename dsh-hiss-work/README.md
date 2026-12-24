@@ -1,6 +1,6 @@
 # dsh-hiss-work
 
-一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。没有功能开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+一个 DeepSeek Harness **bundle 插件**（v6.1.0）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。核心功能没有开关；Settings 的附加功能组有三个默认开启的开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 安装与升级
 
@@ -102,7 +102,7 @@ node scripts/sync-upstream.mjs --notices            # 重新生成 THIRD_PARTY_N
 
 ## 附加功能：提交规范与变更历史
 
-Settings → `dsh-hiss-work` → **附加功能（Extras）** 提供两个默认开启的开关，保存到 `~/.dsh/hiss-work.json`：
+Settings → `dsh-hiss-work` → **附加功能（Extras）** 共有三个默认开启的开关，保存到 `~/.dsh/hiss-work.json`。本节是两个提交规范开关，第三个 `autoAgentsMd` 见下一节：
 
 - `conventionalCommits`（Conventional Commits）：提交信息使用 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) 风格。
 - `keepAChangelog`（Keep a Changelog）：按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 维护 `CHANGELOG.md`。
@@ -130,12 +130,28 @@ hiss-check version
 
 **受管 git 钩子**：`conventionalCommits` 开启时，插件为每个在线会话所在 git 仓库的有效 hooks 目录（`git rev-parse --git-path hooks`，兼容 worktree 与 `core.hooksPath`）安装或更新带标记 `# dsh-hiss-work managed commit-msg hook` 的 `commit-msg`：插件激活时对已有会话、每个新会话创建时、以及开关打开后同步。钩子用宿主 Node 与包内 `hiss-check` 的绝对路径校验提交信息，不合规时以非零退出让 git 中止提交；设置关闭时直接放行。关闭 `conventionalCommits` 会从在线会话的仓库删除受管钩子（只删带标记的文件）。已有非受管 `commit-msg` 钩子永不覆盖、不修改，只记警告；非 git 目录跳过；钩子写入或删除失败只记日志，不影响插件与会话。
 
+## 附加功能：AGENTS.md 自动维护
+
+第三个开关 `autoAgentsMd`（“自动维护 AGENTS.md” / “Maintain AGENTS.md automatically”，默认开启）让插件在会话打开时检查仓库，只在 `AGENTS.md` 缺失或仓库结构自上次维护后发生变化时，把现有 `/init` 流程交给模型自动执行。它不直接写文件、不新增技能或斜杠命令，复用 `/init` 的命令提示与 `hiss-init` 技能。
+
+**何时检查**：插件激活时对已有会话、每次 `agent/created`、以及开关打开后对在线会话。项目根取会话工作目录最近的含 `.git` 的祖先目录，没有则用工作目录本身。`sandboxPolicy` 解析为 `read-only` 的会话跳过且不改状态；检查或投递失败只记 `dsh-hiss-work:` 警告，不影响插件与会话。关闭开关后不检查、不排队、不写状态，已有 `AGENTS.md` 与状态保持不动。
+
+**仓库指纹**（SHA-256）：版本常量 + 项目根下三层以内清单/配置文件的相对路径与内容（`package.json`、`pnpm-workspace.yaml`、`pyproject.toml`、`Cargo.toml`、`go.mod`、`Makefile`、`justfile`、`Taskfile.yml`、`Taskfile.yaml`、`composer.json`、`Gemfile`；跳过 `.git`、`node_modules`、`.hiss`、`.dsh-hiss-work`、`.codegraph`、`.superpowers`、`.pnpm-store`、`dist`、`build`、`out`、`coverage`、`.next`、`.nuxt`、`.venv`、`venv`、`__pycache__`、`.cache`、`.idea`、`.vscode`）+ 项目根顶层条目名排序。不含 `AGENTS.md` 自身、时间戳与环境文件，因此模型写入 `AGENTS.md` 不会改变指纹，只有清单脚本或顶层布局变化才会触发下一次维护。
+
+**状态与流转**：状态保存在 `~/.dsh/hiss-work/agents-md.json`，按项目绝对路径记录 `{ fingerprint, agentsHash, status: "pending"|"done", attempts, queuedAt }`；读取时缺失或损坏按空处理，写入用临时文件加原子改名。检查时：
+
+- `done` 且指纹相同：不排队、不写状态。
+- `pending` 且指纹相同：`AGENTS.md` 哈希已变化（模型更新了文件）→ 记为 `done`；文件仍缺失（`agentsHash: null`）→ 后续会话继续排队；文件存在但哈希未变 → 最多再排队重试一次（`attempts` 1→2），仍不变则记为 `done`，在指纹变化前不再排队。
+- 其他情况（无记录、指纹变化、或 `done` 属于旧指纹）：排队并把条目记为 `pending`，带上当前指纹与 `AGENTS.md` 哈希（缺失为 `null`）。
+
+**排队的提示**：插件向会话投递一条持久 follow-up 消息（来源 `{ kind: "agents-md", form: "notice", summary: "…" }`），文本点名项目根与 `<根>/AGENTS.md`，说明文件缺失或仓库已变化，要求模型按下方 `/init` 流程立即创建或就地更新 `AGENTS.md`，只改该文件、不提交、不设例行确认。浏览器半把 `agents-md` 来源的消息像命令提示一样隐藏，不显示用户气泡或命令芯片。同一进程内检查串行执行，多个会话同时打开同一项目不会重复排队。
+
 ## 设置与规则
 
 Settings 页的 `dsh-hiss-work` 一节包含：
 
 - **初始化**：`always` / `smart` / `off`，保存到 `~/.dsh/hiss-work.json` 的 `initMode`。
-- **附加功能**：`conventionalCommits` 与 `keepAChangelog` 两个复选框（默认开启），见上一节。
+- **附加功能**：`conventionalCommits`、`keepAChangelog` 与 `autoAgentsMd` 三个复选框（默认开启），见前两节。
 - **子智能体**：合并汇报比例 `subagentReportRatio`（1–100，默认 80）与可增删的用途子智能体列表（名称、模型、工具可用性、调用描述、提示词），保存在同一文件的 `subagents`。
 - **全局规则 / 项目规则**：保存在 `~/.dsh/hiss-work-rules.json`，注入 `hiss-work:rules-global`（order 6）与 `hiss-work:rules-project`（order 7），不写 `AGENTS.md`。
 
@@ -174,6 +190,7 @@ Settings 页的 `dsh-hiss-work` 一节包含：
 - 第一方 `hiss-cli` 只实现插件技能用到的命令集；需要 store、workset、lifecycle、preset、dashboard 等能力的项目应继续使用官方 OpenSpec CLI。根解析取最近的含 `.hiss/` 的祖先目录，因此祖先链上无关的 `.hiss/` 目录会被当作根；旧的 `openspec/` 目录不再被识别。
 - `.hiss/.gitignore` 只在 `hiss-cli init` 新建根时写入，之后不会被自动补写或覆盖；需要让规格入库跟踪的项目自行删除它并用 `git add -f` 纳入版本控制。
 - 提交规范校验只针对提交信息；`keepAChangelog` 规则与 `hiss-check changelog` 不挂 git 钩子，也不会自动改写 `CHANGELOG.md`。提交类型白名单固定为上文常见集合，不读取 commitlint 配置；校验器不自动修正消息。
+- AGENTS.md 自动维护通过排队模型 follow-up 执行，不是插件直接改写文件：会消耗一次模型回合，且要求会话可写与模型愿意更新；指纹只覆盖清单与顶层布局，不比较文档语义变化；首次为已有项目启用时必然触发一次检查。
 - 用途子智能体的模型覆盖依赖后端声明 `agentOptions` 能力；不支持的后端只应用名称和提示词。工具可用性限制只作用于进程内 spawn/fork 子智能体；受限预设中的 shell 命令仍可能访问网络。
 - CodeGraph 平台 bundle 体积较大（当前 win32-x64 解包约 277 MB），由安装时的可选依赖提供；缺少对应平台包时 CodeGraph MCP 记录警告且不启动，其余功能继续工作。
 - 插件支持 DSH `^0.3.0-rc.1 || ^0.4.0-alpha.1`（`engines.dsh` 单独决定兼容性，当前在 `0.4.0-alpha.1` 上验证）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev，开发与测试固定在 `0.4.0-alpha.1`。

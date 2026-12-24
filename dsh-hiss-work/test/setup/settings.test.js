@@ -35,22 +35,26 @@ const reviewer = { name: "reviewer", model: null, tools: "read-only", descriptio
 const tester = { name: "tester", model: { provider: "p", model: "m" }, tools: "read-write-web", description: "Run tests.", prompt: "" };
 
 test("initialization defaults to off with no configured Subagents", () => {
-	assert.deepEqual(SETTING_KEYS, ["initMode", "subagentReportRatio", "subagents", "conventionalCommits", "keepAChangelog"]);
-	assert.deepEqual(emptySettings(), { initMode: "off", subagents: [], conventionalCommits: true, keepAChangelog: true });
+	assert.deepEqual(SETTING_KEYS, ["initMode", "subagentReportRatio", "subagents", "conventionalCommits", "keepAChangelog", "autoAgentsMd"]);
+	assert.deepEqual(emptySettings(), { initMode: "off", subagents: [], conventionalCommits: true, keepAChangelog: true, autoAgentsMd: true });
 });
 
-test("convention switches default to true and normalize only booleans", () => {
+test("add-on switches default to true and normalize only booleans", () => {
 	for (const raw of [undefined, null, "false", 0, 1, [], {}]) {
-		const normalized = normalizeSettings({ conventionalCommits: raw, keepAChangelog: raw });
+		const normalized = normalizeSettings({ conventionalCommits: raw, keepAChangelog: raw, autoAgentsMd: raw });
 		assert.equal(normalized.conventionalCommits, true, `${String(raw)} reads as on`);
 		assert.equal(normalized.keepAChangelog, true, `${String(raw)} reads as on`);
+		assert.equal(normalized.autoAgentsMd, true, `${String(raw)} reads as on`);
 	}
-	const off = normalizeSettings({ conventionalCommits: false, keepAChangelog: false });
+	const off = normalizeSettings({ conventionalCommits: false, keepAChangelog: false, autoAgentsMd: false });
 	assert.equal(off.conventionalCommits, false);
 	assert.equal(off.keepAChangelog, false);
-	const mixed = normalizeSettings({ conventionalCommits: false, keepAChangelog: true });
+	assert.equal(off.autoAgentsMd, false);
+	const mixed = normalizeSettings({ conventionalCommits: false, keepAChangelog: true, autoAgentsMd: false });
 	assert.equal(mixed.conventionalCommits, false);
 	assert.equal(mixed.keepAChangelog, true);
+	assert.equal(mixed.autoAgentsMd, false);
+	assert.equal(normalizeSettings({ conventionalCommits: false }).autoAgentsMd, true, "a document lacking autoAgentsMd reads as on");
 });
 
 test("the Subagent report ratio defaults to 80 and accepts only whole percentages", () => {
@@ -154,20 +158,32 @@ test("withSetting accepts valid report ratios and preserves existing ones", () =
 	assert.equal(withSetting(current, "subagents", []).subagentReportRatio, 65, "other writes preserve the saved ratio");
 });
 
-test("withSetting accepts boolean convention switches and preserves the other one", () => {
-	const current = { ...emptySettings(), conventionalCommits: true, keepAChangelog: true };
+test("withSetting accepts boolean add-on switches and preserves the others", () => {
+	const current = { ...emptySettings(), conventionalCommits: true, keepAChangelog: true, autoAgentsMd: true };
 	assert.equal(withSetting(current, "conventionalCommits", false).conventionalCommits, false);
 	assert.equal(withSetting(current, "conventionalCommits", false).keepAChangelog, true);
+	assert.equal(withSetting(current, "conventionalCommits", false).autoAgentsMd, true);
 	assert.equal(withSetting(current, "keepAChangelog", false).keepAChangelog, false);
 	assert.equal(withSetting(current, "keepAChangelog", false).conventionalCommits, true);
+	assert.equal(withSetting(current, "keepAChangelog", false).autoAgentsMd, true);
+	assert.equal(withSetting(current, "autoAgentsMd", false).autoAgentsMd, false);
+	assert.equal(withSetting(current, "autoAgentsMd", false).conventionalCommits, true);
+	assert.equal(withSetting(current, "autoAgentsMd", false).keepAChangelog, true);
 	assert.equal(withSetting({ ...current, keepAChangelog: false }, "keepAChangelog", true).keepAChangelog, true);
-	const off = { ...emptySettings(), conventionalCommits: false, keepAChangelog: false, subagentReportRatio: 65 };
+	assert.equal(withSetting({ ...current, autoAgentsMd: false }, "autoAgentsMd", true).autoAgentsMd, true);
+	const off = { ...emptySettings(), conventionalCommits: false, keepAChangelog: false, autoAgentsMd: false, subagentReportRatio: 65 };
 	const ratioWrite = withSetting(off, "subagentReportRatio", 50);
 	assert.equal(ratioWrite.conventionalCommits, false);
 	assert.equal(ratioWrite.keepAChangelog, false);
+	assert.equal(ratioWrite.autoAgentsMd, false);
+	const legacy = withSetting({ initMode: "smart" }, "initMode", "off");
+	assert.equal(legacy.autoAgentsMd, true, "writing a document lacking autoAgentsMd keeps it on");
+	const keep = withSetting({ ...current, autoAgentsMd: false }, "conventionalCommits", false);
+	assert.equal(keep.autoAgentsMd, false, "another write preserves a stored false");
 	for (const value of ["false", "true", 0, 1, null, undefined, {}, []]) {
 		assert.deepEqual(withSetting(current, "conventionalCommits", value), current, `${String(value)} leaves conventionalCommits alone`);
 		assert.deepEqual(withSetting(current, "keepAChangelog", value), current, `${String(value)} leaves keepAChangelog alone`);
+		assert.deepEqual(withSetting(current, "autoAgentsMd", value), current, `${String(value)} leaves autoAgentsMd alone`);
 	}
 });
 
@@ -202,8 +218,23 @@ test("a missing or corrupt document reads as off", async () => {
 	assert.deepEqual(await readSettings(bad), emptySettings());
 	assert.equal((await readSettings(bad)).conventionalCommits, true);
 	assert.equal((await readSettings(bad)).keepAChangelog, true);
+	assert.equal((await readSettings(bad)).autoAgentsMd, true);
 	assert.equal(readSettingsSync(bad).conventionalCommits, true);
 	assert.equal(readSettingsSync(bad).keepAChangelog, true);
+	assert.equal(readSettingsSync(bad).autoAgentsMd, true);
+});
+
+test("an invalid stored autoAgentsMd reads as on and a stored false stays off", async () => {
+	const dir = workspace();
+	const path = join(dir, "agents-md.json");
+	for (const raw of ["yes", "false", 0, 1, null, {}, []]) {
+		writeFileSync(path, JSON.stringify({ autoAgentsMd: raw, initMode: "smart" }));
+		assert.equal((await readSettings(path)).autoAgentsMd, true, `${JSON.stringify(raw)} reads as on`);
+		assert.equal(readSettingsSync(path).autoAgentsMd, true, `${JSON.stringify(raw)} reads as on`);
+	}
+	writeFileSync(path, JSON.stringify({ autoAgentsMd: false }));
+	assert.equal((await readSettings(path)).autoAgentsMd, false);
+	assert.equal(readSettingsSync(path).autoAgentsMd, false);
 });
 
 test("an unknown stored mode reads as off", async () => {
@@ -238,13 +269,17 @@ test("legacy documents default missing convention switches to true and keep stor
 	writeFileSync(legacy, JSON.stringify({ initMode: "smart" }));
 	assert.equal((await readSettings(current)).conventionalCommits, true);
 	assert.equal((await readSettings(current)).keepAChangelog, true);
+	assert.equal((await readSettings(current)).autoAgentsMd, true);
 	assert.equal(readSettingsSync(current).conventionalCommits, true);
 	assert.equal(readSettingsSync(current).keepAChangelog, true);
-	writeFileSync(legacy, JSON.stringify({ conventionalCommits: false }));
+	assert.equal(readSettingsSync(current).autoAgentsMd, true);
+	writeFileSync(legacy, JSON.stringify({ conventionalCommits: false, autoAgentsMd: false }));
 	assert.equal((await readSettings(current)).conventionalCommits, false);
 	assert.equal((await readSettings(current)).keepAChangelog, true);
+	assert.equal((await readSettings(current)).autoAgentsMd, false);
 	assert.equal(readSettingsSync(current).conventionalCommits, false);
 	assert.equal(readSettingsSync(current).keepAChangelog, true);
+	assert.equal(readSettingsSync(current).autoAgentsMd, false);
 });
 
 test("the first save after upgrade writes the new file and leaves the legacy document untouched", async () => {
@@ -319,6 +354,17 @@ test("convention switches round-trip through the settings document", async () =>
 	assert.deepEqual(await readSettings(path), { ...emptySettings(), conventionalCommits: false, keepAChangelog: true });
 	await writeSettings(path, { ...(await readSettings(path)), keepAChangelog: false });
 	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...emptySettings(), conventionalCommits: false, keepAChangelog: false });
+});
+
+test("autoAgentsMd round-trips through the settings document", async () => {
+	const path = join(workspace(), "agents-md.json");
+	await writeSettings(path, { initMode: "smart", autoAgentsMd: false });
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...emptySettings(), initMode: "smart", autoAgentsMd: false });
+	assert.deepEqual(await readSettings(path), { ...emptySettings(), initMode: "smart", autoAgentsMd: false });
+	await writeSettings(path, { ...(await readSettings(path)), autoAgentsMd: true });
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...emptySettings(), initMode: "smart", autoAgentsMd: true });
+	await writeSettings(path, { initMode: "smart" });
+	assert.equal(JSON.parse(readFileSync(path, "utf8")).autoAgentsMd, true, "a document lacking the key writes the default");
 });
 
 test("settings change listeners run synchronously and can unsubscribe", () => {
