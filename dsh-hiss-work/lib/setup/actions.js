@@ -37,6 +37,9 @@ export async function dispatch(body, { read, write }) {
 		const error = subagentsError(value);
 		if (error !== undefined) return { ok: false, error: { code: "invalid-value", message: error } };
 	}
+	if ((key === "conventionalCommits" || key === "keepAChangelog") && typeof value !== "boolean") {
+		return { ok: false, error: { code: "invalid-value", message: `${key} must be a boolean` } };
+	}
 	const next = withSetting(await read(), key, value);
 	try {
 		await write(next);

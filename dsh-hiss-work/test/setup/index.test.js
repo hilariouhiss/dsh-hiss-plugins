@@ -12,7 +12,7 @@ import { join, resolve } from "node:path";
 import { SETTINGS_ROUTE, applySetup, serveSettings } from "../../lib/setup/index.js";
 import { GLOBAL_SECTION, PROJECT_SECTION, readRulesSync, writeRules } from "../../lib/setup/rules.js";
 import { INIT_COMMANDS, INIT_SECTION } from "../../lib/setup/plan.js";
-import { settingsPath, writeSettings } from "../../lib/setup/settings.js";
+import { emptySettings, onSettingsChange, settingsPath, writeSettings } from "../../lib/setup/settings.js";
 
 const dirs = [];
 function workspace() {
@@ -168,13 +168,13 @@ test("the route reads and writes the settings document", async () => {
 	const read = fakeResponse();
 	await serveSettings(path, fakeRequest('{"action":"read"}'), read);
 	assert.equal(read.out.status, 200);
-	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { initMode: "off", subagents: [] } });
+	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: emptySettings() });
 
 	const write = fakeResponse();
 	await serveSettings(path, fakeRequest('{"action":"set","key":"initMode","value":"smart"}'), write);
 	assert.equal(write.out.status, 200);
 	assert.equal(JSON.parse(write.out.body).ok, true);
-	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart", subagents: [] });
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...emptySettings(), initMode: "smart" });
 
 	const profiles = [
 		{ name: "reviewer", model: { provider: "p", model: "m" }, tools: "read-only", description: " Review code. ", prompt: " Be rigorous. " },
@@ -183,6 +183,7 @@ test("the route reads and writes the settings document", async () => {
 	const subagentWrite = fakeResponse();
 	await serveSettings(path, fakeRequest(JSON.stringify({ action: "set", key: "subagents", value: profiles })), subagentWrite);
 	assert.deepEqual(JSON.parse(subagentWrite.out.body).value, {
+		...emptySettings(),
 		initMode: "smart",
 		subagents: [
 			{ name: "reviewer", model: { provider: "p", model: "m" }, tools: "read-only", description: "Review code.", prompt: "Be rigorous." },
@@ -214,11 +215,11 @@ test("the route reads legacy settings and the first save writes the new file onl
 	writeFileSync(legacy, legacyText);
 	const read = fakeResponse();
 	await serveSettings(path, fakeRequest('{"action":"read"}'), read);
-	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { initMode: "always", subagentReportRatio: 65, subagents: [reviewerProfile] } });
+	assert.deepEqual(JSON.parse(read.out.body), { ok: true, value: { ...emptySettings(), initMode: "always", subagentReportRatio: 65, subagents: [reviewerProfile] } });
 	const write = fakeResponse();
 	await serveSettings(path, fakeRequest('{"action":"set","key":"initMode","value":"smart"}'), write);
 	assert.equal(JSON.parse(write.out.body).ok, true);
-	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart", subagentReportRatio: 65, subagents: [reviewerProfile] });
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...emptySettings(), initMode: "smart", subagentReportRatio: 65, subagents: [reviewerProfile] });
 	assert.equal(readFileSync(legacy, "utf8"), legacyText, "the legacy file is never modified");
 });
 
@@ -617,4 +618,78 @@ test("a saved mode change guides subsequent new sessions without reloading the r
 	created.listener({ agent: agentAt(second.cwd) });
 	await until(() => calls.specs.length === 2);
 	assert.deepEqual(calls.specs.map((spec) => spec.workdir), [second.root, second.root]);
+});
+
+test("a successful settings write through the route notifies subscribers with the saved settings", async () => {
+	const path = join(workspace(), "settings.json");
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	const seen = [];
+	const unsubscribe = onSettingsChange((settings) => seen.push(settings));
+	try {
+		const read = fakeResponse();
+		await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "read" })), read);
+		assert.equal(JSON.parse(read.out.body).ok, true);
+		assert.equal(seen.length, 0, "reads do not notify");
+		const write = fakeResponse();
+		await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "set", key: "keepAChangelog", value: false })), write);
+		assert.equal(JSON.parse(write.out.body).ok, true);
+		assert.equal(seen.length, 1);
+		assert.deepEqual(seen[0], { ...emptySettings(), keepAChangelog: false });
+		assert.deepEqual(seen[0], JSON.parse(write.out.body).value);
+		assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), seen[0]);
+		const rulesWrite = fakeResponse();
+		await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "write-rules", scope: "global", content: "rule" })), rulesWrite);
+		assert.equal(JSON.parse(rulesWrite.out.body).ok, true);
+		assert.equal(seen.length, 1, "rules writes stay unaffected");
+		unsubscribe();
+		const after = fakeResponse();
+		await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "set", key: "conventionalCommits", value: false })), after);
+		assert.equal(JSON.parse(after.out.body).ok, true);
+		assert.equal(seen.length, 1, "an unsubscribed listener hears nothing");
+	} finally {
+		unsubscribe();
+	}
+});
+
+test("a throwing settings subscriber does not fail the save and others still run", async () => {
+	const path = join(workspace(), "settings.json");
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	const seen = [];
+	const unsubscribeThrowing = onSettingsChange(() => {
+		throw new Error("subscriber exploded");
+	});
+	const unsubscribeRecording = onSettingsChange((settings) => seen.push(settings));
+	try {
+		const response = fakeResponse();
+		await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "set", key: "conventionalCommits", value: false })), response);
+		assert.equal(response.out.status, 200);
+		assert.equal(JSON.parse(response.out.body).ok, true);
+		assert.deepEqual(seen, [{ ...emptySettings(), conventionalCommits: false }]);
+		assert.equal(JSON.parse(readFileSync(path, "utf8")).conventionalCommits, false);
+	} finally {
+		unsubscribeThrowing();
+		unsubscribeRecording();
+	}
+});
+
+test("a failed settings write does not notify subscribers", async () => {
+	const path = join(workspace(), "settings.json");
+	mkdirSync(path);
+	const { calls, ctx } = makeContext();
+	applyWithRules(ctx, { settingsPath: path });
+	const seen = [];
+	const unsubscribe = onSettingsChange((settings) => seen.push(settings));
+	try {
+		const response = fakeResponse();
+		await calls.routes[0].handler(fakeRequest(JSON.stringify({ action: "set", key: "conventionalCommits", value: false })), response);
+		assert.equal(response.out.status, 200);
+		const answer = JSON.parse(response.out.body);
+		assert.equal(answer.ok, false);
+		assert.equal(answer.error.code, "write-failed");
+		assert.deepEqual(seen, []);
+	} finally {
+		unsubscribe();
+	}
 });

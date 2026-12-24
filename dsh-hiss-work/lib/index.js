@@ -6,6 +6,7 @@ import { mountWorkflow } from "./workflow/index.js";
 import { mountPonytail } from "./ponytail/index.js";
 import { mountExtend } from "./extend/index.js";
 import { mountGitBash } from "./gitbash/index.js";
+import { mountConventions } from "./conventions/index.js";
 
 /**
  * The bundle's single always-on row.
@@ -34,4 +35,5 @@ export function apply(ctx) {
 	mountExtend(ctx);
 	registerWorkflowControl(ctx);
 	mountGitBash(ctx);
+	mountConventions(ctx);
 }

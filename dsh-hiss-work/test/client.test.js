@@ -362,6 +362,17 @@ function initSelectOf(tree, label = "Initialization") {
 	return flatten(tree).find((node) => node.type === "select" && node.props["aria-label"] === label);
 }
 
+/** One Extras switch row, labelled by its setting key. */
+function extrasRow(tree, key) {
+	return flatten(tree).find((node) => node.type === "label" && node.props?.["data-setting"] === key);
+}
+
+/** The checkbox inside one Extras switch row. */
+function extrasCheckbox(tree, key) {
+	const row = extrasRow(tree, key);
+	return row === undefined ? undefined : flatten(row).find((node) => node.type === "input" && node.props.type === "checkbox");
+}
+
 test("the settings page renders one initialization selector, the global editor and the project editor", async () => {
 	const { calls } = applyBundle();
 	const tree = await mountSettings(calls).settle();
@@ -370,10 +381,11 @@ test("the settings page renders one initialization selector, the global editor a
 		assert.ok(text.includes(copy), `the page shows ${copy}`);
 	}
 	const headings = flatten(tree).filter((node) => node.type === "h2" || node.type === "h3").map((node) => node.props.children);
-	assert.deepEqual(headings, ["dsh-hiss-work", "Initialization", "Subagents", "Global settings", "Project settings"], "the page uses the native title and group-heading hierarchy");
+	assert.deepEqual(headings, ["dsh-hiss-work", "Initialization", "Extras", "Subagents", "Global settings", "Project settings"], "the page uses the native title and group-heading hierarchy");
 	const root = flatten(tree).find((node) => node.props?.["data-settings"] !== undefined);
 	assert.equal(root.props["data-settings"], "hiss-work");
-	assert.equal(flatten(tree).filter((node) => node.type === "input" && node.props.type === "checkbox").length, 0, "the settings page carries no feature switches");
+	const checkboxes = flatten(tree).filter((node) => node.type === "input" && node.props.type === "checkbox");
+	assert.equal(checkboxes.length, 2, "the Extras group carries the two convention switches");
 	assert.equal(flatten(tree).filter((node) => node.type === "button" && node.props.role === "switch").length, 0, "no per-tool initialization switches remain");
 	assert.equal(flatten(tree).some((node) => node.props?.["data-setting"] === "initMode"), true);
 	const select = initSelectOf(tree);
@@ -401,6 +413,120 @@ test("the initialization selector uses the paired Chinese labels", async () => {
 	assert.ok(text.includes("初始化"));
 	assert.equal(text.includes("自动初始化"), false);
 	assert.equal(text.includes("不初始化"), false);
+});
+
+test("the Extras group shows both convention switches with localized headings", async () => {
+	for (const [language, heading, initHeading] of [["en", "Extras", "Initialization"], ["zh", "附加功能", "初始化"]]) {
+		const { calls } = applyBundle({ language });
+		const pump = mountSettings(calls, {
+			load: async () => ({ initMode: "smart", conventionalCommits: true, keepAChangelog: true }),
+		});
+		const tree = await pump.settle();
+		const text = textOf(tree);
+		assert.ok(text.includes(heading), `the ${language} page shows ${heading}`);
+		for (const label of ["Conventional Commits", "Keep a Changelog"]) {
+			assert.ok(text.includes(label), `the ${language} page shows ${label}`);
+		}
+		const headings = flatten(tree).filter((node) => node.type === "h2" || node.type === "h3").map((node) => node.props.children);
+		assert.equal(headings.indexOf(heading), headings.indexOf(initHeading) + 1, "Extras follows the initialization group");
+		for (const key of ["conventionalCommits", "keepAChangelog"]) {
+			const row = extrasRow(tree, key);
+			assert.ok(row, `${key} is a label row`);
+			const checkbox = extrasCheckbox(tree, key);
+			assert.ok(checkbox, `${key} has a checkbox`);
+			assert.equal(checkbox.props.checked, true);
+			assert.equal(checkbox.props.disabled, false);
+		}
+	}
+	const dictionaries = applyBundle().calls.dictionaries.dictionaries;
+	assert.equal(dictionaries.zh.extrasHeading, "附加功能");
+	assert.equal(dictionaries.en.extrasHeading, "Extras");
+	for (const copy of [dictionaries.zh, dictionaries.en]) {
+		assert.equal(copy.settingConventionalCommitsLabel, "Conventional Commits");
+		assert.equal(copy.settingKeepAChangelogLabel, "Keep a Changelog");
+	}
+});
+
+test("the Extras switches reflect saved booleans and save through the settings route", async () => {
+	const realFetch = globalThis.fetch;
+	const bodies = [];
+	let stored = { initMode: "smart", conventionalCommits: true, keepAChangelog: true };
+	globalThis.fetch = async (url, init) => {
+		const body = JSON.parse(init.body);
+		bodies.push({ url, body });
+		if (body.action === "read") return { ok: true, async json() { return { ok: true, value: stored }; } };
+		if (body.action === "set") {
+			stored = { ...stored, [body.key]: body.value };
+			return { ok: true, async json() { return { ok: true, value: stored }; } };
+		}
+		throw new Error(`unexpected request: ${String(body.action)}`);
+	};
+	try {
+		const { calls } = applyBundle();
+		const face = settingsOf(calls).registration.inject();
+		const pump = mountSettings(calls, { load: face.load, save: face.save });
+		let tree = await pump.settle();
+		assert.equal(extrasCheckbox(tree, "conventionalCommits").props.checked, true);
+		assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, true);
+		extrasCheckbox(tree, "conventionalCommits").props.onChange({ currentTarget: { checked: false } });
+		tree = await pump.settle();
+		assert.deepEqual(bodies.at(-1), { url: ROUTE, body: { action: "set", key: "conventionalCommits", value: false } });
+		assert.equal(extrasCheckbox(tree, "conventionalCommits").props.checked, false);
+		assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, true, "the other switch keeps its value");
+		extrasCheckbox(tree, "keepAChangelog").props.onChange({ currentTarget: { checked: false } });
+		tree = await pump.settle();
+		assert.deepEqual(bodies.at(-1), { url: ROUTE, body: { action: "set", key: "keepAChangelog", value: false } });
+		assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, false);
+		extrasCheckbox(tree, "conventionalCommits").props.onChange({ currentTarget: { checked: true } });
+		tree = await pump.settle();
+		assert.deepEqual(bodies.at(-1), { url: ROUTE, body: { action: "set", key: "conventionalCommits", value: true } });
+		assert.equal(extrasCheckbox(tree, "conventionalCommits").props.checked, true);
+		assert.ok(bodies.every((entry) => entry.url === ROUTE));
+		assert.deepEqual(stored, { initMode: "smart", conventionalCommits: true, keepAChangelog: false });
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test("an Extras switch disables while its save is pending and reports a failed save", async () => {
+	const gate = deferred();
+	const { calls } = applyBundle();
+	const saved = [];
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", conventionalCommits: true, keepAChangelog: false }),
+		save: (key, value) => {
+			saved.push([key, value]);
+			return gate.promise;
+		},
+	});
+	let tree = await pump.settle();
+	assert.equal(extrasCheckbox(tree, "conventionalCommits").props.checked, true);
+	assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, false, "a saved false value renders unchecked");
+	extrasCheckbox(tree, "keepAChangelog").props.onChange({ currentTarget: { checked: true } });
+	tree = await pump.settle();
+	assert.deepEqual(saved, [["keepAChangelog", true]]);
+	assert.equal(extrasCheckbox(tree, "keepAChangelog").props.disabled, true, "the pending switch is disabled");
+	assert.equal(extrasCheckbox(tree, "conventionalCommits").props.disabled, false, "the other switch stays usable");
+	assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, false, "the saved value is shown until the host answers");
+	gate.resolve({ initMode: "smart", conventionalCommits: true, keepAChangelog: true });
+	tree = await pump.settle();
+	assert.equal(extrasCheckbox(tree, "keepAChangelog").props.disabled, false);
+	assert.equal(extrasCheckbox(tree, "keepAChangelog").props.checked, true);
+
+	const failed = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", conventionalCommits: true, keepAChangelog: true }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			throw new Error("disk full");
+		},
+	});
+	tree = await failed.settle();
+	extrasCheckbox(tree, "conventionalCommits").props.onChange({ currentTarget: { checked: false } });
+	tree = await failed.settle();
+	assert.ok(textOf(tree).includes("Saving Conventional Commits failed: disk full"));
+	assert.equal(extrasCheckbox(tree, "conventionalCommits").props.checked, true, "the control reflects the previous saved value");
+	assert.equal(extrasCheckbox(tree, "conventionalCommits").props.disabled, false);
+	assert.deepEqual(saved.at(-1), ["conventionalCommits", false]);
 });
 
 test("the Subagents section shows the default combined report ratio and saves a valid change", async () => {

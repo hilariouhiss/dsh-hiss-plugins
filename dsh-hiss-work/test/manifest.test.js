@@ -121,8 +121,11 @@ test("the retired feature subpaths stay removed", () => {
 	}
 });
 
-test("the first-party hiss-cli CLI entry is shipped", () => {
+test("the first-party hiss-cli and hiss-check CLI entries are shipped", () => {
 	assert.equal(manifest.bin?.["hiss-cli"], "./bin/hiss-cli.js");
+	assert.equal(manifest.bin?.["hiss-check"], "./bin/hiss-check.js");
 	assert.equal(manifest.bin?.openspec, undefined, "the old bin key is gone");
-	assert.ok(manifest.files.includes("bin/"), "the CLI entry must be in the packed file list");
+	assert.ok(existsSync(shipped("bin/hiss-cli.js")), "the hiss-cli entry must exist");
+	assert.ok(existsSync(shipped("bin/hiss-check.js")), "the hiss-check entry must exist");
+	assert.ok(manifest.files.includes("bin/"), "the CLI entries must be in the packed file list");
 });

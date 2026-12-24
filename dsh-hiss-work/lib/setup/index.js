@@ -5,7 +5,7 @@ import { acquireFileLock } from "../file-lock.js";
 import { dispatch } from "./actions.js";
 import { INIT_SECTION, initGuidance, planInits } from "./plan.js";
 import { createQueue } from "./queue.js";
-import { readSettings, readSettingsSync, settingsPath, writeSettings } from "./settings.js";
+import { notifySettingsChange, readSettings, readSettingsSync, settingsPath, writeSettings } from "./settings.js";
 import { applyRulesPrompt, dispatchRules, messageOf, readRulesSync, rulesPath, workspaceList, writeRules } from "./rules.js";
 
 /**
@@ -117,7 +117,10 @@ async function serveSettings(path, request, response, rules, serial = (work) => 
 			if (rulesAction) return dispatchRules(body, rules);
 			return dispatch(body, {
 				read: () => readSettings(path),
-				write: (next) => writeSettings(path, next),
+				write: async (next) => {
+					await writeSettings(path, next);
+					notifySettingsChange(next);
+				},
 			});
 		});
 	} catch (error) {

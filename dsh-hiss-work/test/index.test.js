@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apply, inject, name } from "../lib/index.js";
+import { CONVENTIONAL_COMMITS_RULE, KEEP_A_CHANGELOG_RULE } from "../lib/conventions/rules.js";
 
 const ALL_COMMANDS = ["feat", "fix", "hiss", "init", "ponytail", "review", "workflow"];
 
@@ -139,6 +140,24 @@ function withResolvedGitBash(callback) {
 	}
 }
 
+/** Run a callback with an empty temporary home so default-on settings are deterministic. */
+function withIsolatedHome(callback) {
+	const home = mkdtempSync(join(tmpdir(), "hiss-index-home-"));
+	const previousHome = process.env.HOME;
+	const previousProfile = process.env.USERPROFILE;
+	process.env.HOME = home;
+	process.env.USERPROFILE = home;
+	try {
+		return callback(home);
+	} finally {
+		if (previousHome === undefined) delete process.env.HOME;
+		else process.env.HOME = previousHome;
+		if (previousProfile === undefined) delete process.env.USERPROFILE;
+		else process.env.USERPROFILE = previousProfile;
+		rmSync(home, { recursive: true, force: true });
+	}
+}
+
 const commandNames = (calls) => calls.commands.map((definition) => definition.name).sort();
 const skillNames = (calls) => calls.skills.map((skill) => skill.name);
 const sectionNames = (calls) => calls.sections.map((section) => section.name);
@@ -184,6 +203,46 @@ test("apply mounts setup, Subagent defaults, CodeGraph, workflow, ponytail, exte
 		assert.deepEqual(calls.realmMounts.map((mount) => mount.path), [["shell", "settings"], ["shell", "settings"]]);
 		assert.deepEqual(calls.rootPlugins, [], "no feature mounts on the root context");
 		assert.equal(ctx.shell, rootShell, "the host's root shell is not replaced");
+	});
+});
+
+test("apply mounts the convention add-on: both rules, both model-only skills and the hook sync", () => {
+	withResolvedGitBash(() => {
+		withIsolatedHome(() => {
+			const { ctx, calls } = makeHost();
+			apply(ctx);
+
+			// Prompt sections: always registered at orders 10 and 11, reading the default-on switches.
+			const sections = calls.sections.filter((entry) => entry.name === "hiss-work:conventional-commits" || entry.name === "hiss-work:keep-a-changelog");
+			assert.deepEqual(sections.map((entry) => entry.name), ["hiss-work:conventional-commits", "hiss-work:keep-a-changelog"]);
+			assert.deepEqual(sections.map((entry) => entry.order), [10, 11]);
+			for (const section of sections) {
+				assert.equal(section.interpolate, false);
+				assert.equal(typeof section.replacement, "string");
+				assert.equal(typeof section.retirement, "string");
+				assert.equal(typeof section.text, "function");
+			}
+			// No settings document in the isolated home: both switches default on.
+			assert.equal(sections[0].text(), CONVENTIONAL_COMMITS_RULE);
+			assert.equal(sections[1].text(), KEEP_A_CHANGELOG_RULE);
+
+			// Skills: both convention skills are plugin-authored and model-only, with no host slash command.
+			const skills = skillNames(calls);
+			assert.ok(skills.includes("conventional-commits"), "the conventional-commits skill is registered");
+			assert.ok(skills.includes("keep-a-changelog"), "the keep-a-changelog skill is registered");
+			for (const skill of calls.skills.filter((entry) => entry.name === "conventional-commits" || entry.name === "keep-a-changelog")) {
+				assert.equal(skill.source, "plugin");
+				assert.deepEqual(skill.invocation, { modelInvocable: true, userInvocable: false });
+			}
+			assert.equal(calls.commands.some((definition) => definition.name === "conventional-commits" || definition.name === "keep-a-changelog"), false, "no host slash command is added");
+
+			// Lifecycle: each scope holds its effect and the feature subscribes to settings and new agents.
+			for (const label of ["hiss-work.conventions-rules", "hiss-work.conventions-skills", "hiss-work.conventions-hooks", "hiss-work.conventions"]) {
+				assert.ok(calls.effects.includes(label), `the ${label} effect is registered`);
+			}
+			assert.ok(calls.listeners.some((entry) => entry.event === "agent/created"), "the catalog refresh listens for new agents");
+			assert.deepEqual(calls.logs.filter(([level]) => level === "warn"), [], "mounting with no active agents logs no warning");
+		});
 	});
 });
 

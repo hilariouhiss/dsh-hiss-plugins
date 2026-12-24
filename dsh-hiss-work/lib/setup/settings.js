@@ -6,9 +6,10 @@ import { dirname, join } from "node:path";
 /**
  * Bundle settings, owned by the carrier row.
  *
- * The document carries the project initialization mode and the configured
- * specialist Subagents. It is untrusted local state: corrupt, unknown, or
- * legacy values degrade to defaults instead of failing the row.
+ * The document carries the project initialization mode, the configured
+ * specialist Subagents, and the commit-convention switches. It is untrusted
+ * local state: corrupt, unknown, or legacy values degrade to defaults instead
+ * of failing the row.
  *
  * @module dsh-hiss-work/setup/settings
  */
@@ -22,7 +23,7 @@ const LEGACY_SETTINGS_FILE = "hiss-plugins.json";
 export const INIT_MODES = ["always", "smart", "off"];
 
 /** The settings this bundle owns, in the settings page's order. */
-export const SETTING_KEYS = ["initMode", "subagentReportRatio", "subagents"];
+export const SETTING_KEYS = ["initMode", "subagentReportRatio", "subagents", "conventionalCommits", "keepAChangelog"];
 
 /** Default share of Subagents that must settle before one combined report. */
 export const DEFAULT_SUBAGENT_REPORT_RATIO = 80;
@@ -45,9 +46,9 @@ export function isSubagentName(value) {
 	return /^[a-z][a-z0-9-]{0,31}$/u.test(value) && value !== "lead";
 }
 
-/** The settings with initialization off and no configured Subagents. */
+/** The settings with initialization off, no configured Subagents, and both convention switches on. */
 export function emptySettings() {
-	return { initMode: "off", subagents: [] };
+	return { initMode: "off", subagents: [], conventionalCommits: true, keepAChangelog: true };
 }
 
 /**
@@ -122,7 +123,7 @@ export function subagentsError(value) {
 /**
  * Coerce anything read from disk into a usable settings object.
  * @param {unknown} raw - parsed JSON, or whatever readSettings managed to produce.
- * @returns {{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the normalized settings.
+ * @returns {{ initMode: "always" | "smart" | "off", conventionalCommits: boolean, keepAChangelog: boolean, subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the normalized settings.
  */
 export function normalizeSettings(raw) {
 	const settings = emptySettings();
@@ -136,6 +137,8 @@ export function normalizeSettings(raw) {
 	if (isValidReportRatio(raw.subagentReportRatio)) {
 		settings.subagentReportRatio = raw.subagentReportRatio;
 	}
+	settings.conventionalCommits = typeof raw.conventionalCommits === "boolean" ? raw.conventionalCommits : true;
+	settings.keepAChangelog = typeof raw.keepAChangelog === "boolean" ? raw.keepAChangelog : true;
 	settings.subagents = normalizeSubagents(raw.subagents);
 	return settings;
 }
@@ -145,14 +148,46 @@ export function normalizeSettings(raw) {
  * @param {unknown} settings - the current settings; never mutated.
  * @param {string} key - one of {@link SETTING_KEYS}.
  * @param {unknown} value - a valid value for that setting.
- * @returns {{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the new settings.
+ * @returns {{ initMode: "always" | "smart" | "off", conventionalCommits: boolean, keepAChangelog: boolean, subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the new settings.
  */
 export function withSetting(settings, key, value) {
 	const next = normalizeSettings(settings);
 	if (key === "initMode" && INIT_MODES.includes(value)) next.initMode = value;
 	else if (key === "subagentReportRatio" && isValidReportRatio(value)) next.subagentReportRatio = value;
 	else if (key === "subagents" && subagentsError(value) === undefined) next.subagents = normalizeSubagents(value);
+	else if (key === "conventionalCommits" && typeof value === "boolean") next.conventionalCommits = value;
+	else if (key === "keepAChangelog" && typeof value === "boolean") next.keepAChangelog = value;
 	return next;
+}
+
+/** In-process listeners notified after a successful settings write. */
+const settingsListeners = new Set();
+
+/**
+ * Subscribe to successful settings writes.
+ * @param {(settings: object) => void} listener - called synchronously with the saved settings.
+ * @returns {() => void} unsubscribe the listener.
+ */
+export function onSettingsChange(listener) {
+	settingsListeners.add(listener);
+	return () => {
+		settingsListeners.delete(listener);
+	};
+}
+
+/**
+ * Notify every subscriber; a throwing listener never breaks the writer or later listeners.
+ * @param {object} settings - the saved settings.
+ * @returns {void}
+ */
+export function notifySettingsChange(settings) {
+	for (const listener of [...settingsListeners]) {
+		try {
+			listener(settings);
+		} catch {
+			// A subscriber's failure must never fail the save or silence later subscribers.
+		}
+	}
 }
 
 /**
@@ -168,7 +203,7 @@ export function settingsPath(home) {
  * Read the settings document; a missing, corrupt, or unrecognizable file reads as off.
  * When the new document is absent, the legacy document next to it is read instead.
  * @param {string} path - the settings path.
- * @returns {Promise<{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }>} the normalized settings.
+ * @returns {Promise<{ initMode: "always" | "smart" | "off", conventionalCommits: boolean, keepAChangelog: boolean, subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }>} the normalized settings.
  */
 export async function readSettings(path) {
 	try {
@@ -187,7 +222,7 @@ export async function readSettings(path) {
  * Synchronous counterpart used when assembling the model prompt.
  * Falls back to the legacy document the same way as {@link readSettings}.
  * @param {string} path - the settings path.
- * @returns {{ initMode: "always" | "smart" | "off", subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the normalized settings.
+ * @returns {{ initMode: "always" | "smart" | "off", conventionalCommits: boolean, keepAChangelog: boolean, subagents: Array<{ name: string, model: { provider: string, model: string } | null, tools: string, description: string, prompt: string }> }} the normalized settings.
  */
 export function readSettingsSync(path) {
 	try {

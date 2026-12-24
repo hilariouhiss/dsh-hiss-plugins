@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [6.0.0] - 2026-12-24
 
+### Added
+
+- 附加功能“提交规范与变更历史”，Settings 页 `dsh-hiss-work` 新增“附加功能 / Extras”组：`conventionalCommits` 与 `keepAChangelog` 两个默认开启的布尔开关（保存在 `~/.dsh/hiss-work.json`，缺失或损坏读取为开启，非法写入返回 `invalid-value`），保存后即时生效无需重启。
+- 开启时注入常驻提示段 `hiss-work:conventional-commits`（Conventional Commits 1.0.0）与 `hiss-work:keep-a-changelog`（Keep a Changelog 1.1.0），并注册仅模型可调用的 `conventional-commits`、`keep-a-changelog` 技能；关闭时提示段为空、技能从目录移除。
+- 新增校验器 `hiss-check`（`bin/hiss-check.js` + `lib/conventions/`，Node 内置模块、不联网）：`hiss-check commit-msg <file>` 校验提交信息头/类型/空行/`BREAKING CHANGE` 脚注（自动生成头部放行，开关关闭时直接通过），`hiss-check changelog [path]` 校验 Keep a Changelog 结构，`hiss-check version` 输出版本；失败退出 1、用法错误 2，支持 `--json` 与 `--settings`。
+- `conventionalCommits` 开启时为在线会话的 git 仓库安装带标记的受管 `commit-msg` 钩子（激活、新会话、开关打开时同步，遵循 `git rev-parse --git-path hooks`、worktree 与 `core.hooksPath`），不合规提交被 git 拒绝；关闭开关时移除受管钩子，残留钩子因设置关闭而放行；不覆盖已有非受管钩子，非 git 目录跳过。
+
 ### Changed
 
 - 第一方 CLI 全面改名为 `hiss-cli`：入口 `bin/hiss-cli.js`、实现 `lib/hiss-cli/`、`lib/workflow/hiss-cli.js` 与 `lib/workflow/hiss-skills.js`，导出名 `bundledHissCli` / `hissCliCommand` / `bundledHissSkills` / `HISS_SKILL_NAMES`，错误类 `HissCliError` 与错误码 `no_hiss_root`；用法与报错文本同步改名。

@@ -100,11 +100,42 @@ node scripts/sync-upstream.mjs --notices            # 重新生成 THIRD_PARTY_N
 
 同步只在开发期执行；运行中的 DSH 绝不下载或升级任何东西。`<source> <ref>` 只刷新基线并打印变动技能的改动文件与 `SKILL.md` 的有界差异，不改派生技能；`--check` 在基线或派生哈希与锁不一致时点名技能并以非零状态退出。署名与许可见 `upstream/<source>/NOTICE.md` 与 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
+## 附加功能：提交规范与变更历史
+
+Settings → `dsh-hiss-work` → **附加功能（Extras）** 提供两个默认开启的开关，保存到 `~/.dsh/hiss-work.json`：
+
+- `conventionalCommits`（Conventional Commits）：提交信息使用 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) 风格。
+- `keepAChangelog`（Keep a Changelog）：按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 维护 `CHANGELOG.md`。
+
+开关即时生效，无需重启。关闭某一项后，对应提示段为空、对应技能从技能目录移除、受管的 `commit-msg` 钩子被移除；重新开启即恢复。两项均为缺失或损坏时读取为开启。
+
+**常驻规则**
+
+- `hiss-work:conventional-commits`：提交信息写成 `<type>[optional scope][!]: <description>`；`feat` 用于新功能、`fix` 用于修复；可选正文与头部之间空一行；破坏性变更用 `!` 或 `BREAKING CHANGE:` 脚注标记。
+- `hiss-work:keep-a-changelog`：维护 `CHANGELOG.md`；顶部保留 `Unreleased`；人类可读的条目按 `Added`、`Changed`、`Deprecated`、`Removed`、`Fixed`、`Security` 分组；版本标题带 ISO `YYYY-MM-DD` 日期，最新版本在前；每个值得注意的用户可见变更都要有记录。
+
+**技能**：`conventional-commits` 与 `keep-a-changelog` 仅模型可调用（`modelInvocable: true`、`userInvocable: false`），分别随对应开关注册或移除；没有新增斜杠命令。
+
+**校验器 `hiss-check`**（`bin/hiss-check.js` + `lib/conventions/`，只用 Node 内置模块，不联网，不查 `PATH`）：
+
+```powershell
+hiss-check commit-msg <file> [--settings <path>] [--json]   # 校验提交信息；- 表示 stdin
+hiss-check changelog [path] [--json]                        # 校验 CHANGELOG.md 结构（默认 ./CHANGELOG.md）
+hiss-check version
+```
+
+- 提交类型限定为小写 `feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`；可选 scope 不含空白；描述非空；正文前必须空行；`breaking change` 脚注必须写成大写 `BREAKING CHANGE: <text>` 或 `BREAKING-CHANGE: <text>`；`#` 注释行与 git scissors 之后的内容忽略；`Merge `、`Revert "`、`fixup! `、`squash! `、`amend! ` 开头的自动生成头部直接放行。有效设置中 `conventionalCommits` 为 `false` 时直接通过（`skipped: true`）。
+- 变更日志要求 `# Changelog` 标题；版本标题 `## [Unreleased]` 或 `## [<semver>] - <YYYY-MM-DD>`（可带 `[YANKED]`）；`Unreleased` 无日期且在最前；发布版本日期为真实日历日期、不重复、按 SemVer 最新在前；`###` 只能是六类且非空、同类不重复；发布版本至少有一类条目；允许开头说明文字与末尾链接定义 `[label]: url`。
+- 退出码：`0` 通过、`1` 校验失败（输出文件名、行号与规则）、`2` 用法错误；`--json` 输出 `{ ok, command, skipped?, errors }`。
+
+**受管 git 钩子**：`conventionalCommits` 开启时，插件为每个在线会话所在 git 仓库的有效 hooks 目录（`git rev-parse --git-path hooks`，兼容 worktree 与 `core.hooksPath`）安装或更新带标记 `# dsh-hiss-work managed commit-msg hook` 的 `commit-msg`：插件激活时对已有会话、每个新会话创建时、以及开关打开后同步。钩子用宿主 Node 与包内 `hiss-check` 的绝对路径校验提交信息，不合规时以非零退出让 git 中止提交；设置关闭时直接放行。关闭 `conventionalCommits` 会从在线会话的仓库删除受管钩子（只删带标记的文件）。已有非受管 `commit-msg` 钩子永不覆盖、不修改，只记警告；非 git 目录跳过；钩子写入或删除失败只记日志，不影响插件与会话。
+
 ## 设置与规则
 
 Settings 页的 `dsh-hiss-work` 一节包含：
 
 - **初始化**：`always` / `smart` / `off`，保存到 `~/.dsh/hiss-work.json` 的 `initMode`。
+- **附加功能**：`conventionalCommits` 与 `keepAChangelog` 两个复选框（默认开启），见上一节。
 - **子智能体**：合并汇报比例 `subagentReportRatio`（1–100，默认 80）与可增删的用途子智能体列表（名称、模型、工具可用性、调用描述、提示词），保存在同一文件的 `subagents`。
 - **全局规则 / 项目规则**：保存在 `~/.dsh/hiss-work-rules.json`，注入 `hiss-work:rules-global`（order 6）与 `hiss-work:rules-project`（order 7），不写 `AGENTS.md`。
 
@@ -142,6 +173,7 @@ Settings 页的 `dsh-hiss-work` 一节包含：
 - 工作流编排是模型指令与技能注册层面的，不是文件系统强制拦截；模型仍可能误判复杂度、意图或写出额外文件。
 - 第一方 `hiss-cli` 只实现插件技能用到的命令集；需要 store、workset、lifecycle、preset、dashboard 等能力的项目应继续使用官方 OpenSpec CLI。根解析取最近的含 `.hiss/` 的祖先目录，因此祖先链上无关的 `.hiss/` 目录会被当作根；旧的 `openspec/` 目录不再被识别。
 - `.hiss/.gitignore` 只在 `hiss-cli init` 新建根时写入，之后不会被自动补写或覆盖；需要让规格入库跟踪的项目自行删除它并用 `git add -f` 纳入版本控制。
+- 提交规范校验只针对提交信息；`keepAChangelog` 规则与 `hiss-check changelog` 不挂 git 钩子，也不会自动改写 `CHANGELOG.md`。提交类型白名单固定为上文常见集合，不读取 commitlint 配置；校验器不自动修正消息。
 - 用途子智能体的模型覆盖依赖后端声明 `agentOptions` 能力；不支持的后端只应用名称和提示词。工具可用性限制只作用于进程内 spawn/fork 子智能体；受限预设中的 shell 命令仍可能访问网络。
 - CodeGraph 平台 bundle 体积较大（当前 win32-x64 解包约 277 MB），由安装时的可选依赖提供；缺少对应平台包时 CodeGraph MCP 记录警告且不启动，其余功能继续工作。
 - 插件支持 DSH `^0.3.0-rc.1 || ^0.4.0-alpha.1`（`engines.dsh` 单独决定兼容性，当前在 `0.4.0-alpha.1` 上验证）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev，开发与测试固定在 `0.4.0-alpha.1`。

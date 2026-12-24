@@ -33,7 +33,8 @@
 	"type": "module",
 	"main": "./lib/index.js",
 	"bin": {
-		"hiss-cli": "./bin/hiss-cli.js"
+		"hiss-cli": "./bin/hiss-cli.js",
+		"hiss-check": "./bin/hiss-check.js"
 	},
 	"dependencies": {
 		"@colbymchenry/codegraph": "1.6.7"

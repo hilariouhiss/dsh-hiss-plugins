@@ -194,6 +194,9 @@ window.__ModuleLoader__.load({
 			settingInitAlways: "总是",
 			settingInitSmart: "智能",
 			settingInitOff: "关闭",
+			extrasHeading: "附加功能",
+			settingConventionalCommitsLabel: "Conventional Commits",
+			settingKeepAChangelogLabel: "Keep a Changelog",
 			settingSaveFailed: "保存 {name} 失败：{error}",
 			subagentProfilesHeading: "子智能体",
 			subagentProfilesEmpty: "尚未配置子智能体；模型仍可使用未命名子智能体。",
@@ -260,6 +263,9 @@ window.__ModuleLoader__.load({
 			settingInitAlways: "Always",
 			settingInitSmart: "Smart",
 			settingInitOff: "Off",
+			extrasHeading: "Extras",
+			settingConventionalCommitsLabel: "Conventional Commits",
+			settingKeepAChangelogLabel: "Keep a Changelog",
 			settingSaveFailed: "Saving {name} failed: {error}",
 			subagentProfilesHeading: "Subagents",
 			subagentProfilesEmpty: "No Subagents configured; the model can still use generic Subagents.",
@@ -721,6 +727,40 @@ window.__ModuleLoader__.load({
 									}),
 								}) }),
 							notice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: t("settingSaveFailed", { name: notice.name, error: notice.message }) }),
+						],
+					}),
+					settings === undefined ? null : jsxs("section", {
+						style: SETTINGS_GROUP_STYLE,
+						children: [
+							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("extrasHeading") }),
+							jsx("div", { style: SETTINGS_CARD_STYLE, children: [
+								jsxs("label", {
+									"data-setting": "conventionalCommits",
+									style: { ...SETTINGS_ROW_STYLE, ...SETTINGS_DIVIDER_STYLE },
+									children: [
+										jsx("span", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("settingConventionalCommitsLabel") }),
+										jsx("input", {
+											type: "checkbox",
+											checked: settings.conventionalCommits !== false,
+											disabled: busy.has("conventionalCommits"),
+											onChange: (event) => toggle("conventionalCommits", t("settingConventionalCommitsLabel"), event.currentTarget.checked),
+										}),
+									],
+								}),
+								jsxs("label", {
+									"data-setting": "keepAChangelog",
+									style: SETTINGS_ROW_STYLE,
+									children: [
+										jsx("span", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("settingKeepAChangelogLabel") }),
+										jsx("input", {
+											type: "checkbox",
+											checked: settings.keepAChangelog !== false,
+											disabled: busy.has("keepAChangelog"),
+											onChange: (event) => toggle("keepAChangelog", t("settingKeepAChangelogLabel"), event.currentTarget.checked),
+										}),
+									],
+								}),
+							] }),
 						],
 					}),
 					settings === undefined || globalValue === undefined ? null : jsxs("section", {
