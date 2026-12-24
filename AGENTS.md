@@ -7,7 +7,7 @@
 - [README.md](README.md)：安装、开发命令、功能概览。
 - [包 README](dsh-hiss-work/README.md)：单行常开插件、命令、内置技能、第一方 OpenSpec CLI、随包 CodeGraph、上游同步与已知边界。
 - [package.json](dsh-hiss-work/package.json) 与 [publish.yml](.github/workflows/publish.yml)：版本、依赖、脚本、发布流程。
-- [policy.js](dsh-hiss-work/lib/workflow/policy.js) 与 [OpenSpec 配置](openspec/config.yaml)：工作流、规格规则；进行中的变更见 [openspec/changes/](openspec/changes/)。
+- [policy.js](dsh-hiss-work/lib/workflow/policy.js) 与 [OpenSpec 配置](.hiss/config.yaml)：工作流、规格规则；进行中的变更见 [.hiss/changes/](.hiss/changes/)。
 - [test/](dsh-hiss-work/test/)：可执行的契约与回归测试；[sync-upstream.mjs](scripts/sync-upstream.mjs)：上游同步入口。
 
 ## 本文件维护的约定
