@@ -17,7 +17,20 @@ import { dirname, join } from "node:path";
 export const INIT_MODES = ["always", "smart", "off"];
 
 /** The settings this bundle owns, in the settings page's order. */
-export const SETTING_KEYS = ["initMode", "subagents"];
+export const SETTING_KEYS = ["initMode", "subagentReportRatio", "subagents"];
+
+/** Default share of Subagents that must settle before one combined report. */
+export const DEFAULT_SUBAGENT_REPORT_RATIO = 80;
+
+/** Whether a value is a whole-number percentage from 1 through 100. */
+export function isValidReportRatio(value) {
+	return Number.isInteger(value) && value >= 1 && value <= 100;
+}
+
+/** Resolve the effective combined-report ratio, defaulting absent or invalid values to 80. */
+export function reportRatioOf(settings) {
+	return isValidReportRatio(settings?.subagentReportRatio) ? settings.subagentReportRatio : DEFAULT_SUBAGENT_REPORT_RATIO;
+}
 
 /** Quick tool-availability presets for a configured Subagent. */
 export const SUBAGENT_TOOL_PRESETS = ["all", "read-only", "read-only-web", "read-write", "read-write-web"];
@@ -115,6 +128,9 @@ export function normalizeSettings(raw) {
 		// Both old opt-in switches on is the one legacy state with a single-mode equivalent.
 		settings.initMode = "always";
 	}
+	if (isValidReportRatio(raw.subagentReportRatio)) {
+		settings.subagentReportRatio = raw.subagentReportRatio;
+	}
 	settings.subagents = normalizeSubagents(raw.subagents);
 	return settings;
 }
@@ -129,6 +145,7 @@ export function normalizeSettings(raw) {
 export function withSetting(settings, key, value) {
 	const next = normalizeSettings(settings);
 	if (key === "initMode" && INIT_MODES.includes(value)) next.initMode = value;
+	else if (key === "subagentReportRatio" && isValidReportRatio(value)) next.subagentReportRatio = value;
 	else if (key === "subagents" && subagentsError(value) === undefined) next.subagents = normalizeSubagents(value);
 	return next;
 }

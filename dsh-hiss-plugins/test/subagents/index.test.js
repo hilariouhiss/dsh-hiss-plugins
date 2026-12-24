@@ -386,3 +386,351 @@ test("a restricted profile limits its child's visible tools and guards calls", a
 	assert.equal(restrictionDisposed, 1);
 	assert.equal(warnings.length, 0);
 });
+
+/** A runtime whose activations settle only when the test resolves them. */
+function batchRuntime() {
+	const attempts = [];
+	const pending = new Map();
+	return {
+		attempts,
+		pending,
+		async startActivation(request) {
+			attempts.push(request);
+			if (request.name === "start-fails") throw new Error("capacity exhausted");
+			let resolve;
+			let reject;
+			const result = new Promise((res, rej) => { resolve = res; reject = rej; });
+			const name = request.name ?? `agent-${attempts.length}`;
+			pending.set(name, { resolve, reject });
+			return { name, result, childId: request.childId ?? `child-${attempts.length}`, dispose: async () => {} };
+		},
+		getProvider: () => ({ continuable: true, capabilities: { agentOptions: true } }),
+	};
+}
+
+/** A live parent Agent with recorded follow-up and steering calls. */
+function liveParent(id = "parent-1", status = "idle") {
+	const calls = { followup: [], steer: [] };
+	const parent = {
+		id,
+		status,
+		setStatus(next) { parent.status = next; },
+		followup(message) { calls.followup.push(message); },
+		steer(message) { calls.steer.push(message); },
+	};
+	return { parent, calls };
+}
+
+/** Mount the live wrapper with an agents registry and captured activation results. */
+function mountBatch(runtime, path) {
+	const agents = new Map();
+	const warnings = [];
+	let disposeWrapper;
+	const ctx = {
+		inject(services, callback) {
+			if (services.includes("systemPrompt")) return callback({ systemPrompt: { section: () => () => {} }, effect: (fn) => fn() });
+			if (services.includes("tools")) return callback({ tools: { guard: () => () => {} }, effect: (fn) => fn() });
+			return callback({
+				subagents: runtime,
+				effect(fn) { disposeWrapper = fn(); return fn(); },
+			});
+		},
+		get(name) {
+			if (name === "agents") return { get: (id) => agents.get(id) };
+			return undefined;
+		},
+		on() { return () => {}; },
+		effect(fn) { return fn(); },
+		logger: { warn: (message) => warnings.push(message) },
+	};
+	applySubagentDefaults(ctx, { settingsPath: path });
+	return { agents, warnings, dispose: () => disposeWrapper?.() };
+}
+
+async function resolveActivation(runtime, name, result) {
+	runtime.pending.get(name).resolve(result);
+	await new Promise((resolve) => setImmediate(resolve));
+}
+
+async function rejectActivation(runtime, name, error) {
+	runtime.pending.get(name).reject(error);
+	await new Promise((resolve) => setImmediate(resolve));
+}
+
+function noticeText(message) {
+	return message.content.filter((block) => block.type === "text").map((block) => block.text).join("\n");
+}
+
+function completed(text) {
+	return { output: text === "" ? [] : [{ type: "text", text }], stopReason: "completed" };
+}
+
+test("four of five settled children flush together at 80% and the fifth reports directly later", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [] });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	for (let index = 1; index <= 5; index += 1) {
+		await runtime.startActivation(spec({ name: `child-${index}`, parent, prompt: [{ type: "text", text: `Task ${index}` }] }));
+	}
+	assert.ok(runtime.attempts.every((request) => request.delivery === "caller"), "the runtime is told caller delivery so it suppresses per-child parent notices");
+	for (let index = 1; index <= 3; index += 1) {
+		await resolveActivation(runtime, `child-${index}`, completed(`Result ${index}`));
+		assert.equal(calls.followup.length + calls.steer.length, 0, `child-${index} stays held below the share`);
+	}
+	await resolveActivation(runtime, "child-4", completed("Result 4"));
+	assert.equal(calls.followup.length, 1, "the fourth settlement reaches the 80% share");
+	assert.equal(calls.steer.length, 0);
+	const combined = noticeText(calls.followup[0]);
+	for (const index of [1, 2, 3, 4]) {
+		assert.ok(combined.indexOf(`child-${index}`) < combined.indexOf(`Result ${index}`), `child-${index} and its result are included`);
+	}
+	assert.ok(combined.indexOf("child-1") < combined.indexOf("child-4"), "the combined notice preserves start order");
+	assert.equal(combined.includes("child-5"), false, "the still-running child is not part of this report");
+	await resolveActivation(runtime, "child-5", completed("Result 5"));
+	assert.equal(calls.followup.length, 2, "the leftover child reports when it settles");
+	const direct = noticeText(calls.followup[1]);
+	assert.ok(direct.includes("child-5") && direct.includes("Result 5"));
+	assert.equal(direct.includes("child-4"), false, "the direct report contains only the leftover child");
+	mounted.dispose();
+});
+
+test("a lone child and a 100% group use the same threshold and notice path", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [], subagentReportRatio: 100 });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	await runtime.startActivation(spec({ name: "alone", parent }));
+	await resolveActivation(runtime, "alone", completed("Solo result"));
+	assert.equal(calls.followup.length, 1);
+	assert.match(noticeText(calls.followup[0]), /alone[\s\S]*Solo result/u);
+	for (const name of ["first", "second"]) await runtime.startActivation(spec({ name, parent }));
+	await resolveActivation(runtime, "first", completed("First result"));
+	assert.equal(calls.followup.length, 1, "100% holds the first of two children");
+	await resolveActivation(runtime, "second", completed("Second result"));
+	assert.equal(calls.followup.length, 2);
+	const combined = noticeText(calls.followup[1]);
+	assert.ok(combined.includes("first") && combined.includes("second"));
+	mounted.dispose();
+});
+
+test("a late joiner changes the started total while keeping the group ratio", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [], subagentReportRatio: 80 });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	for (const name of ["alpha", "bravo", "charlie", "delta", "echo"]) await runtime.startActivation(spec({ name, parent }));
+	for (const name of ["alpha", "bravo", "charlie"]) await resolveActivation(runtime, name, completed(`${name} result`));
+	assert.equal(calls.followup.length, 0);
+	await runtime.startActivation(spec({ name: "foxtrot", parent }));
+	await resolveActivation(runtime, "delta", completed("delta result"));
+	assert.equal(calls.followup.length, 0, "four of six is below 80% after the joiner increases the total");
+	await resolveActivation(runtime, "echo", completed("echo result"));
+	assert.equal(calls.followup.length, 1, "five of six reaches the share");
+	const text = noticeText(calls.followup[0]);
+	for (const name of ["alpha", "bravo", "charlie", "delta", "echo"]) assert.ok(text.includes(name), `${name} is in the flushed notice`);
+	assert.equal(text.includes("foxtrot"), false);
+	await resolveActivation(runtime, "foxtrot", completed("foxtrot result"));
+	assert.equal(calls.followup.length, 2);
+	assert.ok(noticeText(calls.followup[1]).includes("foxtrot result"));
+	mounted.dispose();
+});
+
+test("a collecting group keeps its snapshotted ratio while a new group uses the updated value", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [], subagentReportRatio: 80 });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	for (const name of ["alpha", "bravo"]) await runtime.startActivation(spec({ name, parent }));
+	await writeSettings(path, { subagents: [], subagentReportRatio: 50 });
+	await resolveActivation(runtime, "alpha", completed("alpha result"));
+	assert.equal(calls.followup.length, 0, "one of two does not meet the snapshotted 80%");
+	await resolveActivation(runtime, "bravo", completed("bravo result"));
+	assert.equal(calls.followup.length, 1);
+	for (const name of ["charlie", "delta"]) await runtime.startActivation(spec({ name, parent }));
+	await resolveActivation(runtime, "charlie", completed("charlie result"));
+	assert.equal(calls.followup.length, 2, "a fresh group reads the new 50% ratio");
+	assert.ok(noticeText(calls.followup[1]).includes("charlie result"));
+	assert.equal(noticeText(calls.followup[1]).includes("delta"), false);
+	await resolveActivation(runtime, "delta", completed("delta result"));
+	assert.equal(calls.followup.length, 3);
+	assert.ok(noticeText(calls.followup[2]).includes("delta result"));
+	mounted.dispose();
+});
+
+test("one notice builder reports mixed statuses, closing text, structured output, and missing text in start order", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [] });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	for (const name of ["reviewer", "debugger", "silent"]) await runtime.startActivation(spec({ name, parent }));
+	await resolveActivation(runtime, "reviewer", {
+		output: [{ type: "text", text: "Review complete." }],
+		stopReason: "completed",
+		structured: { findings: 2, ok: true },
+	});
+	assert.equal(calls.followup.length, 0);
+	await resolveActivation(runtime, "debugger", {
+		output: [{ type: "text", text: "Partial test output." }],
+		stopReason: "error",
+		diagnostic: "Network failed while fetching fixtures.",
+	});
+	assert.equal(calls.followup.length, 0);
+	await resolveActivation(runtime, "silent", { output: [], stopReason: "aborted" });
+	assert.equal(calls.followup.length, 1);
+	const message = calls.followup[0];
+	assert.equal(message.source.kind, "hiss-subagent-batch");
+	assert.equal(message.source.form, "notice");
+	const text = noticeText(message);
+	const reviewerAt = text.indexOf("Background subagent reviewer finished.");
+	const debuggerAt = text.indexOf("Background subagent debugger failed before it finished.");
+	const silentAt = text.indexOf("Background subagent silent was stopped before it finished.");
+	assert.ok(reviewerAt >= 0 && debuggerAt > reviewerAt && silentAt > debuggerAt, "each named child appears in start order with its status");
+	assert.ok(text.includes("Review complete."));
+	assert.ok(text.includes("Structured result: {\"findings\":2,\"ok\":true}"));
+	assert.ok(text.includes("Partial test output."));
+	assert.ok(text.includes("Network failed while fetching fixtures."));
+	assert.ok(text.includes("It left no closing text."));
+	mounted.dispose();
+});
+
+test("a rejected activation result is reported beside a successful sibling", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [], subagentReportRatio: 100 });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	for (const name of ["good", "broken"]) await runtime.startActivation(spec({ name, parent }));
+	await resolveActivation(runtime, "good", completed("Good result"));
+	assert.equal(calls.followup.length, 0);
+	await rejectActivation(runtime, "broken", new Error("teardown exploded"));
+	assert.equal(calls.followup.length, 1);
+	const text = noticeText(calls.followup[0]);
+	assert.ok(text.includes("good") && text.includes("Good result"));
+	assert.match(text, /Background subagent broken failed: teardown exploded\./u);
+	mounted.dispose();
+});
+
+test("delivery wakes an idle parent by follow-up and steers an active parent once per report", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [] });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent("parent-1", "running");
+	mounted.agents.set(parent.id, parent);
+	for (const name of ["first", "second"]) await runtime.startActivation(spec({ name, parent }));
+	await resolveActivation(runtime, "first", completed("First result"));
+	assert.equal(calls.steer.length, 0);
+	await resolveActivation(runtime, "second", completed("Second result"));
+	assert.equal(calls.steer.length, 1, "an active parent is steered once with the combined batch");
+	assert.equal(calls.followup.length, 0);
+	const activeText = noticeText(calls.steer[0]);
+	assert.ok(activeText.includes("First result") && activeText.includes("Second result"));
+	parent.setStatus("idle");
+	await runtime.startActivation(spec({ name: "third", parent }));
+	await resolveActivation(runtime, "third", completed("Third result"));
+	assert.equal(calls.followup.length, 1, "an idle parent is woken once");
+	assert.ok(noticeText(calls.followup[0]).includes("Third result"));
+	assert.equal(calls.steer.length, 1);
+	mounted.dispose();
+});
+
+test("a disposed or replaced parent receives no completion notice", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [] });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const gone = liveParent("gone-parent");
+	mounted.agents.set(gone.parent.id, gone.parent);
+	for (const name of ["gone-a", "gone-b"]) await runtime.startActivation(spec({ name, parent: gone.parent }));
+	await resolveActivation(runtime, "gone-a", completed("A result"));
+	mounted.agents.delete(gone.parent.id);
+	await resolveActivation(runtime, "gone-b", completed("B result"));
+	assert.equal(gone.calls.followup.length + gone.calls.steer.length, 0, "a disposed parent is not woken");
+	const original = liveParent("shared-parent");
+	const replacement = liveParent("shared-parent");
+	mounted.agents.set(original.parent.id, original.parent);
+	for (const name of ["old-a", "old-b"]) await runtime.startActivation(spec({ name, parent: original.parent }));
+	await resolveActivation(runtime, "old-a", completed("Old A result"));
+	mounted.agents.set(replacement.parent.id, replacement.parent);
+	await resolveActivation(runtime, "old-b", completed("Old B result"));
+	assert.equal(original.calls.followup.length + original.calls.steer.length, 0, "the old parent identity receives nothing");
+	assert.equal(replacement.calls.followup.length + replacement.calls.steer.length, 0, "a replacement Agent with the same id receives nothing");
+	mounted.dispose();
+});
+
+test("failed starts are not buffered and caller-delivered requests pass through unchanged", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [] });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	await assert.rejects(() => runtime.startActivation(spec({ name: "start-fails", parent })), /capacity exhausted/u);
+	assert.equal(calls.followup.length + calls.steer.length, 0);
+	await runtime.startActivation(spec({ name: "good", parent }));
+	await resolveActivation(runtime, "good", completed("Good result"));
+	assert.equal(calls.followup.length, 1);
+	assert.equal(noticeText(calls.followup[0]).includes("start-fails"), false, "the failed attempt is not part of the report");
+	const callerRequest = spec({ name: "caller-owned", parent, delivery: "caller" });
+	await runtime.startActivation(callerRequest);
+	assert.equal(runtime.attempts.at(-1), callerRequest, "caller delivery reaches the runtime as the same request");
+	await resolveActivation(runtime, "caller-owned", completed("Caller result"));
+	assert.equal(calls.followup.length, 1, "the plugin sends no notice for caller-delivered work");
+	assert.equal(calls.steer.length, 0);
+	mounted.dispose();
+});
+
+test("unload restores native startup while an intercepted group still reports once", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [] });
+	const runtime = batchRuntime();
+	const original = runtime.startActivation;
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	for (const name of ["pending-a", "pending-b"]) await runtime.startActivation(spec({ name, parent }));
+	await resolveActivation(runtime, "pending-a", completed("Pending A result"));
+	assert.equal(calls.followup.length, 0);
+	mounted.dispose();
+	assert.equal(runtime.startActivation, original, "the original method is restored");
+	await runtime.startActivation(spec({ name: "native-child", parent }));
+	assert.equal(runtime.attempts.at(-1).delivery, "parent", "new starts after unload use native delivery");
+	await resolveActivation(runtime, "pending-b", completed("Pending B result"));
+	assert.equal(calls.followup.length, 1, "the intercepted group still reports once after unload");
+	const text = noticeText(calls.followup[0]);
+	assert.ok(text.includes("Pending A result") && text.includes("Pending B result"));
+	assert.equal(text.includes("native-child"), false);
+	await resolveActivation(runtime, "native-child", completed("Native result"));
+	assert.equal(calls.followup.length, 1, "the native child is no longer owned by the plugin batcher");
+});
+
+test("a configured profile still applies its prompt and model when its activation is batched", async () => {
+	const path = join(workspace(), "settings.json");
+	await writeSettings(path, { subagents: [{ ...reviewer, tools: "all" }] });
+	const runtime = batchRuntime();
+	const mounted = mountBatch(runtime, path);
+	const { parent, calls } = liveParent();
+	mounted.agents.set(parent.id, parent);
+	const started = await runtime.startActivation(spec({ name: "reviewer", parent, prompt: [{ type: "text", text: "Do the task." }] }));
+	assert.equal(started.name, "reviewer");
+	assert.equal(runtime.attempts[0].delivery, "caller");
+	assert.deepEqual(runtime.attempts[0].prompt, [{ type: "text", text: "Be rigorous." }, { type: "text", text: "Do the task." }]);
+	assert.equal(runtime.attempts[0].agentOptions.provider, "p");
+	assert.equal(runtime.attempts[0].agentOptions.model, "m");
+	await resolveActivation(runtime, "reviewer", completed("Review complete."));
+	assert.equal(calls.followup.length, 1);
+	assert.match(noticeText(calls.followup[0]), /reviewer[\s\S]*Review complete\./u);
+	mounted.dispose();
+});

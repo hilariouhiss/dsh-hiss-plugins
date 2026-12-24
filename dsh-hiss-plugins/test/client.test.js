@@ -624,6 +624,87 @@ test("the initialization selector uses the paired Chinese labels", async () => {
 	assert.equal(text.includes("不初始化"), false);
 });
 
+test("the Subagents section shows the default combined report ratio and saves a valid change", async () => {
+	const saved = [];
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [] }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			return { initMode: "smart", subagents: [], subagentReportRatio: value };
+		},
+	});
+	let tree = await pump.settle();
+	assert.equal(profileField(tree, "Combined report ratio").props.value, "80");
+	profileField(tree, "Combined report ratio").props.onChange({ currentTarget: { value: "65" } });
+	tree = await pump.settle();
+	profileField(tree, "Combined report ratio").props.onBlur();
+	tree = await pump.settle();
+	assert.deepEqual(saved, [["subagentReportRatio", 65]]);
+	assert.equal(profileField(tree, "Combined report ratio").props.value, "65");
+	assert.equal(profileField(tree, "Combined report ratio").props.disabled, false);
+});
+
+test("the combined report ratio loads its saved value and rejects invalid drafts", async () => {
+	const saved = [];
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [], subagentReportRatio: 72 }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			return { initMode: "smart", subagents: [], subagentReportRatio: value };
+		},
+	});
+	let tree = await pump.settle();
+	assert.equal(profileField(tree, "Combined report ratio").props.value, "72");
+	for (const invalid of ["0", "101", "80.5"]) {
+		profileField(tree, "Combined report ratio").props.onChange({ currentTarget: { value: invalid } });
+		tree = await pump.settle();
+		profileField(tree, "Combined report ratio").props.onBlur();
+		tree = await pump.settle();
+		assert.equal(saved.length, 0, `${invalid} is not written`);
+		assert.ok(textOf(tree).includes("Enter a whole number from 1 to 100."));
+		assert.equal(profileField(tree, "Combined report ratio").props.value, invalid, "the invalid draft stays for correction");
+	}
+});
+
+test("the combined report ratio disables while saving and reports a failed save", async () => {
+	const gate = deferred();
+	const { calls } = applyBundle();
+	let submitted;
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [] }),
+		save: (key, value) => {
+			submitted = [key, value];
+			return gate.promise;
+		},
+	});
+	let tree = await pump.settle();
+	profileField(tree, "Combined report ratio").props.onChange({ currentTarget: { value: "65" } });
+	tree = await pump.settle();
+	profileField(tree, "Combined report ratio").props.onBlur();
+	tree = await pump.settle();
+	assert.deepEqual(submitted, ["subagentReportRatio", 65]);
+	assert.equal(profileField(tree, "Combined report ratio").props.disabled, true);
+	gate.resolve({ initMode: "smart", subagents: [], subagentReportRatio: 65 });
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Combined report ratio").props.disabled, false);
+	assert.equal(profileField(tree, "Combined report ratio").props.value, "65");
+	{
+		const failed = mountSettings(calls, {
+			load: async () => ({ initMode: "smart", subagents: [] }),
+			save: async () => { throw new Error("disk full"); },
+		});
+		tree = await failed.settle();
+		profileField(tree, "Combined report ratio").props.onChange({ currentTarget: { value: "65" } });
+		tree = await failed.settle();
+		profileField(tree, "Combined report ratio").props.onBlur();
+		tree = await failed.settle();
+		assert.ok(textOf(tree).includes("Saving the combined report ratio failed: disk full"));
+		assert.equal(profileField(tree, "Combined report ratio").props.value, "65", "the failed draft stays for correction");
+	}
+});
+
 test("the settings page persists the mode and both rules", async () => {
 	const { calls } = applyBundle();
 	const savedSettings = [];
@@ -992,7 +1073,12 @@ function buttonOf(tree, label) {
 	return flatten(tree).find((node) => node.type === "button" && node.props["aria-label"] === label);
 }
 
-test("the settings page renders each configured Subagent with its model, description and prompt", async () => {
+/** The disclosure button for one numbered Subagent row. */
+function profileToggle(tree, index) {
+	return flatten(tree).filter((node) => node.type === "button" && typeof node.props["aria-expanded"] === "boolean")[index];
+}
+
+test("the settings page starts Subagent profiles collapsed and expands them with their fields", async () => {
 	const profiles = [
 		{ name: "reviewer", model: { provider: "p", model: "m" }, tools: "read-only", description: "Review code.", prompt: "Be rigorous." },
 		{ name: "tester", model: { provider: "old", model: "gone" }, tools: "read-write-web", description: "Run tests.", prompt: "" },
@@ -1005,10 +1091,22 @@ test("the settings page renders each configured Subagent with its model, descrip
 			catalogError: "partial",
 		}),
 	});
-	const tree = await pump.settle();
+	let tree = await pump.settle();
+	for (const copy of ["Subagents", "reviewer", "tester", "Models are unavailable: partial"]) {
+		assert.ok(textOf(tree).includes(copy), `the collapsed page shows ${copy}`);
+	}
+	assert.equal(profileField(tree, "Name 1"), undefined, "the first editor starts collapsed");
+	assert.equal(profileField(tree, "Name 2"), undefined, "the second editor starts collapsed");
+	assert.equal(profileToggle(tree, 0).props["aria-expanded"], false);
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
+	profileToggle(tree, 1).props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileToggle(tree, 0).props["aria-expanded"], true);
+	assert.equal(profileToggle(tree, 1).props["aria-expanded"], true);
 	const text = textOf(tree);
-	for (const copy of ["Subagents", "Subagent 1", "Subagent 2", "Tell the model what this Subagent is for.", "Prepended to the task sent to this Subagent; optional.", "Models are unavailable: partial"]) {
-		assert.ok(text.includes(copy), `the page shows ${copy}`);
+	for (const copy of ["Subagent 1", "Subagent 2", "Tell the model what this Subagent is for.", "Prepended to the task sent to this Subagent; optional."]) {
+		assert.ok(text.includes(copy), `the expanded page shows ${copy}`);
 	}
 	assert.equal(profileField(tree, "Name 1").props.value, "reviewer");
 	assert.equal(profileField(tree, "Model 1").props.value, "p\u0000m");
@@ -1031,6 +1129,51 @@ test("the settings page renders each configured Subagent with its model, descrip
 	assert.ok(buttonOf(tree, "Save Subagents"));
 });
 
+test("collapsing a Subagent keeps its unsaved draft in the summary", async () => {
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [
+			{ name: "reviewer", model: null, description: "Review code.", prompt: "" },
+			{ name: "tester", model: null, description: "Run tests.", prompt: "" },
+		] }),
+	});
+	let tree = await pump.settle();
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
+	profileField(tree, "Name 1").props.onChange({ currentTarget: { value: "helper" } });
+	tree = await pump.settle();
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 1"), undefined, "the collapsed editor leaves the tree");
+	assert.ok(textOf(tree).includes("helper"), "the summary reflects the unsaved name");
+	assert.ok(textOf(tree).includes("tester"), "the other summary remains visible");
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 1").props.value, "helper", "reopening keeps the draft");
+});
+
+test("removing an expanded Subagent keeps the remaining editor aligned", async () => {
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [
+			{ name: "reviewer", model: null, description: "Review code.", prompt: "" },
+			{ name: "tester", model: null, description: "Run tests.", prompt: "" },
+		] }),
+	});
+	let tree = await pump.settle();
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
+	profileToggle(tree, 1).props.onClick();
+	tree = await pump.settle();
+	profileField(tree, "Name 2").props.onChange({ currentTarget: { value: "runner" } });
+	tree = await pump.settle();
+	buttonOf(tree, "Remove Subagent reviewer").props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileToggle(tree, 0).props["aria-expanded"], true, "the remaining entry stays open");
+	assert.equal(profileField(tree, "Name 1").props.value, "runner", "its draft moves with the row");
+	assert.equal(profileToggle(tree, 1), undefined);
+});
+
 test("the settings page adds, edits, removes and saves multiple Subagent profiles", async () => {
 	const saved = [];
 	const { calls } = applyBundle();
@@ -1049,6 +1192,7 @@ test("the settings page adds, edits, removes and saves multiple Subagent profile
 	assert.equal(profileField(tree, "Name 1"), undefined);
 	buttonOf(tree, "Add Subagent").props.onClick();
 	tree = await pump.settle();
+	assert.equal(profileToggle(tree, 0).props["aria-expanded"], true, "a new entry opens for editing");
 	profileField(tree, "Name 1").props.onChange({ currentTarget: { value: " reviewer " } });
 	profileField(tree, "Model 1").props.onChange({ currentTarget: { value: "p\u0000n" } });
 	profileField(tree, "Tool access 1").props.onChange({ currentTarget: { value: "read-only" } });
@@ -1057,6 +1201,7 @@ test("the settings page adds, edits, removes and saves multiple Subagent profile
 	tree = await pump.settle();
 	buttonOf(tree, "Add Subagent").props.onClick();
 	tree = await pump.settle();
+	assert.equal(profileToggle(tree, 1).props["aria-expanded"], true, "the next new entry also opens");
 	profileField(tree, "Name 2").props.onChange({ currentTarget: { value: "tester" } });
 	profileField(tree, "Description 2").props.onChange({ currentTarget: { value: "Run tests." } });
 	tree = await pump.settle();
@@ -1122,6 +1267,42 @@ test("invalid, duplicate, and descriptionless Subagent profiles are blocked befo
 	assert.ok(textOf(tree).includes("Subagent names must be unique: reviewer"));
 });
 
+test("saving invalid collapsed Subagents opens the first offending editor", async () => {
+	const saved = [];
+	const { calls } = applyBundle();
+	const pump = mountSettings(calls, {
+		load: async () => ({ initMode: "smart", subagents: [
+			{ name: "reviewer", model: null, description: "Review code.", prompt: "" },
+			{ name: "Bad Name", model: null, description: "Broken.", prompt: "" },
+			{ name: "tester", model: null, description: "Run tests.", prompt: "" },
+		] }),
+		save: async (key, value) => {
+			saved.push([key, value]);
+			return { initMode: "smart", subagents: value };
+		},
+	});
+	let tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 2"), undefined);
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.equal(saved.length, 0);
+	assert.ok(textOf(tree).includes("Invalid Subagent name"));
+	assert.equal(profileToggle(tree, 0).props["aria-expanded"], false);
+	assert.equal(profileToggle(tree, 1).props["aria-expanded"], true, "the invalid entry opens");
+	assert.equal(profileToggle(tree, 2).props["aria-expanded"], false);
+	assert.equal(profileField(tree, "Name 2").props.value, "Bad Name");
+	profileField(tree, "Name 2").props.onChange({ currentTarget: { value: "reviewer" } });
+	tree = await pump.settle();
+	profileToggle(tree, 1).props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 2"), undefined);
+	buttonOf(tree, "Save Subagents").props.onClick();
+	tree = await pump.settle();
+	assert.ok(textOf(tree).includes("Subagent names must be unique: reviewer"));
+	assert.equal(profileToggle(tree, 1).props["aria-expanded"], true, "the duplicate reopens");
+	assert.equal(profileField(tree, "Name 2").props.value, "reviewer");
+});
+
 test("a failed Subagent save keeps the drafts and reports the failure", async () => {
 	const { calls } = applyBundle();
 	const pump = mountSettings(calls, {
@@ -1129,20 +1310,32 @@ test("a failed Subagent save keeps the drafts and reports the failure", async ()
 		save: async () => { throw new Error("disk full"); },
 	});
 	let tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 1"), undefined);
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
 	profileField(tree, "Name 1").props.onChange({ currentTarget: { value: "helper" } });
 	tree = await pump.settle();
 	buttonOf(tree, "Save Subagents").props.onClick();
 	tree = await pump.settle();
 	assert.ok(textOf(tree).includes("Saving Subagents failed: disk full"));
 	assert.equal(profileField(tree, "Name 1").props.value, "helper");
+	assert.equal(profileToggle(tree, 0).props["aria-expanded"], true, "the editor stays open for correction");
 });
 
-test("the Subagent profile controls render their Chinese labels", async () => {
+test("the Subagent profile controls start collapsed and show Chinese labels when expanded", async () => {
 	const { calls } = applyBundle({ language: "zh" });
 	const pump = mountSettings(calls, {
 		load: async () => ({ initMode: "smart", subagents: [{ name: "reviewer", model: null, description: "审查代码。", prompt: "严谨。" }] }),
 	});
-	const tree = await pump.settle();
+	let tree = await pump.settle();
+	for (const copy of ["子智能体", "合并汇报比例", "reviewer", "添加子智能体", "保存子智能体"]) {
+		assert.ok(textOf(tree).includes(copy), `the collapsed page shows ${copy}`);
+	}
+	assert.equal(profileField(tree, "合并汇报比例").props.value, "80");
+	assert.equal(profileField(tree, "名称 1"), undefined);
+	assert.equal(profileToggle(tree, 0).props["aria-expanded"], false);
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
 	const text = textOf(tree);
 	for (const copy of ["子智能体", "子智能体 1", "名称", "模型", "工具可用性", "调用描述", "提示词", "添加子智能体", "保存子智能体", "删除", "告诉模型这个子智能体适合处理什么。"]) {
 		assert.ok(text.includes(copy), `the page shows ${copy}`);
@@ -1181,6 +1374,7 @@ test("Add common Subagents appends only missing templates and keeps custom profi
 	const templates = [
 		{ name: "code-reviewer", model: null, tools: "read-only", description: "Review.", prompt: "Be rigorous." },
 		{ name: "explorer", model: null, tools: "read-only", description: "Explore.", prompt: "Map the code." },
+		{ name: "doc-writer", model: null, tools: "read-write", description: "Write docs.", prompt: "Document the change." },
 	];
 	const { calls } = applyBundle();
 	const pump = mountSettings(calls, {
@@ -1188,17 +1382,27 @@ test("Add common Subagents appends only missing templates and keeps custom profi
 		getSubagentTemplates: () => templates,
 	});
 	let tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 1"), undefined, "the existing profile starts collapsed");
 	buttonOf(tree, "Add common Subagents").props.onClick();
 	tree = await pump.settle();
-	assert.equal(profileField(tree, "Name 1").props.value, "code-reviewer");
-	assert.equal(profileField(tree, "Description 1").props.value, "Custom.", "the existing profile is not overwritten");
+	assert.equal(profileField(tree, "Name 1"), undefined, "the existing profile stays collapsed");
+	assert.equal(profileToggle(tree, 1).props["aria-expanded"], true);
+	assert.equal(profileToggle(tree, 2).props["aria-expanded"], true);
 	assert.equal(profileField(tree, "Name 2").props.value, "explorer");
 	assert.equal(profileField(tree, "Description 2").props.value, "Explore.");
 	assert.equal(profileField(tree, "Prompt 2").props.value, "Map the code.");
 	assert.equal(profileField(tree, "Model 2").props.value, "");
 	assert.equal(profileField(tree, "Tool access 2").props.value, "read-only");
+	assert.equal(profileField(tree, "Name 3").props.value, "doc-writer");
+	assert.equal(profileField(tree, "Description 3").props.value, "Write docs.");
+	assert.equal(profileField(tree, "Tool access 3").props.value, "read-write");
 	assert.ok(textOf(tree).includes("Common Subagents added."));
+	profileToggle(tree, 0).props.onClick();
+	tree = await pump.settle();
+	assert.equal(profileField(tree, "Name 1").props.value, "code-reviewer");
+	assert.equal(profileField(tree, "Description 1").props.value, "Custom.", "the existing profile is not overwritten");
+	assert.equal(profileField(tree, "Prompt 1").props.value, "Mine.");
 	buttonOf(tree, "Add common Subagents").props.onClick();
 	tree = await pump.settle();
-	assert.equal(profileField(tree, "Name 3"), undefined, "a second click does not duplicate templates");
+	assert.equal(profileField(tree, "Name 4"), undefined, "a second click does not duplicate templates");
 });

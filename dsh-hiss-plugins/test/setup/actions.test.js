@@ -106,3 +106,21 @@ test("a failed write is answered, never thrown", async () => {
 	assert.equal(answer.error.code, "write-failed");
 	assert.match(answer.error.message, /disk full/u);
 });
+
+test("Subagent report ratio writes accept only whole percentages from 1 through 100", async () => {
+	for (const value of [1, 80, 100]) {
+		const store = makeStore({ initMode: "smart", subagents: [] });
+		const answer = await dispatch({ action: "set", key: "subagentReportRatio", value }, store.deps);
+		assert.deepEqual(answer, { ok: true, value: { initMode: "smart", subagentReportRatio: value, subagents: [] } });
+		assert.deepEqual(store.calls.writes, [{ initMode: "smart", subagentReportRatio: value, subagents: [] }]);
+	}
+	const original = { initMode: "smart", subagents: [profile], subagentReportRatio: 65 };
+	const store = makeStore(original);
+	for (const value of [0, 101, 80.5, "80", null, undefined, Number.NaN]) {
+		const wrong = await dispatch({ action: "set", key: "subagentReportRatio", value }, store.deps);
+		assert.equal(wrong.ok, false, `${JSON.stringify(value)} is refused`);
+		assert.equal(wrong.error.code, "invalid-value");
+	}
+	assert.equal(store.calls.writes.length, 0, "refusals never write");
+	assert.deepEqual(store.current, original);
+});

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { normalizeSubagents, readSettingsSync, settingsPath } from "../setup/settings.js";
+import { createUserMessage } from "@deepseek-ai/dsh-llm";
+import { DEFAULT_SUBAGENT_REPORT_RATIO, normalizeSubagents, readSettingsSync, reportRatioOf, settingsPath } from "../setup/settings.js";
 
 /**
  * Plugin-owned specialist Subagents. Configured profiles are advertised to the
@@ -82,6 +83,48 @@ function isDuplicateName(error) {
 	return typeof error === "object" && error !== null && error.code === "DUPLICATE_AGENT_NAME";
 }
 
+/** Readable text for a thrown value. */
+function messageOf(error) {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/** Opening line for one settled activation. */
+function settlementLine(name, stopReason) {
+	const subject = `Background subagent ${name}`;
+	switch (stopReason) {
+		case "completed": return `${subject} finished.`;
+		case "aborted": return `${subject} was stopped before it finished.`;
+		case "max-tokens": return `${subject} ran out of room before it finished.`;
+		case "refusal": return `${subject} declined the task.`;
+		case "error": return `${subject} failed before it finished.`;
+		default: return `${subject} ended abnormally (${String(stopReason)}) before it finished.`;
+	}
+}
+
+/** Render one settled child, including its failure or closing content. */
+function settlementSection(entry) {
+	if (!entry.ok) return `Background subagent ${entry.name} failed: ${messageOf(entry.error)}.`;
+	const result = entry.result ?? {};
+	const lines = [settlementLine(entry.name, result.stopReason ?? "error")];
+	const output = Array.isArray(result.output) ? result.output : [];
+	const text = output.filter((block) => block?.type === "text" && typeof block.text === "string" && block.text.length > 0).map((block) => block.text);
+	if (text.length === 0) lines.push("It left no closing text.");
+	else lines.push("Its closing message:", ...text);
+	if (result.structured !== undefined) lines.push(`Structured result: ${JSON.stringify(result.structured)}`);
+	if (typeof result.diagnostic === "string" && result.diagnostic !== "") lines.push(result.diagnostic);
+	return lines.join("\n");
+}
+
+/** Build the one model-visible notice used for combined and direct reports. */
+function settlementNotice(entries) {
+	const text = entries.map(settlementSection).join("\n\n");
+	const summary = entries.length === 1 ? `Background subagent ${entries[0].name} settled` : `${entries.length} background subagents settled`;
+	return createUserMessage({
+		content: [{ type: "text", text }],
+		source: { kind: "hiss-subagent-batch", form: "notice", summary },
+	});
+}
+
 /**
  * Build the model-facing catalog of configured Subagent names and descriptions.
  * @param {unknown} settings - the normalized settings document.
@@ -104,19 +147,21 @@ export function subagentCatalogText(settings) {
  * @param {object} spec - the original activation request.
  * @param {string} path - the plugin settings document.
  * @param {object} [hooks] - restriction tracking supplied by the carrier wrapper.
+ * @param {string} [delivery] - delivery policy override for intercepted parent notices.
  * @returns {Promise<object>} the runtime's activation.
  */
-export async function startWithDefaults(runtime, original, spec, path, hooks = {}) {
+export async function startWithDefaults(runtime, original, spec, path, hooks = {}, delivery = spec?.delivery) {
 	const settings = readSettingsSync(path);
 	const profile = settings.subagents.find((candidate) => candidate.name === spec?.name);
-	if (profile === undefined) return original.call(runtime, spec);
+	const routed = delivery === spec.delivery ? spec : { ...spec, delivery };
+	if (profile === undefined) return original.call(runtime, routed);
 	let provider;
 	try {
 		provider = runtime.getProvider?.(spec.provider);
 	} catch {
 		provider = undefined;
 	}
-	let next = spec;
+	let next = routed;
 	if (profile.prompt !== "" && Array.isArray(spec.prompt)) {
 		next = { ...next, prompt: [{ type: "text", text: profile.prompt }, ...spec.prompt] };
 	}
@@ -198,6 +243,65 @@ export function applySubagentDefaults(ctx, options = {}) {
 	applySubagentCatalogPrompt(ctx, path);
 	const pending = new Map();
 	const active = new Map();
+	const reportGroups = new Map();
+
+	const liveAgents = () => {
+		try {
+			return typeof ctx.get === "function" ? ctx.get("agents") : ctx.agents;
+		} catch {
+			return undefined;
+		}
+	};
+	const deliverNotice = (parent, entries) => {
+		try {
+			if (entries.length === 0 || liveAgents()?.get?.(parent.id) !== parent) return;
+			const message = settlementNotice(entries);
+			if (parent.status === "idle") parent.followup(message);
+			else parent.steer(message);
+		} catch (error) {
+			ctx.logger?.warn?.(`dsh-hiss-plugins: could not deliver Subagent completion notice: ${messageOf(error)}`);
+		}
+	};
+	const trackActivation = (parent, started, ratio) => {
+		let group = reportGroups.get(parent);
+		if (group === undefined) {
+			group = { ratio, entries: [] };
+			reportGroups.set(parent, group);
+		}
+		const entry = { name: started.name, state: "running", direct: false, group };
+		group.entries.push(entry);
+		const finish = (section) => {
+			entry.state = "settled";
+			if (entry.direct) {
+				deliverNotice(parent, [section]);
+				return;
+			}
+			const current = entry.group;
+			if (current.abandoned || reportGroups.get(parent) !== current) return;
+			const settled = current.entries.filter((member) => member.state === "settled").map((member) => member.section);
+			if (settled.length === 0 || settled.length * 100 < current.ratio * current.entries.length) return;
+			reportGroups.delete(parent);
+			for (const member of current.entries) {
+				if (member.state === "running") {
+					member.direct = true;
+					member.group = undefined;
+				}
+			}
+			deliverNotice(parent, settled);
+		};
+		Promise.resolve(started.result).then(
+			(result) => {
+				const section = { ok: true, name: entry.name, result };
+				entry.section = section;
+				finish(section);
+			},
+			(error) => {
+				const section = { ok: false, name: entry.name, error };
+				entry.section = section;
+				finish(section);
+			},
+		);
+	};
 	const applyRestriction = (agent, entry) => {
 		if (agent === undefined || active.has(agent)) return;
 		active.set(agent, entry);
@@ -234,6 +338,11 @@ export function applySubagentDefaults(ctx, options = {}) {
 			applyRestriction(agent, entry);
 		}, { global: true });
 		ctx.on("agent/disposed", ({ agent }) => {
+			const group = reportGroups.get(agent);
+			if (group !== undefined) {
+				group.abandoned = true;
+				reportGroups.delete(agent);
+			}
 			const entry = active.get(agent);
 			if (entry === undefined) return;
 			active.delete(agent);
@@ -289,7 +398,13 @@ export function applySubagentDefaults(ctx, options = {}) {
 		const original = runtime.startActivation;
 		const own = Object.getOwnPropertyDescriptor(runtime, "startActivation");
 		const wrapped = function startActivationWithDefaults(spec) {
-			return startWithDefaults(runtime, original, spec, path, hooks);
+			const parent = spec?.parent;
+			const intercept = spec?.delivery === "parent" && parent !== undefined;
+			const ratio = intercept ? reportRatioOf(readSettingsSync(path)) : DEFAULT_SUBAGENT_REPORT_RATIO;
+			return startWithDefaults(runtime, original, spec, path, hooks, intercept ? "caller" : undefined).then((started) => {
+				if (intercept) trackActivation(parent, started, ratio);
+				return started;
+			});
 		};
 		const restore = () => {
 			if (runtime.startActivation !== wrapped) return;

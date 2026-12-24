@@ -5,11 +5,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
 	SETTING_KEYS,
+	DEFAULT_SUBAGENT_REPORT_RATIO,
 	emptySettings,
 	isSubagentName,
 	normalizeSettings,
 	normalizeSubagents,
 	readSettings,
+	reportRatioOf,
 	settingsPath,
 	subagentsError,
 	withSetting,
@@ -30,8 +32,23 @@ const reviewer = { name: "reviewer", model: null, tools: "read-only", descriptio
 const tester = { name: "tester", model: { provider: "p", model: "m" }, tools: "read-write-web", description: "Run tests.", prompt: "" };
 
 test("initialization defaults to off with no configured Subagents", () => {
-	assert.deepEqual(SETTING_KEYS, ["initMode", "subagents"]);
+	assert.deepEqual(SETTING_KEYS, ["initMode", "subagentReportRatio", "subagents"]);
 	assert.deepEqual(emptySettings(), { initMode: "off", subagents: [] });
+});
+
+test("the Subagent report ratio defaults to 80 and accepts only whole percentages", () => {
+	assert.equal(DEFAULT_SUBAGENT_REPORT_RATIO, 80);
+	assert.equal(reportRatioOf(emptySettings()), 80);
+	for (const raw of [0, 101, 80.5, "80", null, true]) {
+		const normalized = normalizeSettings({ initMode: "smart", subagentReportRatio: raw });
+		assert.deepEqual(normalized, { initMode: "smart", subagents: [] }, `${JSON.stringify(raw)} is dropped`);
+		assert.equal(reportRatioOf(normalized), 80);
+	}
+	for (const value of [1, 50, 80, 100]) {
+		const normalized = normalizeSettings({ subagentReportRatio: value });
+		assert.equal(normalized.subagentReportRatio, value);
+		assert.equal(reportRatioOf(normalized), value);
+	}
 });
 
 test("normalization accepts only the three modes", () => {
@@ -108,6 +125,17 @@ test("withSetting copies and accepts valid modes and whole profile lists", () =>
 	assert.deepEqual(withSetting({ ...current, subagents: [reviewer] }, "subagents", []), current);
 });
 
+test("withSetting accepts valid report ratios and preserves existing ones", () => {
+	for (const value of [1, 37, 80, 100]) {
+		assert.equal(withSetting(emptySettings(), "subagentReportRatio", value).subagentReportRatio, value);
+	}
+	const current = { ...emptySettings(), initMode: "always", subagentReportRatio: 65 };
+	for (const value of [0, 101, 80.5, "80", null]) {
+		assert.deepEqual(withSetting(current, "subagentReportRatio", value), current, `${JSON.stringify(value)} leaves the saved ratio alone`);
+	}
+	assert.equal(withSetting(current, "subagents", []).subagentReportRatio, 65, "other writes preserve the saved ratio");
+});
+
 test("subagentsError rejects malformed lists, names, descriptions, and models", () => {
 	assert.equal(subagentsError([reviewer, tester]), undefined);
 	assert.equal(subagentsError([]), undefined);
@@ -173,4 +201,11 @@ test("a write round-trips only the known settings through normalization", async 
 	assert.deepEqual(await readSettings(path), { initMode: "smart", subagents: [reviewer, tester] });
 	await writeSettings(path, { autoInitOpenspec: true, autoInitCodegraph: true });
 	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { ...emptySettings(), initMode: "always" });
+});
+
+test("a valid report ratio round-trips through the settings document", async () => {
+	const path = join(workspace(), "ratio.json");
+	await writeSettings(path, { initMode: "smart", subagentReportRatio: 65, subagents: [reviewer] });
+	assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { initMode: "smart", subagentReportRatio: 65, subagents: [reviewer] });
+	assert.equal(reportRatioOf(await readSettings(path)), 65);
 });

@@ -255,6 +255,10 @@ window.__ModuleLoader__.load({
 			subagentProfilesSaving: "正在保存…",
 			subagentProfilesSaved: "已保存。",
 			subagentProfilesSaveFailed: "保存子智能体失败：{error}",
+			subagentReportRatioLabel: "合并汇报比例",
+			subagentReportRatioHint: "达到该比例后合并汇报已返回的子智能体；其余完成后直接汇报。",
+			subagentReportRatioInvalid: "请输入 1 到 100 的整数。",
+			subagentReportRatioSaveFailed: "保存合并汇报比例失败：{error}",
 			subagentProfileIndex: "子智能体 {index}",
 			subagentProfileName: "名称",
 			subagentProfileModel: "模型",
@@ -337,6 +341,10 @@ window.__ModuleLoader__.load({
 			subagentProfilesSaving: "Saving…",
 			subagentProfilesSaved: "Saved.",
 			subagentProfilesSaveFailed: "Saving Subagents failed: {error}",
+			subagentReportRatioLabel: "Combined report ratio",
+			subagentReportRatioHint: "Combine finished Subagents into one report once this share has returned; later completions report directly.",
+			subagentReportRatioInvalid: "Enter a whole number from 1 to 100.",
+			subagentReportRatioSaveFailed: "Saving the combined report ratio failed: {error}",
 			subagentProfileIndex: "Subagent {index}",
 			subagentProfileName: "Name",
 			subagentProfileModel: "Model",
@@ -403,18 +411,18 @@ window.__ModuleLoader__.load({
 		function validateSubagentDrafts(t, drafts) {
 			const seen = new Set();
 			const profiles = [];
-			for (const draft of drafts) {
+			for (const [index, draft] of drafts.entries()) {
 				const name = typeof draft.name === "string" ? draft.name.trim() : "";
 				if (!/^[a-z][a-z0-9-]{0,31}$/u.test(name) || name === "lead") {
-					return { error: t("subagentProfileNameInvalid") };
+					return { error: t("subagentProfileNameInvalid"), index };
 				}
 				if (seen.has(name)) {
-					return { error: t("subagentProfileNameDuplicate", { name }) };
+					return { error: t("subagentProfileNameDuplicate", { name }), index };
 				}
 				seen.add(name);
 				const description = typeof draft.description === "string" ? draft.description.trim().replace(/\s+/gu, " ") : "";
 				if (description === "") {
-					return { error: t("subagentProfileDescriptionRequired", { name }) };
+					return { error: t("subagentProfileDescriptionRequired", { name }), index };
 				}
 				const model = draft.model && typeof draft.model.provider === "string" && typeof draft.model.model === "string"
 					? { provider: draft.model.provider, model: draft.model.model }
@@ -683,12 +691,17 @@ window.__ModuleLoader__.load({
 			const [subagentCatalog, setSubagentCatalog] = React.useState({ groups: [] });
 			const [subagentBusy, setSubagentBusy] = React.useState(false);
 			const [subagentNotice, setSubagentNotice] = React.useState(null);
+			const [expandedSubagents, setExpandedSubagents] = React.useState([]);
+			const [ratioDraft, setRatioDraft] = React.useState("80");
+			const [ratioBusy, setRatioBusy] = React.useState(false);
+			const [ratioNotice, setRatioNotice] = React.useState(null);
 			React.useEffect(() => {
 				let current = true;
 				Promise.all([load(), loadGlobal(), loadWorkspaces(), loadSubagentModels()]).then(([settings, globalRules, workspaceAnswer, subagentModels]) => {
 					if (!current) return;
 					setPage({ kind: "ready", value: settings });
 					setSubagentDrafts(draftProfiles(settings.subagents));
+					setRatioDraft(String(settings.subagentReportRatio ?? 80));
 					setSubagentCatalog(subagentModels ?? { groups: [] });
 					setGlobal({ kind: "ready", value: globalRules });
 					setGlobalDraft(globalRules.content);
@@ -757,8 +770,13 @@ window.__ModuleLoader__.load({
 				setSubagentDrafts((old) => old.map((item, position) => position === index ? { ...item, [field]: value } : item));
 				setSubagentNotice(null);
 			};
+			const toggleSubagent = (index) => {
+				setExpandedSubagents((old) => old.includes(index) ? old.filter((position) => position !== index) : [...old, index]);
+			};
 			const addSubagent = () => {
+				const index = subagentDrafts.length;
 				setSubagentDrafts((old) => [...old, { name: "", model: null, tools: "all", description: "", prompt: "" }]);
+				setExpandedSubagents((old) => [...old, index]);
 				setSubagentNotice(null);
 			};
 			const addCommonSubagents = () => {
@@ -780,20 +798,24 @@ window.__ModuleLoader__.load({
 					});
 				}
 				if (additions.length === 0) return;
+				const start = subagentDrafts.length;
 				setSubagentDrafts((old) => {
 					const present = new Set(old.map((item) => String(item.name ?? "").trim()));
 					return [...old, ...additions.filter((item) => !present.has(item.name))];
 				});
+				setExpandedSubagents((old) => [...old, ...additions.map((_item, offset) => start + offset)]);
 				setSubagentNotice(t("subagentProfilesAddedCommon"));
 			};
 			const removeSubagent = (index) => {
 				setSubagentDrafts((old) => old.filter((_item, position) => position !== index));
+				setExpandedSubagents((old) => old.filter((position) => position !== index).map((position) => position > index ? position - 1 : position));
 				setSubagentNotice(null);
 			};
 			const commitSubagents = () => {
 				const checked = validateSubagentDrafts(t, subagentDrafts);
 				if (checked.error !== undefined) {
 					setSubagentNotice(checked.error);
+					setExpandedSubagents((old) => old.includes(checked.index) ? old : [...old, checked.index]);
 					return;
 				}
 				setSubagentBusy(true);
@@ -807,6 +829,30 @@ window.__ModuleLoader__.load({
 				}).finally(() => { setSubagentBusy(false); });
 			};
 			const settings = page.kind === "ready" ? page.value : undefined;
+			const commitRatio = () => {
+				if (ratioBusy) return;
+				const raw = ratioDraft.trim();
+				const value = Number(raw);
+				if (!/^\d+$/u.test(raw) || !Number.isInteger(value) || value < 1 || value > 100) {
+					setRatioNotice(t("subagentReportRatioInvalid"));
+					return;
+				}
+				const current = settings?.subagentReportRatio ?? 80;
+				if (value === current) {
+					setRatioDraft(String(current));
+					setRatioNotice(null);
+					return;
+				}
+				setRatioBusy(true);
+				setRatioNotice(null);
+				Promise.resolve().then(() => save("subagentReportRatio", value)).then((next) => {
+					setPage({ kind: "ready", value: next });
+					setRatioDraft(String(next?.subagentReportRatio ?? value));
+					setRatioNotice(null);
+				}, (error) => {
+					setRatioNotice(t("subagentReportRatioSaveFailed", { error: messageOf(error) }));
+				}).finally(() => { setRatioBusy(false); });
+			};
 			const globalValue = global.kind === "ready" ? global.value : undefined;
 			const projectValue = project.kind === "ready" ? project.value : undefined;
 			const modelGroups = Array.isArray(subagentCatalog.groups) ? subagentCatalog.groups : [];
@@ -830,90 +876,109 @@ window.__ModuleLoader__.load({
 					}, "__unavailable"));
 				}
 				const idBase = `plugin-config-subagent-${index}`;
+				const expanded = expandedSubagents.includes(index);
+				const summaryName = profile.name.trim() || t("subagentProfileIndex", { index: index + 1 });
 				return jsxs("div", {
 					"data-subagent": index,
 					style: { ...SETTINGS_FIELD_STYLE, ...SETTINGS_DIVIDER_STYLE },
 					children: [
-						jsxs("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }, children: [
-							jsx("strong", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileIndex", { index: index + 1 }) }),
-							jsx("button", {
-								type: "button",
-								style: { ...BUTTON_STYLE, opacity: subagentBusy ? 0.4 : 1 },
-								disabled: subagentBusy,
-								"aria-label": t("subagentProfileRemove", { name: profile.name.trim() || String(index + 1) }),
-								onClick: () => removeSubagent(index),
-								children: t("subagentProfileRemoveShort"),
-							}),
-						] }),
-						jsxs("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: "12px" }, children: [
-							jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
-								jsx("label", { htmlFor: `${idBase}-name`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileName") }),
-								jsx("input", {
-									id: `${idBase}-name`,
-									type: "text",
-									"aria-label": `${t("subagentProfileName")} ${index + 1}`,
-									value: profile.name,
-									disabled: subagentBusy,
-									style: SETTINGS_INPUT_STYLE,
-									onChange: (event) => editSubagent(index, "name", event.currentTarget.value),
-								}),
-							] }),
-							jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
-								jsx("label", { htmlFor: `${idBase}-model`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileModel") }),
-								jsx("select", {
-									id: `${idBase}-model`,
-									"aria-label": `${t("subagentProfileModel")} ${index + 1}`,
-									value: modelKey,
-									disabled: subagentBusy,
-									style: SETTINGS_INPUT_STYLE,
-									onChange: (event) => {
-										const key = event.currentTarget.value;
-										const separator = key.indexOf("\u0000");
-										editSubagent(index, "model", key === "" ? null : { provider: key.slice(0, separator), model: key.slice(separator + 1) });
-									},
-									children: modelOptions,
-								}),
-							] }),
-							jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
-								jsx("label", { htmlFor: `${idBase}-tools`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileTools") }),
-								jsx("select", {
-									id: `${idBase}-tools`,
-									"aria-label": `${t("subagentProfileTools")} ${index + 1}`,
-									value: SUBAGENT_TOOL_PRESETS.includes(profile.tools) ? profile.tools : "all",
-									disabled: subagentBusy,
-									style: SETTINGS_INPUT_STYLE,
-									onChange: (event) => editSubagent(index, "tools", event.currentTarget.value),
-									children: SUBAGENT_TOOL_OPTIONS.map((option) => jsx("option", { value: option.value, children: t(option.label) }, option.value)),
-								}),
-							] }),
-						] }),
-						jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfileToolsHint") }),
-						jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
-							jsx("label", { htmlFor: `${idBase}-description`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileDescription") }),
-							jsx("input", {
-								id: `${idBase}-description`,
-								type: "text",
-								"aria-label": `${t("subagentProfileDescription")} ${index + 1}`,
-								value: profile.description,
-								disabled: subagentBusy,
-								style: SETTINGS_INPUT_STYLE,
-								onChange: (event) => editSubagent(index, "description", event.currentTarget.value),
-							}),
-							jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfileDescriptionHint") }),
-						] }),
-						jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
-							jsx("label", { htmlFor: `${idBase}-prompt`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfilePrompt") }),
-							jsx("textarea", {
-								id: `${idBase}-prompt`,
-								rows: 3,
-								"aria-label": `${t("subagentProfilePrompt")} ${index + 1}`,
-								value: profile.prompt,
-								disabled: subagentBusy,
-								style: { ...RULES_TEXTAREA_STYLE, minHeight: "72px" },
-								onChange: (event) => editSubagent(index, "prompt", event.currentTarget.value),
-							}),
-							jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfilePromptHint") }),
-						] }),
+						jsxs("button", {
+							type: "button",
+							"aria-expanded": expanded,
+							"aria-controls": expanded ? `${idBase}-fields` : undefined,
+							style: { ...BUTTON_STYLE, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", width: "100%", padding: "4px 0", border: "none", textAlign: "left" },
+							onClick: () => toggleSubagent(index),
+							children: [
+								jsx("span", { style: { ...SETTINGS_FIELD_TITLE_STYLE, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }, children: summaryName }),
+								jsx("span", { "aria-hidden": true, style: { flex: "0 0 auto", color: "var(--dsw-alias-label-tertiary)" }, children: expanded ? "▾" : "▸" }),
+							],
+						}),
+						expanded ? jsxs("div", {
+							id: `${idBase}-fields`,
+							style: { display: "flex", flexDirection: "column", gap: "6px" },
+							children: [
+								jsxs("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }, children: [
+									jsx("strong", { style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileIndex", { index: index + 1 }) }),
+									jsx("button", {
+										type: "button",
+										style: { ...BUTTON_STYLE, opacity: subagentBusy ? 0.4 : 1 },
+										disabled: subagentBusy,
+										"aria-label": t("subagentProfileRemove", { name: profile.name.trim() || String(index + 1) }),
+										onClick: () => removeSubagent(index),
+										children: t("subagentProfileRemoveShort"),
+									}),
+								] }),
+								jsxs("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(220px, 100%), 1fr))", gap: "12px" }, children: [
+									jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+										jsx("label", { htmlFor: `${idBase}-name`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileName") }),
+										jsx("input", {
+											id: `${idBase}-name`,
+											type: "text",
+											"aria-label": `${t("subagentProfileName")} ${index + 1}`,
+											value: profile.name,
+											disabled: subagentBusy,
+											style: SETTINGS_INPUT_STYLE,
+											onChange: (event) => editSubagent(index, "name", event.currentTarget.value),
+										}),
+									] }),
+									jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+										jsx("label", { htmlFor: `${idBase}-model`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileModel") }),
+										jsx("select", {
+											id: `${idBase}-model`,
+											"aria-label": `${t("subagentProfileModel")} ${index + 1}`,
+											value: modelKey,
+											disabled: subagentBusy,
+											style: SETTINGS_INPUT_STYLE,
+											onChange: (event) => {
+												const key = event.currentTarget.value;
+												const separator = key.indexOf("\u0000");
+												editSubagent(index, "model", key === "" ? null : { provider: key.slice(0, separator), model: key.slice(separator + 1) });
+											},
+											children: modelOptions,
+										}),
+									] }),
+									jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+										jsx("label", { htmlFor: `${idBase}-tools`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileTools") }),
+										jsx("select", {
+											id: `${idBase}-tools`,
+											"aria-label": `${t("subagentProfileTools")} ${index + 1}`,
+											value: SUBAGENT_TOOL_PRESETS.includes(profile.tools) ? profile.tools : "all",
+											disabled: subagentBusy,
+											style: SETTINGS_INPUT_STYLE,
+											onChange: (event) => editSubagent(index, "tools", event.currentTarget.value),
+											children: SUBAGENT_TOOL_OPTIONS.map((option) => jsx("option", { value: option.value, children: t(option.label) }, option.value)),
+										}),
+									] }),
+								] }),
+								jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfileToolsHint") }),
+								jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+									jsx("label", { htmlFor: `${idBase}-description`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfileDescription") }),
+									jsx("input", {
+										id: `${idBase}-description`,
+										type: "text",
+										"aria-label": `${t("subagentProfileDescription")} ${index + 1}`,
+										value: profile.description,
+										disabled: subagentBusy,
+										style: SETTINGS_INPUT_STYLE,
+										onChange: (event) => editSubagent(index, "description", event.currentTarget.value),
+									}),
+									jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfileDescriptionHint") }),
+								] }),
+								jsxs("div", { style: { display: "flex", flexDirection: "column", gap: "6px" }, children: [
+									jsx("label", { htmlFor: `${idBase}-prompt`, style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentProfilePrompt") }),
+									jsx("textarea", {
+										id: `${idBase}-prompt`,
+										rows: 3,
+										"aria-label": `${t("subagentProfilePrompt")} ${index + 1}`,
+										value: profile.prompt,
+										disabled: subagentBusy,
+										style: { ...RULES_TEXTAREA_STYLE, minHeight: "72px" },
+										onChange: (event) => editSubagent(index, "prompt", event.currentTarget.value),
+									}),
+									jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentProfilePromptHint") }),
+								] }),
+							],
+						}) : null,
 					],
 				}, index);
 			};
@@ -957,6 +1022,40 @@ window.__ModuleLoader__.load({
 						children: [
 							jsx("h3", { style: SETTINGS_GROUP_TITLE_STYLE, children: t("subagentProfilesHeading") }),
 							jsxs("div", { style: SETTINGS_CARD_STYLE, children: [
+								jsxs("div", {
+									"data-setting": "subagentReportRatio",
+									style: { ...SETTINGS_FIELD_STYLE, ...SETTINGS_DIVIDER_STYLE },
+									children: [
+										jsx("label", { htmlFor: "plugin-config-subagent-report-ratio", style: SETTINGS_FIELD_TITLE_STYLE, children: t("subagentReportRatioLabel") }),
+										jsxs("div", { style: { display: "flex", alignItems: "center", gap: "8px" }, children: [
+											jsx("input", {
+												id: "plugin-config-subagent-report-ratio",
+												type: "number",
+												min: 1,
+												max: 100,
+												step: 1,
+												"aria-label": t("subagentReportRatioLabel"),
+												value: ratioDraft,
+												disabled: ratioBusy,
+												style: { ...SETTINGS_INPUT_STYLE, width: "112px", opacity: ratioBusy ? 0.5 : 1 },
+												onChange: (event) => {
+													setRatioDraft(event.currentTarget.value);
+													setRatioNotice(null);
+												},
+												onBlur: commitRatio,
+												onKeyDown: (event) => {
+													if (event.key === "Enter") {
+														event.preventDefault?.();
+														commitRatio();
+													}
+												},
+											}),
+											jsx("span", { "aria-hidden": true, style: SETTINGS_FIELD_HINT_STYLE, children: "%" }),
+										] }),
+										jsx("span", { style: SETTINGS_FIELD_HINT_STYLE, children: t("subagentReportRatioHint") }),
+										ratioNotice === null ? null : jsx("p", { role: "alert", style: SETTINGS_ERROR_STYLE, children: ratioNotice }),
+									],
+								}),
 								subagentCatalog.catalogError ? jsx("p", { role: "status", style: { ...SETTINGS_FIELD_HINT_STYLE, padding: "12px 0 0" }, children: t("subagentProfileModelLoadFailed", { error: subagentCatalog.catalogError }) }) : null,
 								subagentDrafts.length === 0
 									? jsx("p", { style: { ...SETTINGS_FIELD_HINT_STYLE, padding: "16px 0" }, children: t("subagentProfilesEmpty") })

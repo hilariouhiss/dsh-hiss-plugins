@@ -1,4 +1,4 @@
-import { INIT_MODES, SETTING_KEYS, subagentsError, withSetting } from "./settings.js";
+import { INIT_MODES, SETTING_KEYS, isValidReportRatio, subagentsError, withSetting } from "./settings.js";
 import { messageOf } from "./rules.js";
 
 /**
@@ -29,6 +29,9 @@ export async function dispatch(body, { read, write }) {
 	const value = body.value;
 	if (key === "initMode" && (typeof value !== "string" || !INIT_MODES.includes(value))) {
 		return { ok: false, error: { code: "invalid-value", message: "initMode must be always, smart, or off" } };
+	}
+	if (key === "subagentReportRatio" && !isValidReportRatio(value)) {
+		return { ok: false, error: { code: "invalid-value", message: "subagentReportRatio must be a whole number from 1 through 100" } };
 	}
 	if (key === "subagents") {
 		const error = subagentsError(value);
