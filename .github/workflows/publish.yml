@@ -65,7 +65,8 @@ jobs:
 
       # npm 在这里用 GitHub 的 OIDC token 换取一次性发布凭据，并自动生成 provenance。
       # 包内 prepublishOnly 还会再跑一次该包自己的测试。
+      # 显式指定 latest，确保版本线重启到更低版本（例如 1.0.0）时仍将该版本设为默认发布标签。
       - name: 发布 ${{ steps.target.outputs.name }}
         if: steps.published.outputs.already == 'false'
         working-directory: ${{ steps.target.outputs.dir }}
-        run: npm publish
+        run: npm publish --tag latest
