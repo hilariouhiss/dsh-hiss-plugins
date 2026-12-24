@@ -8,12 +8,12 @@ Defines the first-party runtime skills the plugin registers, how each one is der
 
 ### Requirement: Runtime skills are first-party versions derived from upstream
 
-Every third-party skill the plugin ships SHALL be registered from a first-party file that was derived from its upstream baseline. A derived skill SHALL keep the upstream skill name and its method content, and the plugin SHALL keep attribution and license notices for each source.
+Every third-party skill the plugin ships SHALL be registered from a first-party file derived from its upstream baseline under `lib/skills/<registered-name>/`. Superpowers- and Ponytail-derived skills SHALL keep the upstream skill name; OpenSpec-derived skills SHALL register as `hiss` and `hiss-<x>` (from upstream `openspec` and `openspec-<x>`), while the verbatim baselines keep the upstream names. Method content and attribution notices SHALL be retained.
 
 #### Scenario: Skill catalog
 
 - **WHEN** a session lists the plugin's runtime skills
-- **THEN** each third-party-derived skill appears under its upstream name and resolves to a first-party file, not to a baseline path
+- **THEN** each derived skill appears under its registered name (including `hiss`, `hiss-explore`, `hiss-propose`, `hiss-apply-change`, `hiss-archive-change`) and resolves to a first-party file under `lib/skills/`, not to a baseline path under `upstream/`
 
 #### Scenario: Attribution is retained
 
@@ -22,7 +22,7 @@ Every third-party skill the plugin ships SHALL be registered from a first-party 
 
 ### Requirement: Derived skills follow one delta rule set
 
-A derived skill SHALL NOT instruct the agent to create `docs/superpowers` specifications or plans, to install or upgrade a global CLI, or to install or update the skill through a third-party host marketplace. OpenSpec-derived skills SHALL state the plugin's CLI command prefix and SHALL reference only commands that CLI implements. Plugin-owned names, commands and paths SHALL replace third-party product references.
+A derived skill SHALL NOT instruct the agent to create `docs/superpowers` specifications or plans, to install or upgrade a global CLI, or to install or update the skill through a third-party host marketplace. OpenSpec-derived skills SHALL state the plugin's `hiss-cli` command prefix, SHALL reference paths under `.hiss/`, and SHALL reference only commands that CLI implements. Plugin-owned names, commands and paths SHALL replace third-party product references.
 
 #### Scenario: Planning-chain instruction
 
@@ -34,10 +34,10 @@ A derived skill SHALL NOT instruct the agent to create `docs/superpowers` specif
 - **WHEN** a derived skill's text is inspected
 - **THEN** it contains no instruction to install, update, or enable the skill through another host's plugin marketplace or package manager
 
-#### Scenario: OpenSpec command examples
+#### Scenario: hiss-cli command examples
 
 - **WHEN** an OpenSpec-derived skill shows a command example
-- **THEN** the skill states that the example's `openspec` prefix is the plugin's bundled command
+- **THEN** the skill states that the example's `hiss-cli` prefix is the plugin's bundled command and uses no `openspec` command, `openspec/` path or `openspec-*` skill name
 
 #### Scenario: Unimplemented command
 
@@ -46,7 +46,7 @@ A derived skill SHALL NOT instruct the agent to create `docs/superpowers` specif
 
 ### Requirement: An upstream change is followed through the lock file
 
-Each derived skill SHALL record the baseline hash it was derived from. After a baseline refresh, the offline upstream check SHALL report every derived skill whose baseline no longer matches the lock and SHALL fail until that skill is re-derived and the lock updated.
+Each derived skill SHALL record the baseline hash it was derived from in `upstream.lock.json`, keyed by its registered name; for OpenSpec-derived skills the baseline is looked up under the upstream `openspec*` name. After a baseline refresh, the offline upstream check SHALL report every derived skill whose baseline no longer matches the lock and SHALL fail until that skill is re-derived and the lock updated.
 
 #### Scenario: Baseline moved
 
