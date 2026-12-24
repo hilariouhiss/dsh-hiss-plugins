@@ -19,8 +19,11 @@ const HOST_PROVIDED = [
 	"@deepseek-ai/dsh-tool-bash",
 ];
 
-/** The runtime generation this plugin is built and tested against. */
-const RUNTIME_GENERATION = "0.3.0-rc.1";
+/** The DSH generations this plugin declares support for. */
+const SUPPORTED_DSH = "^0.3.0-rc.1 || ^0.4.0-alpha.1";
+
+/** The exact runtime generation this repo installs and tests against. */
+const RUNTIME_GENERATION = "0.4.0-alpha.1";
 
 /** The former feature rows, whose subpath exports are gone with the single row. */
 const RETIRED_FEATURES = ["gitbash", "ponytail", "extend", "workflow", "superpowers", "openspec", "project-mcp", "init", "fix"];
@@ -54,8 +57,8 @@ test("peer ranges declare the compatible floor and devDependencies pin the exact
 	for (const name of HOST_PROVIDED) {
 		assert.equal(
 			manifest.peerDependencies[name],
-			`^${RUNTIME_GENERATION}`,
-			`${name} must declare the generation this plugin is built against as its floor`,
+			SUPPORTED_DSH,
+			`${name} must declare every DSH generation this plugin supports`,
 		);
 		assert.equal(
 			manifest.devDependencies[name],
@@ -66,7 +69,7 @@ test("peer ranges declare the compatible floor and devDependencies pin the exact
 });
 
 test("the manifest declares the host and Node generations it runs on", () => {
-	assert.equal(manifest.engines?.dsh, `^${RUNTIME_GENERATION}`, "the host checks engines.dsh alone");
+	assert.equal(manifest.engines?.dsh, SUPPORTED_DSH, "the host checks engines.dsh alone");
 	assert.match(manifest.engines?.node ?? "", /24\.22\.3/u, "DSH requires Node 24.22.3+ in the 24.x line");
 });
 

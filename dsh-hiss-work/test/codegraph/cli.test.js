@@ -56,7 +56,7 @@ test("the package pins CodeGraph and records its bundled attribution", () => {
 	const manifest = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 	const notices = readFileSync(new URL("../../THIRD_PARTY_NOTICES.md", import.meta.url), "utf8");
 	assert.equal(manifest.dependencies?.["@colbymchenry/codegraph"], "1.6.7");
-	assert.equal(manifest.peerDependencies?.["@deepseek-ai/dsh-mcp-client"], "^0.3.0-rc.1");
-	assert.equal(manifest.devDependencies?.["@deepseek-ai/dsh-mcp-client"], "0.3.0-rc.1");
+	assert.equal(manifest.peerDependencies?.["@deepseek-ai/dsh-mcp-client"], "^0.3.0-rc.1 || ^0.4.0-alpha.1");
+	assert.equal(manifest.devDependencies?.["@deepseek-ai/dsh-mcp-client"], "0.4.0-alpha.1");
 	assert.match(notices, /@colbymchenry\/codegraph@1\.6\.7[^\n]*MIT/u);
 });

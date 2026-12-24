@@ -139,7 +139,7 @@ Settings 页的 `dsh-hiss-work` 一节包含：
 - 第一方 CLI 只实现插件技能用到的命令集；需要 store、workset、lifecycle、preset、dashboard 等能力的项目应继续使用官方 CLI。根解析取最近的含 `openspec/` 的祖先目录，因此祖先链上无关的 `openspec/` 目录会被当作根。
 - 用途子智能体的模型覆盖依赖后端声明 `agentOptions` 能力；不支持的后端只应用名称和提示词。工具可用性限制只作用于进程内 spawn/fork 子智能体；受限预设中的 shell 命令仍可能访问网络。
 - CodeGraph 平台 bundle 体积较大（当前 win32-x64 解包约 277 MB），由安装时的可选依赖提供；缺少对应平台包时 CodeGraph MCP 记录警告且不启动，其余功能继续工作。
-- 插件要求 DSH `0.3.0-rc.1` 兼容线与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev。
+- 插件支持 DSH `^0.3.0-rc.1 || ^0.4.0-alpha.1`（`engines.dsh` 单独决定兼容性，当前在 `0.4.0-alpha.1` 上验证）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev，开发与测试固定在 `0.4.0-alpha.1`。
 
 ## 开发与测试
 

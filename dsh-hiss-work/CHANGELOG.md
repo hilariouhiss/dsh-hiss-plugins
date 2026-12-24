@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 兼容 DSH `0.4.0-alpha.1`：`engines.dsh` 与宿主 peer 范围扩为 `^0.3.0-rc.1 || ^0.4.0-alpha.1`，开发与测试依赖升到 `0.4.0-alpha.1`。
 - **BREAKING** 包与目录改名为 `dsh-hiss-work`；`cordis.patch.yml` 只插入一行 `dsh-hiss-work`，旧的五行与四个功能开关不再存在（不兼容）。
 - **BREAKING** 全部功能常开：git-bash、统一工作流、ponytail、扩展命令、随包 CodeGraph、用途子智能体与合并汇报、插件规则、设置路由与项目初始化都由同一入口挂载；缺可选宿主服务时只降级对应功能。
 - **BREAKING** 插件自有标识与路径全部改名：设置文档 `~/.dsh/hiss-work.json`、规则库 `~/.dsh/hiss-work-rules.json`、路由 `/hiss-work/settings`、初始化锁目录 `~/.dsh/hiss-work-init/`、项目备份目录 `.dsh-hiss-work/migration-backup/`、提示段 `hiss-work:*`、effect 标签 `hiss-work.*`、日志前缀 `dsh-hiss-work:`、locale 命名空间 `hissWork`。新文件不存在时只读回退到旧的 `hiss-plugins.json` / `hiss-rules.json`，旧文件永不改写；已有的 `.dsh-hiss-plugins/` 目录不再读写。
