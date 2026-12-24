@@ -5,11 +5,10 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { HissCliError, usageError } from "./errors.js";
-import { SCENARIO_HEADER, discoverSpecFiles, parseDelta, parseSpec, stripComments, toLines } from "./markdown.js";
-import { paths, rootOutput } from "./root.js";
+import { REQUIREMENT_HEADER, SCENARIO_HEADER, discoverSpecFiles, parseDelta, parseSpec, stripComments, toLines } from "./markdown.js";
+import { isActiveChangeEntry, paths, rootOutput } from "./root.js";
 import { loadChangeMeta } from "./yaml.js";
 
-const SDD_REQUIREMENT_HEADER = /^###\s+Requirement:\s*(.*?)\s*$/iu;
 const MIN_PURPOSE_LENGTH = 50;
 const MAX_REQUIREMENT_DESCRIPTION = 500;
 
@@ -19,6 +18,18 @@ function displayPath(root, file) {
 
 function issue(level, code, message, extra = {}) {
 	return { level, code, message, ...extra };
+}
+
+function checkPurposeLength(filePath, purposeText, strict, issues) {
+	if (!strict || purposeText.length >= MIN_PURPOSE_LENGTH) return;
+	issues.push(
+		issue(
+			"ERROR",
+			"purpose_too_brief",
+			`${filePath}: Purpose is too brief (${purposeText.length} characters; at least ${MIN_PURPOSE_LENGTH} required under --strict).`,
+			{ path: filePath },
+		),
+	);
 }
 
 function validateRequirementBlock(block, context) {
@@ -31,7 +42,7 @@ function validateRequirementBlock(block, context) {
 				"ERROR",
 				"requirement_missing_heading",
 				`${file}: line ${context.startLine ?? 1}: requirement heading must be "### Requirement: <name>".`,
-				{ ...base, requirement: requirement },
+				base,
 			),
 		);
 		return;
@@ -123,15 +134,8 @@ function validateSpecDocument(root, file, strict) {
 	const purposeText = stripComments(spec.purpose);
 	if (!purposeText) {
 		issues.push(issue("ERROR", "spec_missing_purpose", `${filePath}: spec must state a Purpose.`, { path: filePath }));
-	} else if (strict && purposeText.length < MIN_PURPOSE_LENGTH) {
-		issues.push(
-			issue(
-				"ERROR",
-				"purpose_too_brief",
-				`${filePath}: Purpose is too brief (${purposeText.length} characters; at least ${MIN_PURPOSE_LENGTH} required under --strict).`,
-				{ path: filePath },
-			),
-		);
+	} else {
+		checkPurposeLength(filePath, purposeText, strict, issues);
 	}
 	if (!spec.hasRequirementsSection) {
 		issues.push(issue("ERROR", "spec_missing_requirements", `${filePath}: spec must have a "## Requirements" section.`, { path: filePath }));
@@ -142,7 +146,7 @@ function validateSpecDocument(root, file, strict) {
 	if (section) {
 		for (let index = section.bodyStart; index < section.bodyEnd; index++) {
 			const line = spec.lines[index];
-			if (/^###\s+/u.test(line) && !SDD_REQUIREMENT_HEADER.test(line)) {
+			if (/^###\s+/u.test(line) && !REQUIREMENT_HEADER.test(line)) {
 				issues.push(
 					issue(
 						"ERROR",
@@ -229,15 +233,8 @@ function validateChange(root, name, strict) {
 						{ path: filePath },
 					),
 				);
-			} else if (strict && purposeText.length < MIN_PURPOSE_LENGTH) {
-				issues.push(
-					issue(
-						"ERROR",
-						"purpose_too_brief",
-						`${filePath}: Purpose is too brief (${purposeText.length} characters; at least ${MIN_PURPOSE_LENGTH} required under --strict).`,
-						{ path: filePath },
-					),
-				);
+			} else {
+				checkPurposeLength(filePath, purposeText, strict, issues);
 			}
 		}
 		if (!delta.hasOperations) {
@@ -298,7 +295,7 @@ export function validateCommand(root, options = {}) {
 			changes = [];
 		}
 		for (const entry of changes) {
-			if (entry.isDirectory() && entry.name !== "archive" && !entry.name.startsWith(".")) {
+			if (isActiveChangeEntry(entry)) {
 				targets.push({ id: entry.name, type: "change" });
 			}
 		}
@@ -313,10 +310,7 @@ export function validateCommand(root, options = {}) {
 		const started = Date.now();
 		let issues;
 		if (target.type === "change") issues = validateChange(root, target.id, strict);
-		else {
-			const file = target.file ?? join(specsDir, ...target.id.split("/"), "spec.md");
-			issues = validateSpecDocument(root, file, strict);
-		}
+		else issues = validateSpecDocument(root, target.file, strict);
 		const valid = !issues.some((entry) => entry.level === "ERROR");
 		items.push({ id: target.id, type: target.type, valid, issues, durationMs: Date.now() - started });
 	}

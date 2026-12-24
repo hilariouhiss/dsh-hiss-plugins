@@ -27,7 +27,7 @@ export const simplifySkill = {
 		"",
 		"## 2. Explore candidate cleanup",
 		"",
-		"Inspect the scoped artifacts for changes worth making. Each candidate must preserve meaning, behavior, contracts, and coverage; weigh candidates against the rules below.",
+		"Inspect the scoped artifacts for changes worth making. Weigh candidates against the rules below.",
 		"",
 		"### Tighten wording",
 		"",

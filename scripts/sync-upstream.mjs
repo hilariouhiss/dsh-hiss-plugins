@@ -361,6 +361,14 @@ function refreshBaseline(source, refreshed) {
 	return changed;
 }
 
+/** Print the sync outcome and the skills that still need porting. */
+function reportSynced(label, changed) {
+	if (changed.length === 0) console.log(`synced ${label}; baselines already up to date`);
+	else {
+		console.log(`\nsynced ${label}; port the derived skills then run --accept: ${changed.join(" ")}`);
+	}
+}
+
 /** Clone `repository` at `ref` into a fresh temporary directory. */
 function cloneAt(repository, ref, label) {
 	const temp = mkdtempSync(join(tmpdir(), `hiss-sync-${label}-`));
@@ -391,10 +399,7 @@ function syncSuperpowers(ref) {
 		lock.superpowers.commit = clone.commit;
 		const changed = refreshBaseline("superpowers", refreshed);
 		writeLock(lock);
-		if (changed.length === 0) console.log(`synced Superpowers ${clone.commit}; baselines already up to date`);
-		else {
-			console.log(`\nsynced Superpowers ${clone.commit}; port the derived skills then run --accept: ${changed.join(" ")}`);
-		}
+		reportSynced(`Superpowers ${clone.commit}`, changed);
 	} finally {
 		rmSync(clone.temp, { recursive: true, force: true });
 	}
@@ -447,10 +452,7 @@ function syncPonytail(ref) {
 		lock.ponytail.commit = clone.commit;
 		const changed = refreshBaseline("ponytail", refreshed);
 		writeLock(lock);
-		if (changed.length === 0) console.log(`synced Ponytail ${lock.ponytail.version} (${clone.commit}); baselines already up to date`);
-		else {
-			console.log(`\nsynced Ponytail ${lock.ponytail.version} (${clone.commit}); port the derived skills then run --accept: ${changed.join(" ")}`);
-		}
+		reportSynced(`Ponytail ${lock.ponytail.version} (${clone.commit})`, changed);
 	} finally {
 		rmSync(clone.temp, { recursive: true, force: true });
 	}
@@ -461,10 +463,10 @@ function transformSharedSkillReferences(text) {
 	return text.replace(/\/opsx:([a-z-]+)/gu, (match, commandId) => COMMAND_TO_SKILL.get(commandId) ?? match);
 }
 
-/** Render the upstream frontmatter and body, dropping only the volatile generatedBy line. */
-function renderSkillFile(template, version, transform) {
+/** Render the upstream frontmatter and body, without the volatile generatedBy metadata line. */
+function renderSkillFile(template, transform) {
 	const instructions = transform ? transform(template.instructions) : template.instructions;
-	const content = [
+	return [
 		"---",
 		`name: ${template.name}`,
 		`description: ${template.description}`,
@@ -474,27 +476,24 @@ function renderSkillFile(template, version, transform) {
 		"metadata:",
 		`  author: ${template.metadata?.author || "openspec"}`,
 		`  version: "${template.metadata?.version || "1.0"}"`,
-		`  generatedBy: "${version}"`,
 		...(template.metadata?.references ? [`  references: "${template.metadata.references}"`] : []),
 		"---",
 		"",
 		instructions,
 		"",
 	].join("\n");
-	return content.replace(/^ {2}generatedBy: .*\n/mu, "");
 }
 
 /**
  * Turn one extracted OpenSpec template into its skill files.
  * @param {object} template upstream template object.
- * @param {string} version generated release version.
  * @returns {Map<string, string>} relative path to text.
  */
-export function renderSkillFiles(template, version) {
+export function renderSkillFiles(template) {
 	const references = Object.entries(template.references ?? {});
 	const files = new Map();
 	if (references.length === 0) {
-		files.set("SKILL.md", renderSkillFile(template, version, transformSharedSkillReferences));
+		files.set("SKILL.md", renderSkillFile(template, transformSharedSkillReferences));
 		return files;
 	}
 	const digest = createHash("sha256");
@@ -504,7 +503,7 @@ export function renderSkillFiles(template, version) {
 		digest.update(`${file}\n${content}\n`);
 	}
 	const skill = { ...template, metadata: { ...(template.metadata ?? {}), references: digest.digest("hex").slice(0, 12) } };
-	files.set("SKILL.md", renderSkillFile(skill, version, transformSharedSkillReferences));
+	files.set("SKILL.md", renderSkillFile(skill, transformSharedSkillReferences));
 	return files;
 }
 
@@ -544,7 +543,7 @@ function syncOpenspec(version) {
 		const entries = JSON.parse(serialized);
 		const refreshed = new Map();
 		for (const [name, template] of entries) {
-			const files = renderSkillFiles(template, version);
+			const files = renderSkillFiles(template);
 			refreshed.set(name, new Map([...files].map(([file, text]) => [file, Buffer.from(text, "utf8")])));
 		}
 		const lockedNames = Object.keys(lock.openspec.skills).map((name) => upstreamSkillName("openspec", name)).sort();
@@ -555,10 +554,7 @@ function syncOpenspec(version) {
 		lock.openspec.version = version;
 		const changed = refreshBaseline("openspec", refreshed);
 		writeLock(lock);
-		if (changed.length === 0) console.log(`synced OpenSpec ${version}; baselines already up to date`);
-		else {
-			console.log(`\nsynced OpenSpec ${version}; port the derived skills then run --accept: ${changed.join(" ")}`);
-		}
+		reportSynced(`OpenSpec ${version}`, changed);
 	} finally {
 		rmSync(temp, { recursive: true, force: true });
 	}

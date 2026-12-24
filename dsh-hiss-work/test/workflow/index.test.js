@@ -71,9 +71,9 @@ function makeContext(options = {}) {
 	return { ctx, calls };
 }
 
-/** The backup directory name is owned by the setup rename; accept either spelling here. */
+/** The migration backup directory written under the project root. */
 function hasMigrationBackup(root) {
-	return [".dsh-hiss-work/migration-backup", ".dsh-hiss-plugins/migration-backup"].some((relative) => existsSync(join(root, relative)));
+	return existsSync(join(root, ".dsh-hiss-work", "migration-backup"));
 }
 
 test("the workflow module is a plain mount function with no plugin exports and no link module", () => {

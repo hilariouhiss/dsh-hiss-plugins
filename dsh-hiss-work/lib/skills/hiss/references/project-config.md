@@ -17,4 +17,4 @@ rules:
     - State what is out of scope.
 ```
 
-Check `<root.path>/.hiss/config.yaml`, then `config.yml`. Read the first file you find and preserve unrelated settings. If neither exists, use `config.yaml`.
+Check `<root.path>/.hiss/config.yaml`. If it exists, read it and preserve unrelated settings; otherwise create it as `config.yaml`.

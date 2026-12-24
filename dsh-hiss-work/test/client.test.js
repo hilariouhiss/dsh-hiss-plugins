@@ -170,7 +170,6 @@ function mountSettings(calls, overrides = {}) {
 		}),
 		loadSubagentModels: async () => ({ groups: [] }),
 		getSubagentTemplates: () => [],
-		close() {},
 	};
 	return mountComponent(component, { ...base, ...overrides });
 }

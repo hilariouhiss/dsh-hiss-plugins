@@ -29,7 +29,7 @@ If `root` is an object, continue. If `"root": null`, never create the root as a 
 **Read the matching reference**
 
 - Status or next steps → `references/where-things-stand.md`
-- Writing or editing project guidance in `.hiss/config.yaml` or `config.yml` → `references/project-config.md`
+- Writing or editing project guidance in `.hiss/config.yaml` → `references/project-config.md`
 - General help, setup or troubleshooting → `references/answers.md`
 
 **Pick the skill**

@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { join } from "node:path";
 import { mainSpec, newCapabilityDelta, runCli, tempProject, writeFiles } from "./helpers.js";
 
 function fixture(t) {

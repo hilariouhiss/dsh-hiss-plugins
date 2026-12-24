@@ -56,7 +56,7 @@ const REVIEW_STAGES = [
 	"- If nothing is wrong, say `Looks good. Ship.` and one line on what you checked.",
 	"",
 	"## 6. Report and stop",
-	"- Report and end the turn. Do not apply the fixes, edit files, or change git state.",
+	"- Report and end the turn. Do not apply the fixes.",
 	"- The user can request a fix or use `/fix` as a follow-up. Do not ask for confirmation before reporting.",
 ];
 

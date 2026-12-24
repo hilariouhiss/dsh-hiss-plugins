@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { homedir } from "node:os";
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
+import { applyPromptSections } from "../prompt-sections.js";
 import { DEFAULT_SUBAGENT_REPORT_RATIO, normalizeSubagents, readSettingsSync, reportRatioOf, settingsPath } from "../setup/settings.js";
 
 /**
@@ -209,27 +210,14 @@ export async function startWithDefaults(runtime, original, spec, path, hooks = {
  * @param {string} path - the plugin settings document.
  */
 function applySubagentCatalogPrompt(ctx, path) {
-	if (typeof ctx.inject !== "function") return;
-	ctx.inject(["systemPrompt"], (promptCtx) => {
-		const service = promptCtx.systemPrompt;
-		if (service === undefined || typeof service.section !== "function") return;
-		const register = () => service.section({
-			name: SUBAGENT_CATALOG_SECTION,
-			order: 9,
-			interpolate: false,
-			replacement: "The configured Subagents have changed.",
-			retirement: "The configured Subagents are no longer available.",
-			text: () => subagentCatalogText(readSettingsSync(path)),
-		});
-		if (typeof promptCtx.effect === "function") {
-			promptCtx.effect(() => {
-				const dispose = register();
-				return () => dispose?.();
-			}, "hiss-work.subagent-catalog");
-		} else {
-			register();
-		}
-	});
+	applyPromptSections(ctx, "hiss-work.subagent-catalog", () => [{
+		name: SUBAGENT_CATALOG_SECTION,
+		order: 9,
+		interpolate: false,
+		replacement: "The configured Subagents have changed.",
+		retirement: "The configured Subagents are no longer available.",
+		text: () => subagentCatalogText(readSettingsSync(path)),
+	}]);
 }
 
 /**
@@ -245,13 +233,14 @@ export function applySubagentDefaults(ctx, options = {}) {
 	const active = new Map();
 	const reportGroups = new Map();
 
-	const liveAgents = () => {
+	const serviceOf = (name) => {
 		try {
-			return typeof ctx.get === "function" ? ctx.get("agents") : ctx.agents;
+			return typeof ctx.get === "function" ? ctx.get(name) : ctx[name];
 		} catch {
 			return undefined;
 		}
 	};
+	const liveAgents = () => serviceOf("agents");
 	const deliverNotice = (parent, entries) => {
 		try {
 			if (entries.length === 0 || liveAgents()?.get?.(parent.id) !== parent) return;
@@ -312,12 +301,7 @@ export function applySubagentDefaults(ctx, options = {}) {
 			if (agentTools !== undefined && typeof agentTools.getAll === "function") {
 				for (const tool of agentTools.getAll(agent) ?? []) names.add(tool.name);
 			}
-			let rootTools;
-			try {
-				rootTools = typeof ctx.get === "function" ? ctx.get("tools") : ctx.tools;
-			} catch {
-				rootTools = undefined;
-			}
+			const rootTools = serviceOf("tools");
 			if (rootTools !== undefined && typeof rootTools.getAll === "function") {
 				for (const tool of rootTools.getAll() ?? []) names.add(tool.name);
 			}
@@ -384,8 +368,7 @@ export function applySubagentDefaults(ctx, options = {}) {
 			if (childId === undefined || profile.tools === "all") return;
 			let agent;
 			try {
-				const agents = typeof ctx.get === "function" ? ctx.get("agents") : ctx.agents;
-				agent = agents?.get?.(childId);
+				agent = serviceOf("agents")?.get?.(childId);
 			} catch {
 				agent = undefined;
 			}

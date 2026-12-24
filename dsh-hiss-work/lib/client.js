@@ -333,15 +333,19 @@ window.__ModuleLoader__.load({
 		/** Copy stored Subagent profiles into editable drafts. */
 		function draftProfiles(raw) {
 			if (!Array.isArray(raw)) return [];
-			return raw.map((profile) => ({
-				name: typeof profile?.name === "string" ? profile.name : "",
-				model: profile?.model && typeof profile.model.provider === "string" && typeof profile.model.model === "string"
-					? { provider: profile.model.provider, model: profile.model.model }
+			return raw.map(draftProfile);
+		}
+		/** Normalize one stored, drafted, or template Subagent profile into an editable draft. */
+		function draftProfile(source) {
+			return {
+				name: typeof source?.name === "string" ? source.name : "",
+				model: source?.model && typeof source.model.provider === "string" && typeof source.model.model === "string"
+					? { provider: source.model.provider, model: source.model.model }
 					: null,
-				tools: typeof profile?.tools === "string" && SUBAGENT_TOOL_PRESETS.includes(profile.tools) ? profile.tools : "all",
-				description: typeof profile?.description === "string" ? profile.description : "",
-				prompt: typeof profile?.prompt === "string" ? profile.prompt : "",
-			}));
+				tools: typeof source?.tools === "string" && SUBAGENT_TOOL_PRESETS.includes(source.tools) ? source.tools : "all",
+				description: typeof source?.description === "string" ? source.description : "",
+				prompt: typeof source?.prompt === "string" ? source.prompt : "",
+			};
 		}
 
 		/** Validate and normalize the Subagent profile drafts before saving. */
@@ -349,7 +353,8 @@ window.__ModuleLoader__.load({
 			const seen = new Set();
 			const profiles = [];
 			for (const [index, draft] of drafts.entries()) {
-				const name = typeof draft.name === "string" ? draft.name.trim() : "";
+				const normalized = draftProfile(draft);
+				const name = normalized.name.trim();
 				if (!/^[a-z][a-z0-9-]{0,31}$/u.test(name) || name === "lead") {
 					return { error: t("subagentProfileNameInvalid"), index };
 				}
@@ -357,20 +362,16 @@ window.__ModuleLoader__.load({
 					return { error: t("subagentProfileNameDuplicate", { name }), index };
 				}
 				seen.add(name);
-				const description = typeof draft.description === "string" ? draft.description.trim().replace(/\s+/gu, " ") : "";
+				const description = normalized.description.trim().replace(/\s+/gu, " ");
 				if (description === "") {
 					return { error: t("subagentProfileDescriptionRequired", { name }), index };
 				}
-				const model = draft.model && typeof draft.model.provider === "string" && typeof draft.model.model === "string"
-					? { provider: draft.model.provider, model: draft.model.model }
-					: null;
-				const tools = typeof draft.tools === "string" && SUBAGENT_TOOL_PRESETS.includes(draft.tools) ? draft.tools : "all";
 				profiles.push({
 					name,
-					model,
-					tools,
+					model: normalized.model,
+					tools: normalized.tools,
 					description,
-					prompt: typeof draft.prompt === "string" ? draft.prompt.trim() : "",
+					prompt: normalized.prompt.trim(),
 				});
 			}
 			return { profiles };
@@ -501,15 +502,7 @@ window.__ModuleLoader__.load({
 				for (const template of templates) {
 					if (typeof template?.name !== "string" || existing.has(template.name)) continue;
 					existing.add(template.name);
-					additions.push({
-						name: template.name,
-						model: template.model && typeof template.model.provider === "string" && typeof template.model.model === "string"
-							? { provider: template.model.provider, model: template.model.model }
-							: null,
-						tools: typeof template.tools === "string" && SUBAGENT_TOOL_PRESETS.includes(template.tools) ? template.tools : "all",
-						description: typeof template.description === "string" ? template.description : "",
-						prompt: typeof template.prompt === "string" ? template.prompt : "",
-					});
+					additions.push({ ...draftProfile(template), name: template.name });
 				}
 				if (additions.length === 0) return;
 				const start = subagentDrafts.length;
@@ -1080,11 +1073,6 @@ window.__ModuleLoader__.load({
 				key: COMMAND_ECHO_KIND,
 				locale: NS,
 			}, CommandEchoNodeView));
-			/**
-			 * Call the host's settings route: same origin, one JSON answer, failures as text.
-			 * @param body - the request without any session id.
-			 * @returns the answer's `value`.
-			 */
 			/**
 			 * POST one JSON request and return its `value`; a 200 that lacks the
 			 * expected answer is an error, never silently empty data.

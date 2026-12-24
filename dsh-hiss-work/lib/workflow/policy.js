@@ -53,7 +53,7 @@ export function workflowSkillText(cliCommand) {
 		"",
 		"Evidence may upgrade the path without restarting the work: a small looking change that reaches a public contract is a full change; a broad mechanical rename with certain results can stay direct. Prefer the lighter path by default. Do not create a plan just to decide whether a plan is needed.",
 		"",
-		"When OpenSpec is selected, inspect the project and call its pinned CLI. Start with `context --json`, `list --json` and `instructions --json` (or the artifact-specific `instructions`) and follow the returned schema.",
+		"When OpenSpec is selected, inspect the project and call its pinned CLI. Start with `hiss-cli context --json` and `hiss-cli list --json`; then run `hiss-cli instructions <artifact|create|apply|archive> --change <name> --json` (omit `--change` for `create`) for the step you need and follow the returned schema.",
 		"Bundled command prefix: " + cliCommand,
 		"Do not run `hiss-cli init` unless the active dsh-hiss-work initialization guidance or the user explicitly authorizes it. Never install or upgrade a global CLI. OpenSpec exclusively owns proposal, spec, design, task and status artifacts; do not create docs/superpowers specs or plans or another plan format.",
 		"",
@@ -77,7 +77,7 @@ export function workflowPrompt({ request, cliCommand }) {
 		"Bundled CLI: " + cliCommand,
 		subject,
 		"Run `hiss-cli context --json` and `hiss-cli list --json` first. If the project has no `.hiss/` root, initialize only when the active dsh-hiss-work initialization guidance authorizes it; if it does not, stop without initializing and ask the user how to proceed. Never install or upgrade a global CLI.",
-		"Otherwise run `hiss-cli instructions --json` (or artifact-specific instructions) and follow the returned workflow. Do not write a second plan or specification under docs/superpowers.",
+		"Otherwise run `hiss-cli instructions <artifact|create|apply|archive> --change <name> --json` (omit `--change` for `create`) for the next step and follow the returned workflow. Do not write a second plan or specification under docs/superpowers.",
 	].join("\n");
 }
 

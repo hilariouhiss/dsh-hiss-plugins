@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { HissCliError, usageError } from "./errors.js";
 import { discoverSpecFiles } from "./markdown.js";
 import { paths, planningHome } from "./root.js";
-import { APPLY_REQUIRES, ARTIFACTS, SCHEMA_NAME } from "./schema.js";
+import { APPLY_REQUIRES, ARTIFACTS } from "./schema.js";
 import { loadChangeMeta, loadConfig } from "./yaml.js";
 
 /**
@@ -16,7 +16,7 @@ import { loadChangeMeta, loadConfig } from "./yaml.js";
  * @param {string} name change name.
  * @returns {string} absolute change directory.
  */
-export function changeDirOrThrow(root, name) {
+function changeDirOrThrow(root, name) {
 	if (!name) throw usageError("Missing required option --change <name>.");
 	const dir = join(paths(root).changesDir, name);
 	if (!existsSync(dir)) {
@@ -93,7 +93,7 @@ export function statusPayload(change) {
 		: `Run \`hiss-cli instructions <artifact> --change "${changeName}" --json\` for the next ready artifact.`;
 	return {
 		changeName,
-		schemaName: meta.schema ?? SCHEMA_NAME,
+		schemaName: meta.schema,
 		planningHome: planningHome(root),
 		changeRoot: changeDir,
 		artifactPaths,

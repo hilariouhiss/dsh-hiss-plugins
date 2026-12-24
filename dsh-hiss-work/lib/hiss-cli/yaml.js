@@ -8,6 +8,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { HissCliError } from "./errors.js";
+import { toLines } from "./markdown.js";
 
 export const SCHEMA_NAME = "spec-driven";
 const CONFIG_KEYS = ["schema", "skillsScope", "context", "rules", "operations"];
@@ -24,7 +25,7 @@ function isPlainMap(value) {
  * @returns {Record<string, unknown>} parsed mapping.
  */
 export function parseYaml(text, file = "yaml") {
-	const rawLines = String(text).replace(/^\uFEFF/u, "").replace(/\r\n?/gu, "\n").split("\n");
+	const rawLines = toLines(text);
 	let pos = 0;
 	let lastKey = "<root>";
 

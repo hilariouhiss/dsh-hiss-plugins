@@ -1,6 +1,6 @@
 # dsh-hiss-work
 
-一个 DeepSeek Harness **bundle 插件**（v6.1.0）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。核心功能没有开关；Settings 的附加功能组有三个默认开启的开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+一个 DeepSeek Harness **bundle 插件**（v6.1.0）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`）与 **`/simplify` 精简技能**、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。核心功能没有开关；Settings 的附加功能组有三个默认开启的开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 安装与升级
 
@@ -69,11 +69,11 @@ Git Bash 的 realm 在运行时用 `ctx.isolate("shell").isolate("settings")` �
 "<宿主 node>" "<已安装包>/bin/hiss-cli.js" <命令> [选项]
 ```
 
-命令集：`init [path]`、`context`、`list [--specs]`、`show <item> [--type change|spec] [--no-scenarios]`、`status --change <name>`、`instructions <artifact|create|apply|archive> --change <name>`、`new change <name>`、`validate [item] [--all] [--specs] [--strict]`、`archive <name>`、`sync specs`、`version`。每个命令都支持 `--json`；无法继续时返回 `{ ok: false, error: { code, message, recovery } }` 并以非零状态退出。
+命令集：`init [path]`、`context`、`list [--specs]`、`show <item> [--type change|spec] [--no-scenarios]`、`status --change <name>`、`instructions <artifact|create|apply|archive> [--change <name>]`（仅 `create` 可省略 `--change`）、`new change <name>`、`validate [item] [--all] [--specs] [--strict]`、`archive <name>`、`sync specs`、`version`。每个命令都支持 `--json`；无法继续时返回 `{ ok: false, error: { code, message, recovery } }` 并以非零状态退出。
 
 磁盘契约：`.hiss/config.yaml`、`.hiss/specs/<capability>/spec.md`、`.hiss/changes/<name>/{.hiss.yaml,proposal.md,design.md,tasks.md,specs/<capability>/spec.md}`、`.hiss/changes/archive/<YYYY-MM-DD>-<name>/`；delta 段头 `## Purpose` 与 `## ADDED|MODIFIED|REMOVED|RENAMED Requirements`。只识别 `.hiss/` 与 `.hiss.yaml`，旧的 `openspec/` 目录与 `.openspec.yaml` 既不会读取也不会写入。
 
-`init` 创建 `.hiss/`（含 `config.yaml`、`specs/`、`changes/`、`changes/archive/`）并写入内容为 `*` 的 `.hiss/.gitignore`，让该目录整体忽略自己，不改项目根 `.gitignore`；已初始化的根（`.hiss/config.yaml` 已存在）不写任何文件，既有 `.hiss/.gitignore` 不会被覆盖。本仓库自身的 `.hiss/` 是需要入库跟踪的规格树，因此没有自忽略文件。
+`init` 创建 `.hiss/`（含 `config.yaml`、`specs/`、`changes/`、`changes/archive/`）并写入内容为 `*` 的 `.hiss/.gitignore`，让该目录整体忽略自己，不改项目根 `.gitignore`；已初始化的根（`.hiss/config.yaml` 已存在）不写任何文件，既有 `.hiss/.gitignore` 不会被覆盖。本仓库自身的 `.hiss/` 是需要入库跟踪的规格树：`.hiss/.gitignore` 内容为 `*` 且已入库跟踪，新增 `.hiss/` 文件必须 `git add -f`。
 
 不实现：store、workset、lifecycle、preset、feedback、dashboard、config profile、独立 `install`、指令文件 `update`。根解析取最近的含 `.hiss/` 的祖先目录，只有 `init` 会创建根。
 
@@ -107,7 +107,7 @@ Settings → `dsh-hiss-work` → **附加功能（Extras）** 共有三个默认
 - `conventionalCommits`（Conventional Commits）：提交信息使用 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) 风格。
 - `keepAChangelog`（Keep a Changelog）：按 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) 维护 `CHANGELOG.md`。
 
-开关即时生效，无需重启。关闭某一项后，对应提示段为空、对应技能从技能目录移除、受管的 `commit-msg` 钩子被移除；重新开启即恢复。两项均为缺失或损坏时读取为开启。
+开关即时生效，无需重启。关闭某一项后，对应提示段为空、对应技能从技能目录移除；关闭 `conventionalCommits` 时还会移除受管的 `commit-msg` 钩子。重新开启即恢复。两项均为缺失或损坏时读取为开启。
 
 **常驻规则**
 
@@ -187,13 +187,13 @@ Settings 页的 `dsh-hiss-work` 一节包含：
 
 - DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件的派生技能覆盖同名用户级副本；项目目录里另放的同名技能仍不能被 runtime 覆盖（冲突条目由迁移移入备份）。OpenSpec 派生技能与自动工作流技能使用 `hiss` / `hiss-` 前缀名，避免覆盖用户级常见同名技能；`/simplify` 沿用既有 runtime 名称。
 - 工作流编排是模型指令与技能注册层面的，不是文件系统强制拦截；模型仍可能误判复杂度、意图或写出额外文件。
-- 第一方 `hiss-cli` 只实现插件技能用到的命令集；需要 store、workset、lifecycle、preset、dashboard 等能力的项目应继续使用官方 OpenSpec CLI。根解析取最近的含 `.hiss/` 的祖先目录，因此祖先链上无关的 `.hiss/` 目录会被当作根；旧的 `openspec/` 目录不再被识别。
+- 第一方 `hiss-cli` 只实现插件技能用到的命令集；需要 store、workset、lifecycle、preset、dashboard 等能力的项目应继续使用官方 OpenSpec CLI。祖先链上无关的 `.hiss/` 目录也会被当作根。
 - `.hiss/.gitignore` 只在 `hiss-cli init` 新建根时写入，之后不会被自动补写或覆盖；需要让规格入库跟踪的项目自行删除它并用 `git add -f` 纳入版本控制。
 - 提交规范校验只针对提交信息；`keepAChangelog` 规则与 `hiss-check changelog` 不挂 git 钩子，也不会自动改写 `CHANGELOG.md`。提交类型白名单固定为上文常见集合，不读取 commitlint 配置；校验器不自动修正消息。
 - AGENTS.md 自动维护通过排队模型 follow-up 执行，不是插件直接改写文件：会消耗一次模型回合，且要求会话可写与模型愿意更新；指纹只覆盖清单与顶层布局，不比较文档语义变化；首次为已有项目启用时必然触发一次检查。
 - 用途子智能体的模型覆盖依赖后端声明 `agentOptions` 能力；不支持的后端只应用名称和提示词。工具可用性限制只作用于进程内 spawn/fork 子智能体；受限预设中的 shell 命令仍可能访问网络。
 - CodeGraph 平台 bundle 体积较大（当前 win32-x64 解包约 277 MB），由安装时的可选依赖提供；缺少对应平台包时 CodeGraph MCP 记录警告且不启动，其余功能继续工作。
-- 插件支持 DSH `^0.3.0-rc.1 || ^0.4.0-alpha.1`（`engines.dsh` 单独决定兼容性，当前在 `0.4.0-alpha.1` 上验证）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev，开发与测试固定在 `0.4.0-alpha.1`。
+- 插件支持 DSH `^0.3.0-rc.1 || ^0.4.0-alpha.1`（`engines.dsh` 单独决定兼容性，当前在 `0.4.0-alpha.1` 上验证）与 Node `^24.22.3 || >=26.13.1`；`@deepseek-ai/*` 只进 peer/dev，开发与测试固定在 `0.4.0-alpha.1`。
 
 ## 开发与测试
 

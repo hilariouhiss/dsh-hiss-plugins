@@ -19,10 +19,6 @@ import {
 import { artifactStatusMap, artifactSummaries, loadChange, statusPayload } from "./status.js";
 import { loadConfig } from "./yaml.js";
 
-function emptyContext(config) {
-	return config.context.trim();
-}
-
 function changeFields(change, status) {
 	return {
 		changeName: change.changeName,
@@ -58,7 +54,7 @@ function artifactInstructions(root, name, artifactId) {
 		existingOutputPaths: change.existing[artifactId] ?? [],
 		description: artifact.description,
 		instruction: artifact.instruction,
-		context: emptyContext(change.config),
+		context: change.config.context.trim(),
 		rules: change.config.rules[artifactId] ?? [],
 		template: artifact.template,
 		dependencies,
@@ -78,7 +74,7 @@ function createInstructions(root) {
 		artifactId: "create",
 		schemaName: SCHEMA_NAME,
 		planningHome: planningHome(root),
-		context: emptyContext(config),
+		context: config.context.trim(),
 		rules: [],
 		instruction: CREATE_INSTRUCTION,
 		artifacts: artifactSummaries(),
@@ -131,7 +127,7 @@ function applyInstructions(root, name) {
 		taskTrackingConfigured: Boolean(byId.get("tasks") && byId.get("tasks").status === "done"),
 		state,
 		instruction,
-		context: emptyContext(change.config),
+		context: change.config.context.trim(),
 		operationGuidance: change.config.operations.apply?.guidance ?? [],
 		root: rootOutput(root),
 	};
@@ -149,7 +145,7 @@ function archiveInstructions(root, name) {
 	return {
 		...changeFields(change, status),
 		artifactId: "archive",
-		context: emptyContext(change.config),
+		context: change.config.context.trim(),
 		rules: [],
 		instruction: ARCHIVE_INSTRUCTION,
 		dependencies: [

@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { HissCliError, usageError } from "./errors.js";
 import { discoverSpecFiles, parseDelta, parseTasks, readSpecFile } from "./markdown.js";
-import { paths, planningHome, rootOutput } from "./root.js";
+import { isActiveChangeEntry, paths, planningHome, rootOutput } from "./root.js";
 import { loadConfig } from "./yaml.js";
 
 /** Build the context JSON answer. */
@@ -63,7 +63,7 @@ export function listChangesPayload(root) {
 		entries = [];
 	}
 	const changes = entries
-		.filter((entry) => entry.isDirectory() && entry.name !== "archive" && !entry.name.startsWith("."))
+		.filter(isActiveChangeEntry)
 		.map((entry) => {
 			const dir = join(changesDir, entry.name);
 			const tasksPath = join(dir, "tasks.md");
@@ -169,9 +169,12 @@ function requirementJson(requirement, noScenarios) {
 	};
 }
 
+function deltaEntry(operation, description, requirement) {
+	return { operation, description, requirement, requirements: [requirement] };
+}
+
 function deltaRequirementEntry(requirement, operation, description, noScenarios) {
-	const value = requirementJson(requirement, noScenarios);
-	return { operation, description, requirement: value, requirements: [value] };
+	return deltaEntry(operation, description, requirementJson(requirement, noScenarios));
 }
 
 function changeDeltas(changeDir, noScenarios) {
@@ -185,22 +188,12 @@ function changeDeltas(changeDir, noScenarios) {
 			deltas.push({ spec: id, ...deltaRequirementEntry(block, "MODIFIED", `Modify requirement: ${block.text}`, noScenarios) });
 		}
 		for (const removed of delta.removed) {
-			deltas.push({
-				spec: id,
-				operation: "REMOVED",
-				description: `Remove requirement: ${removed.name}`,
-				requirement: { name: removed.name, text: "", scenarios: [] },
-				requirements: [{ name: removed.name, text: "", scenarios: [] }],
-			});
+			const value = { name: removed.name, text: "", scenarios: [] };
+			deltas.push({ spec: id, ...deltaEntry("REMOVED", `Remove requirement: ${removed.name}`, value) });
 		}
 		for (const renamed of delta.renamed) {
-			deltas.push({
-				spec: id,
-				operation: "RENAMED",
-				description: `Rename requirement from "${renamed.from}" to "${renamed.to}"`,
-				requirement: { name: `${renamed.from} → ${renamed.to}`, text: "", scenarios: [] },
-				requirements: [{ name: `${renamed.from} → ${renamed.to}`, text: "", scenarios: [] }],
-			});
+			const value = { name: `${renamed.from} → ${renamed.to}`, text: "", scenarios: [] };
+			deltas.push({ spec: id, ...deltaEntry("RENAMED", `Rename requirement from "${renamed.from}" to "${renamed.to}"`, value) });
 		}
 	}
 	return deltas;

@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Lets the user choose how dsh-hiss-plugins initializes missing CodeGraph and OpenSpec project artifacts: automatically in the background, selectively by the model for the current task, or not at all.
+Lets the user choose how dsh-hiss-work initializes missing CodeGraph and OpenSpec project artifacts: automatically in the background, selectively by the model for the current task, or not at all.
 
 ## ADDED Requirements
 
 ### Requirement: Initialization mode is one persisted setting
-The plugin SHALL persist one mode, `initMode`, whose only valid values are `always`, `smart`, and `off`. Missing, corrupt, or unrecognized settings SHALL read as `off`. Writes SHALL persist only `initMode` and SHALL be atomic; an invalid mode or key SHALL be refused without changing the saved value.
+The plugin SHALL persist the initialization mode as `initMode` in its settings document, with only `always`, `smart`, and `off` valid. A valid `initMode` SHALL win; otherwise both legacy switches being `true` SHALL map to `always` and every other missing, corrupt, or unrecognized value SHALL read as `off`. Settings writes SHALL be atomic and retain the document's other owned settings; an invalid mode or key SHALL be refused without changing the saved value.
 
 #### Scenario: Fresh or corrupt settings
 - **WHEN** the settings file is missing, unreadable, corrupt JSON, or lacks a valid mode and legacy switches
@@ -15,11 +15,15 @@ The plugin SHALL persist one mode, `initMode`, whose only valid values are `alwa
 
 #### Scenario: Valid mode round-trips
 - **WHEN** the user saves `always`, `smart`, or `off`
-- **THEN** the next read returns that mode and the settings file contains only `initMode`
+- **THEN** the next read returns that mode and the saved document retains its other settings
+
+#### Scenario: Saving another setting preserves the mode
+- **WHEN** the user saves another owned setting while a valid `initMode` is stored
+- **THEN** the saved document keeps that mode
 
 #### Scenario: Invalid update is refused
 - **WHEN** a settings request supplies an unknown key or a mode other than `always`, `smart`, or `off`
-- **THEN** the request fails and the saved mode is unchanged
+- **THEN** the request fails and the saved value is unchanged
 
 #### Scenario: Both legacy switches were enabled
 - **WHEN** an existing file has `autoInitOpenspec: true` and `autoInitCodegraph: true` and no valid `initMode`
@@ -34,7 +38,7 @@ The plugin SHALL persist one mode, `initMode`, whose only valid values are `alwa
 - **THEN** reading returns the valid `initMode` and ignores the legacy switches
 
 ### Requirement: Settings page exposes one accessible three-state control
-The plugin's settings page SHALL replace the two per-tool switches with one initialization control labelled 初始化 in Chinese and Initialization in English. Its three choices SHALL be 总是 / 智能 / 关闭 in Chinese and Always / Smart / Off in English, respectively. It SHALL reflect the saved mode, disable the control while saving, show a failed save as an error, and keep the previously saved mode on failure.
+The plugin's Settings section SHALL replace the two per-tool initialization switches with one native control labelled 初始化 in Chinese and Initialization in English. Its three choices SHALL be 总是 / 智能 / 关闭 in Chinese and Always / Smart / Off in English, respectively. It SHALL reflect the saved mode, disable the control while saving, show a failed save as an error, and keep the previously saved mode on failure.
 
 #### Scenario: One control reflects the saved mode
 - **WHEN** the settings page loads for a saved `always`, `smart`, or `off` mode
@@ -49,33 +53,41 @@ The plugin's settings page SHALL replace the two per-tool switches with one init
 - **THEN** the page shows an error and the control returns to the previously saved mode
 
 ### Requirement: Automatic mode initializes missing artifacts in the background
-When the mode is `always`, a new session SHALL plan and run the bundled CodeGraph initialization when `.codegraph` is missing, and the bundled OpenSpec initialization when `openspec` is missing and the workflow row is active. Runs SHALL preserve the existing project-root, background, non-blocking, sandbox-policy, read-only skip, cross-process lock, and failure-isolation behavior. `smart` and `off` SHALL NOT start background initialization.
+When `initMode` is `always`, a new session SHALL plan background runs for missing artifacts: bundled CodeGraph initialization for `.codegraph` and bundled OpenSpec (`hiss-cli`) initialization for `.hiss`. The project root SHALL be the nearest ancestor with `.git`, or the session directory otherwise. Runs SHALL stay non-blocking and preserve sandbox policy, read-only skips, cross-process locking, and log-only failures. `smart` and `off` SHALL NOT start background initialization.
 
 #### Scenario: Automatic mode initializes both tools
-- **WHEN** the mode is `always` and a new writable session opens a project missing both artifacts while the workflow row is active
+- **WHEN** the mode is `always` and a new writable session opens a project missing both artifacts
 - **THEN** both bundled initializations run in the background in the project root without blocking the session
 
-#### Scenario: Workflow row gates OpenSpec
-- **WHEN** the mode is `always`, the workflow row is inactive, and the project misses both artifacts
-- **THEN** only CodeGraph is initialized in the background
+#### Scenario: Existing artifacts are skipped
+- **WHEN** the mode is `always` and one artifact already exists
+- **THEN** automatic mode skips the corresponding initialization and keeps the other missing artifact eligible
 
-#### Scenario: Existing artifacts and read-only sessions are skipped
-- **WHEN** an artifact already exists or the session is read-only
-- **THEN** automatic mode skips the corresponding initialization and the session still opens
+#### Scenario: Read-only sessions start nothing
+- **WHEN** the mode is `always` and the session is read-only
+- **THEN** automatic mode schedules no initialization and the session still opens
+
+#### Scenario: Failure stays isolated
+- **WHEN** a background initialization exits nonzero, times out, or is aborted
+- **THEN** the plugin logs the outcome, releases the lock, and the session continues
 
 #### Scenario: Non-automatic modes never start background initialization
 - **WHEN** a new session opens in `smart` or `off` mode
 - **THEN** the plugin schedules no background initialization
 
 ### Requirement: Smart mode lets the model choose per tool
-In `smart` mode the model SHALL receive standing permission to decide separately whether each missing artifact is worth initializing for the current task, and may choose either tool, both, or neither. It SHALL initialize CodeGraph only when structural code exploration benefits from an index, and OpenSpec only when the workflow row is active and the task is a Full change or explicitly requests OpenSpec. Direct and Focused tasks SHALL NOT initialize OpenSpec.
+In `smart` mode the model SHALL receive standing permission to decide independently whether each missing artifact warrants initialization for the current task, choosing either tool, both, or neither. CodeGraph SHALL initialize only when `.codegraph` is missing and the task needs structural exploration; OpenSpec only when `.hiss` is missing and the task is a Full change or explicitly requests OpenSpec. Direct and Focused tasks SHALL NOT initialize OpenSpec unless the user explicitly requests it.
 
 #### Scenario: Full change permits OpenSpec
-- **WHEN** the mode is `smart`, the workflow row is active, the project has no `openspec`, and the task is classified as a Full change
+- **WHEN** the mode is `smart`, the project has no `.hiss`, and the task is classified as a Full change
 - **THEN** the model guidance permits running the bundled OpenSpec initialization directly for that task
 
+#### Scenario: Explicit OpenSpec request permits initialization
+- **WHEN** the mode is `smart`, the project has no `.hiss`, and the user explicitly requests OpenSpec for a small task
+- **THEN** the model guidance permits running the bundled OpenSpec initialization for that task
+
 #### Scenario: Light tasks skip OpenSpec
-- **WHEN** the mode is `smart`, the workflow row is active, and the task is Direct or Focused
+- **WHEN** the mode is `smart` and the task is Direct or Focused without an explicit OpenSpec request
 - **THEN** the model guidance does not initialize OpenSpec
 
 #### Scenario: CodeGraph is chosen independently
@@ -91,7 +103,7 @@ In `smart` mode the model SHALL receive standing permission to decide separately
 - **THEN** the model guidance tells the model not to initialize that tool
 
 ### Requirement: Model-initiated initialization respects session boundaries
-When the model chooses to initialize in `smart` mode, it SHALL use the bundled command for that tool in the project root through its normal shell tool, without installing a global CLI, downloading another runtime, requiring an extra user confirmation, or bypassing the session sandbox. It SHALL skip initialization in a read-only session, treat a failed run as non-fatal, and continue without repeating that initialization for the same task unless the user asks.
+When the model chooses to initialize in `smart` mode, it SHALL first confirm the artifact is missing, then run the bundled command for that tool in the project root through its normal shell tool. It SHALL NOT install a global CLI, download another runtime, require extra user confirmation, or bypass the session sandbox. It SHALL skip read-only sessions and treat a failed run as non-fatal without retrying that initialization for the same task unless the user asks.
 
 #### Scenario: Direct execution in a writable session
 - **WHEN** the model decides initialization is justified in a writable `smart` session
@@ -106,7 +118,7 @@ When the model chooses to initialize in `smart` mode, it SHALL use the bundled c
 - **THEN** the model reports the failure, continues with available alternatives, and does not retry that initialization for the same task unless the user asks
 
 ### Requirement: Off mode disables plugin and model initialization
-In `off` mode the plugin SHALL neither schedule background initialization nor direct the model to initialize missing artifacts. It SHALL keep the bundled CLI, workflow commands, and manual initialization available when the user explicitly requests them; the model SHALL obtain that explicit request before initializing.
+In `off` mode the plugin SHALL neither schedule background initialization nor direct the model to initialize missing artifacts. It SHALL keep the bundled commands, workflow commands, and manual initialization available when the user explicitly requests them; the model SHALL obtain that explicit request before initializing.
 
 #### Scenario: Off mode leaves missing artifacts untouched
 - **WHEN** the mode is `off` and a session opens a project missing both artifacts
@@ -117,11 +129,15 @@ In `off` mode the plugin SHALL neither schedule background initialization nor di
 - **THEN** the bundled initialization may run
 
 ### Requirement: Model guidance has one mode-aware authority
-Model-facing guidance for initialization, CodeGraph, and the OpenSpec workflow SHALL agree with the active mode. The CodeGraph tool description SHALL NOT unconditionally tell the model to initialize an unindexed workspace, and workflow prompts SHALL NOT require a separate confirmation when `smart` mode already grants permission. Saving a mode SHALL guide subsequent turns and new sessions without a restart, while an operation already running may finish.
+Model-facing guidance for initialization, CodeGraph, and the OpenSpec workflow SHALL agree with the active mode. The CodeGraph tool description SHALL NOT unconditionally tell the model to initialize an unindexed workspace, and workflow prompts SHALL NOT require extra confirmation when `smart` mode already grants permission. Saving a mode SHALL guide subsequent turns and new sessions without a restart, while an operation already running may finish.
 
 #### Scenario: Smart mode is not contradicted by workflow prompts
-- **WHEN** `smart` mode grants initialization for a Full change and a workflow skill or `/openspec` prompt is loaded
+- **WHEN** `smart` mode grants initialization for a Full change and a workflow skill or `/hiss` prompt is loaded
 - **THEN** the combined instructions do not also require stopping to ask for initialization permission
+
+#### Scenario: CodeGraph guidance stays descriptive
+- **WHEN** CodeGraph guidance is assembled
+- **THEN** it names the bundled tool and `projectPath` without instructing the model to initialize the workspace
 
 #### Scenario: Automatic and off modes do not reuse smart instructions
 - **WHEN** the mode is `always` or `off`

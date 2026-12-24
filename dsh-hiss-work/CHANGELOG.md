@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- 修正 `hiss` 与 `hiss-explore` 技能中将 `config.yml` 当作可用配置文件的说明，统一只读取 `.hiss/config.yaml`。
+- 修正工作流技能与 `/hiss` 提示中无效的 `hiss-cli instructions --json` 示例，改为带目标以及（除 `create` 外）变更名的完整命令。
+
 ## [6.1.0] - 2026-12-24
 
 ### Added
@@ -36,7 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **BREAKING** `/workflow` 只保留 `status` 与 `migrate [--apply]`；`on` / `off` 返回用法错误。
 - **BREAKING** `/fix` 与 `/feat` 始终使用统一分级提示，不再有独立回退提示。
 - **BREAKING** 删除 Plugins 页的四开关标签页；Settings 页（初始化模式、子智能体、全局与项目规则）保留，标题为 `dsh-hiss-work`。
-- OpenSpec CLI 改为包内第一方实现（`bin/openspec.js` + `lib/openspec/`）：只用 Node 内置模块、不联网、不查 `PATH`，磁盘契约与 JSON 字段不变；实现 `init`、`context`、`list`、`show`、`status`、`instructions`、`new change`、`validate`、`archive`、`sync specs`、`version`，不实现 store、workset、lifecycle、preset、feedback、dashboard、config profile、install、update。
+- OpenSpec CLI 改为包内第一方实现（`bin/hiss-cli.js` + `lib/hiss-cli/`）：只用 Node 内置模块、不联网、不查 `PATH`，使用 `.hiss/` 目录与 `.hiss.yaml` 变更元数据；实现 `init`、`context`、`list`、`show`、`status`、`instructions`、`new change`、`validate`、`archive`、`sync specs`、`version`，不实现 store、workset、lifecycle、preset、feedback、dashboard、config profile、install、update。
 - 运行时技能改为第一方派生版本 `lib/skills/<name>/`，上游原样基线保留在 `upstream/<source>/<name>/`（不注册、不手改）；`upstream.lock.json` 记录每个技能的基线与派生哈希，`sync-upstream` 刷新基线并报告需要移植的技能，移植后用 `--accept` 确认。
 - Git Bash 的 shell realm 改为运行时用 `ctx.isolate` 创建，patch 不再携带 `isolate` 与平台 `disabled`。
 

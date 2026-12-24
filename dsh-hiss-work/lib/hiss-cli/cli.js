@@ -38,8 +38,6 @@ const BOOLEAN_OPTIONS = new Set([
 	"--no-validate",
 	"--skip-specs",
 	"--no-animation",
-	"--help",
-	"-h",
 	"--force",
 ]);
 
@@ -65,7 +63,7 @@ function parseOptions(tokens) {
 				continue;
 			}
 			if (BOOLEAN_OPTIONS.has(token)) {
-				const name = token === "-y" ? "yes" : token === "-h" ? "help" : token.slice(2);
+				const name = token === "-y" ? "yes" : token.slice(2);
 				options[name] = true;
 				continue;
 			}
@@ -147,6 +145,7 @@ export function run(argv, io = {}) {
 		write(stdout, jsonMode ? jsonText(payload) : text);
 		return 0;
 	};
+	const emitVersion = () => emit({ version: PACKAGE_VERSION }, `${PACKAGE_VERSION}\n`);
 
 	try {
 		if (argv.length === 0) throw usageError("Missing command.");
@@ -155,11 +154,7 @@ export function run(argv, io = {}) {
 			write(stdout, USAGE + "\n");
 			return 0;
 		}
-		if (first === "--version" || first === "-V") {
-			if (jsonMode) return emit({ version: PACKAGE_VERSION });
-			write(stdout, `${PACKAGE_VERSION}\n`);
-			return 0;
-		}
+		if (first === "--version" || first === "-V") return emitVersion();
 		if (argv.slice(1).includes("--help") || argv.slice(1).includes("-h")) {
 			write(stdout, USAGE + "\n");
 			return 0;
@@ -168,9 +163,7 @@ export function run(argv, io = {}) {
 		switch (first) {
 			case "version": {
 				if (positionals.length > 0) throw usageError(`version takes no arguments (got "${positionals[0]}").`);
-				if (jsonMode) return emit({ version: PACKAGE_VERSION });
-				write(stdout, `${PACKAGE_VERSION}\n`);
-				return 0;
+				return emitVersion();
 			}
 			case "init": {
 				if (positionals.length > 1) throw usageError("init accepts at most one path argument.");

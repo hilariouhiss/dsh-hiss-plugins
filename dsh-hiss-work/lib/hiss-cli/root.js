@@ -58,6 +58,11 @@ export function paths(root) {
 	return { hissDir, changesDir, specsDir, archiveDir };
 }
 
+/** Whether a directory entry names an active change directory. */
+export function isActiveChangeEntry(entry) {
+	return entry.isDirectory() && entry.name !== "archive" && !entry.name.startsWith(".");
+}
+
 /** The planningHome JSON object. */
 export function planningHome(root) {
 	return {

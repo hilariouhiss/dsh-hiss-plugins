@@ -26,7 +26,7 @@
 - 窄测试：`cd dsh-hiss-work && node --test test/path/to/file.test.js`；若子进程受沙箱限制报 `spawn EPERM`，或要一次跑完包内全部测试，用 `node --test-isolation=none --test [files]`。
 - 上游校验：`pnpm check:upstream`（离线核对基线与派生哈希）。`pnpm run sync:upstream -- <source> <ref>` 只在开发期联网刷新基线并打印需移植的差异，移植后用 `node scripts/sync-upstream.mjs --accept <registered-name...>` 确认，`--notices` 重生成 `THIRD_PARTY_NOTICES.md`。不手改锁摘要或许可/出处记录。
 - 冒烟：`pnpm smoke`（`node scripts/smoke-profile.mjs`）：打包、临时 profile 安装、启动 PATH 上的真实 `dsh`；需要网络与 `pnpm`，在普通 shell（非受限沙箱）运行。发布前必须跑。
-- 校验器：`cd dsh-hiss-work && node bin/hiss-check.js commit-msg <file>`、`node bin/hiss-check.js changelog [path]`（退出码 0 通过、1 校验失败、2 用法错误；`--json` 输出结构化结果）。规格 CLI 在仓库根用 `node bin/hiss-cli.js <cmd>`（读取 `.hiss/`）。
+- 校验器：`cd dsh-hiss-work && node bin/hiss-check.js commit-msg <file>`、`node bin/hiss-check.js changelog [path]`（退出码 0 通过、1 校验失败、2 用法错误；`--json` 输出结构化结果）。规格 CLI 在仓库根用 `node dsh-hiss-work/bin/hiss-cli.js <cmd>`（读取 `.hiss/`）。
 
 ## 本文件维护的约定
 

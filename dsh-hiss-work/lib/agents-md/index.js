@@ -5,7 +5,7 @@ import { onSettingsChange, readSettingsSync, settingsPath } from "../setup/setti
 import { projectRootOf } from "../setup/plan.js";
 import { agentsFileHash, fingerprintOf } from "./fingerprint.js";
 import { buildAgentsMdPrompt } from "./prompt.js";
-import { agentsMdStatePath, readState, writeState } from "./state.js";
+import { defaultStatePath, readState, writeState } from "./state.js";
 
 /**
  * The opt-out `autoAgentsMd` add-on: on activation, on new sessions and when the
@@ -28,10 +28,11 @@ import { agentsMdStatePath, readState, writeState } from "./state.js";
  * @param {object} [options] - test seams.
  * @param {string} [options.settingsPath] - the settings document to read.
  * @param {string} [options.statePath] - the maintenance state file to read and write.
+ * @returns {{ idle: () => Promise<void> }} waits for checks scheduled so far to settle.
  */
 export function mountAgentsMd(ctx, options = {}) {
 	const settingsFile = options.settingsPath ?? settingsPath(homedir());
-	const statePath = options.statePath ?? agentsMdStatePath(homedir());
+	const statePath = options.statePath ?? defaultStatePath();
 
 	/** Log one line; a broken logger must never break activation or a check. */
 	const log = (level, message, error) => {
@@ -113,21 +114,24 @@ export function mountAgentsMd(ctx, options = {}) {
 		const state = await readState(statePath);
 		const entry = state[root];
 		const sameFingerprint = entry?.fingerprint === fingerprint;
+		const markDone = async (hash) => {
+			state[root] = {
+				status: "done",
+				fingerprint,
+				agentsHash: hash,
+				attempts: entry.attempts,
+				queuedAt: entry.queuedAt,
+			};
+			await writeState(statePath, state);
+			info(`AGENTS.md maintenance complete for ${root}`);
+		};
 
 		// Done at the current fingerprint: nothing to do and no rewrite.
 		if (entry?.status === "done" && sameFingerprint) return undefined;
 
 		if (entry?.status === "pending" && sameFingerprint) {
 			if (agentsHash !== entry.agentsHash) {
-				state[root] = {
-					status: "done",
-					fingerprint,
-					agentsHash,
-					attempts: entry.attempts,
-					queuedAt: entry.queuedAt,
-				};
-				await writeState(statePath, state);
-				info(`AGENTS.md maintenance complete for ${root}`);
+				await markDone(agentsHash);
 				return undefined;
 			}
 			if (entry.agentsHash === null) {
@@ -150,15 +154,7 @@ export function mountAgentsMd(ctx, options = {}) {
 				};
 				return (await queuePrompt(agent, root, true, nextEntry, state)) ? root : undefined;
 			}
-			state[root] = {
-				status: "done",
-				fingerprint,
-				agentsHash: entry.agentsHash,
-				attempts: entry.attempts,
-				queuedAt: entry.queuedAt,
-			};
-			await writeState(statePath, state);
-			info(`AGENTS.md maintenance complete for ${root}`);
+			await markDone(entry.agentsHash);
 			return undefined;
 		}
 
@@ -195,6 +191,14 @@ export function mountAgentsMd(ctx, options = {}) {
 		ctx.inject(["agents"], (agentCtx) => {
 			const activate = () => {
 				const stops = [];
+				const listActiveAgents = () => {
+					try {
+						return agentCtx.agents?.list?.() ?? [];
+					} catch (error) {
+						warn("could not list active sessions for AGENTS.md maintenance", error);
+						return [];
+					}
+				};
 				if (typeof agentCtx.on === "function") {
 					try {
 						const stop = agentCtx.on("agent/created", (event) => {
@@ -208,26 +212,13 @@ export function mountAgentsMd(ctx, options = {}) {
 				try {
 					const stop = onSettingsChange((next) => {
 						if (next?.autoAgentsMd === false) return;
-						let listed;
-						try {
-							listed = agentCtx.agents?.list?.() ?? [];
-						} catch (error) {
-							warn("could not list active sessions for AGENTS.md maintenance", error);
-							return;
-						}
-						for (const agent of listed) schedule(agent);
+						for (const agent of listActiveAgents()) schedule(agent);
 					});
 					if (typeof stop === "function") stops.push(stop);
 				} catch (error) {
 					warn("could not subscribe to settings changes", error);
 				}
-				let open = [];
-				try {
-					open = agentCtx.agents?.list?.() ?? [];
-				} catch (error) {
-					warn("could not list active sessions for AGENTS.md maintenance", error);
-				}
-				for (const agent of open) schedule(agent);
+				for (const agent of listActiveAgents()) schedule(agent);
 				return () => {
 					for (const stop of stops) {
 						try {
@@ -247,4 +238,5 @@ export function mountAgentsMd(ctx, options = {}) {
 			}
 		});
 	}
+	return { idle: () => chain };
 }

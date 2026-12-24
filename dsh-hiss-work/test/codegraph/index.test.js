@@ -12,8 +12,8 @@ import {
 	guidanceFor,
 } from "../../lib/codegraph/index.js";
 
-function makeContext({ manager, inject, plugin } = {}) {
-	const captures = { sections: [], plugins: [], registrations: [], logs: [] };
+function makeContext({ manager } = {}) {
+	const captures = { sections: [], plugins: [], logs: [] };
 	const ctx = {
 		logger: {
 			warn(message) { captures.logs.push(String(message)); },
@@ -30,12 +30,10 @@ function makeContext({ manager, inject, plugin } = {}) {
 			return undefined;
 		},
 		plugin(pluginModule, config) {
-			if (plugin) return plugin(pluginModule, config);
 			captures.plugins.push({ plugin: pluginModule, config });
 			return { dispose() {} };
 		},
 		inject(services, callback) {
-			if (inject) return inject(services, callback);
 			if (services.includes("systemPrompt")) callback(ctx);
 			return undefined;
 		},
@@ -90,7 +88,6 @@ test("applyCodegraph registers the bundled server with an available mcpManager",
 	const manager = fakeManager();
 	const { ctx, captures } = makeContext({ manager });
 	applyCodegraph(ctx);
-	assert.equal(captures.registrations.length, 0);
 	assert.equal(manager.calls.length, 1);
 	assert.equal(manager.calls[0].name, "codegraph");
 	assert.equal(manager.calls[0].entry.command, bundledCodegraph().command);

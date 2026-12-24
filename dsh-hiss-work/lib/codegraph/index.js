@@ -39,14 +39,8 @@ function entryFromInfo(info, cwd) {
 function configFromInfo(info, cwd, serverName) {
 	const entry = entryFromInfo(info, cwd);
 	return {
-		transport: "stdio",
+		...entry,
 		serverName,
-		command: entry.command,
-		args: entry.args,
-		env: entry.env,
-		cwd: entry.cwd,
-		toolCallTimeoutMs: TOOL_CALL_TIMEOUT_MS,
-		startupTimeoutMs: STARTUP_TIMEOUT_MS,
 		closeTimeoutMs: 5000,
 		expandTemplates: false,
 		failOnStartupError: false,

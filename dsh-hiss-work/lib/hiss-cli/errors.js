@@ -4,7 +4,7 @@
  */
 
 /** The fixed command surface. */
-export const SUPPORTED_COMMANDS = [
+const SUPPORTED_COMMANDS = [
 	"init [path]",
 	"context",
 	"list [--specs]",

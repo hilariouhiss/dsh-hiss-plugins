@@ -40,7 +40,9 @@ test("the /hiss instruction selects the full workflow and carries the request", 
 	assert.ok(text.includes(CLI));
 	assert.match(text, /full change|full workflow/iu);
 	assert.match(text, /`hiss-cli context --json` and `hiss-cli list --json`/u);
-	assert.match(text, /hiss-cli instructions --json/u);
+	assert.match(text, /hiss-cli instructions <artifact\|create\|apply\|archive> --change <name> --json/u);
+	assert.match(text, /omit `--change` for `create`/u);
+	assert.doesNotMatch(text, /instructions --json/u);
 	assert.doesNotMatch(text, /`openspec /u);
 	assert.doesNotMatch(text, /\/openspec/u);
 	assert.match(text, /do not install|never install/iu);
@@ -56,6 +58,10 @@ test("local workflow skills defer initialization to active setup guidance", () =
 	assert.doesNotMatch(text, /`openspec /u);
 	assert.doesNotMatch(text, /Never run openspec init or install anything without the user's permission/u);
 	assert.match(text, /Never install or upgrade a global CLI/u);
+	assert.match(text, /hiss-cli context --json` and `hiss-cli list --json/u);
+	assert.match(text, /hiss-cli instructions <artifact\|create\|apply\|archive> --change <name> --json/u);
+	assert.match(text, /omit `--change` for `create`/u);
+	assert.doesNotMatch(text, /instructions --json/u);
 });
 
 test("the policy carries no workflow-inactive branch and names only dsh-hiss-work", () => {

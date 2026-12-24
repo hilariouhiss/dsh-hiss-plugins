@@ -5,9 +5,9 @@
  * names are replaced so no second artifact workflow is opened.
  * @module dsh-hiss-work/workflow/skills
  */
-import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
+import { parseSkillFile } from "../skill-file.js";
 import { workflowSkillText } from "./policy.js";
 import { bundledHissSkills } from "./hiss-skills.js";
 
@@ -81,12 +81,8 @@ const WRAPPERS = [
 /** Read one derived engineering skill, stripping its frontmatter. */
 function derivedEngineeringSkill(name) {
 	const path = fileURLToPath(new URL(`../skills/${name}/SKILL.md`, import.meta.url));
-	const raw = readFileSync(path, "utf8");
-	const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/u.exec(raw);
-	if (!match) throw new Error(`invalid derived skill: ${name}`);
-	const description = /^description:\s*(.+)$/mu.exec(match[1])?.[1]?.trim();
-	if (!description) throw new Error(`missing derived description: ${name}`);
-	return { name, description, content: match[2].trim(), path, resourceBase: { kind: "directory", path: dirname(path) }, source: "upstream-superpowers" };
+	const parsed = parseSkillFile(path);
+	return { name, description: parsed.description, content: parsed.content, path, resourceBase: { kind: "directory", path: dirname(path) }, source: "upstream-superpowers" };
 }
 
 /**

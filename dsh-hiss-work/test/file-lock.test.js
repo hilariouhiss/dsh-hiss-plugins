@@ -10,14 +10,19 @@ test("two file-lock holders serialize their read-modify-write sections", async (
 	const target = join(dir, "state.json");
 	const order = [];
 	let release;
+	let markStarted;
+	let first;
+	let second;
+	const firstStarted = new Promise((resolve) => { markStarted = resolve; });
 	try {
-		const first = withFileLock(target, async () => {
+		first = withFileLock(target, async () => {
 			order.push("first-start");
+			markStarted();
 			await new Promise((resolve) => { release = resolve; });
 			order.push("first-end");
 		});
-		await new Promise((resolve) => setTimeout(resolve, 20));
-		const second = withFileLock(target, async () => {
+		await firstStarted;
+		second = withFileLock(target, async () => {
 			order.push("second-start");
 		});
 		await new Promise((resolve) => setTimeout(resolve, 20));
@@ -26,6 +31,8 @@ test("two file-lock holders serialize their read-modify-write sections", async (
 		await Promise.all([first, second]);
 		assert.deepEqual(order, ["first-start", "first-end", "second-start"]);
 	} finally {
+		release?.();
+		await Promise.allSettled([first, second]);
 		rmSync(dir, { recursive: true, force: true });
 	}
 });

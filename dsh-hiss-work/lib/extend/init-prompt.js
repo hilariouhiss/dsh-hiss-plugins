@@ -69,7 +69,7 @@ export function buildInitPrompt(cwd) {
 		"Change only `AGENTS.md` files — no source, configuration, or other documentation edits. Do not commit anything. Do not run installs, builds, test suites, network calls, or destructive commands merely to discover facts; inspect the repository instead.",
 		"",
 		"## 3. Choose content and write the file",
-		"- Choose the smallest accurate set of content that gives a future agent what it needs from the verified evidence. Continue once the evidence is sufficient; do not ask for routine confirmation.",
+		"- Choose the smallest accurate set of content that gives a future agent what it needs from the verified evidence.",
 		"Use only the sections this repository needs; omit empty ones. A useful order:",
 		sections,
 		"",

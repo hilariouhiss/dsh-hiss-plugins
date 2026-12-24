@@ -83,7 +83,7 @@
 		"skills": {
 			"hiss": {
 				"base": "926a419fe96d149f1c82956553eb17d2c3cce69bb4e0e320a1fef1bc75d6c3a2",
-				"derived": "7a49192770c081a15bfa10a49c3444ba85a037d4227328ed9dcf3350afb3450a"
+				"derived": "0768f7716d874985b48f143a6033315f89b415c5f858d0bf98d5b44ce58d5102"
 			},
 			"hiss-apply-change": {
 				"base": "b4e294b84604485ad8778fce0995bc41ce083591f7d06db9bd9bb7663196a07c",
@@ -103,7 +103,7 @@
 			},
 			"hiss-explore": {
 				"base": "e17d83556fdd5b831e645e17b0a822c189b9a3164afd18dff2cfc820d13a2862",
-				"derived": "ecdd3aae377bb38a1c1517c2944124bd619ba170157ebd9115a8ce71b22a2341"
+				"derived": "d28f32f5b638656a8cbfab508016a6c07946b7315534ab51fe2f05d624200ad0"
 			},
 			"hiss-ff-change": {
 				"base": "1a2bdb60dc6a721b98cb7a14d3f833139f3a6bfb87a028eedaad15c727db86ba",

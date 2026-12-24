@@ -111,31 +111,22 @@ function createEnv(options = {}) {
 		effect: options.effect,
 		on: options.on,
 	});
+	let mounted;
 	return {
 		repo,
 		root,
 		settingsFile,
 		statePath,
 		host,
-		mount: () => mountAgentsMd(host.ctx, { settingsPath: settingsFile, statePath }),
+		mount: () => {
+			mounted = mountAgentsMd(host.ctx, { settingsPath: settingsFile, statePath });
+			return mounted;
+		},
+		idle: () => mounted.idle(),
 	};
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** Wait for a condition driven by the add-on's asynchronous state work. */
-async function waitFor(predicate, label = "condition", timeout = 2000) {
-	const deadline = Date.now() + timeout;
-	while (!(await predicate())) {
-		if (Date.now() > deadline) throw new Error(`timed out waiting for ${label}`);
-		await sleep(5);
-	}
-}
-
-/** Let the serialized chain and any pending filesystem work settle. */
-async function settle(ms = 40) {
-	await sleep(ms);
-}
 
 const entryOf = async (statePath, root) => (await readState(statePath))[root];
 
@@ -146,8 +137,7 @@ test("missing AGENTS.md queues one hidden agents-md notice and records pending s
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
 
-	await waitFor(async () => (await entryOf(env.statePath, env.root)) !== undefined, "pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 1, "one follow-up is queued");
 	const [message] = agent.followups;
@@ -175,13 +165,11 @@ test("a still-missing file queues again on a later check with attempts increment
 	env.mount();
 	const first = recordingAgent(env.repo);
 	env.host.fireAgentCreated(first);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.attempts === 1, "first pending state");
-	await settle();
+	await env.idle();
 
 	const second = recordingAgent(env.repo);
 	env.host.fireAgentCreated(second);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.attempts === 2, "second pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(first.followups.length, 1);
 	assert.equal(second.followups.length, 1);
@@ -208,7 +196,7 @@ test("a done entry at the current fingerprint queues nothing and does not rewrit
 	t.after(() => mounted.host.dispose());
 	mounted.mount();
 	for (const agent of agents) mounted.host.fireAgentCreated(agent);
-	await settle();
+	await mounted.idle();
 
 	assert.equal(agents.reduce((total, agent) => total + agent.followups.length, 0), 0, "nothing is queued");
 	assert.equal(readFileSync(env.statePath, "utf8"), before, "the state file is not rewritten");
@@ -232,8 +220,7 @@ test("a changed repository fingerprint queues a refresh notice for an existing A
 	env.mount();
 	const agent = recordingAgent(repo);
 	env.host.fireAgentCreated(agent);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.fingerprint === newFingerprint, "new pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 1);
 	assert.deepEqual(agent.followups[0].source, { kind: "agents-md", form: "notice", summary: "Refresh AGENTS.md for this repository" });
@@ -261,8 +248,7 @@ test("a pending entry becomes done without a prompt when AGENTS.md changed", asy
 	env.mount();
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.status === "done", "done state");
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 0);
 	assert.deepEqual(await entryOf(env.statePath, env.root), { status: "done", fingerprint, agentsHash: nextHash, attempts: 1, queuedAt: 55 });
@@ -279,8 +265,7 @@ test("an unchanged existing file is retried once and then finalized done without
 	env.mount();
 	const retryAgent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(retryAgent);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.attempts === 2, "retry pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(retryAgent.followups.length, 1, "one retry is queued");
 	assert.equal(retryAgent.followups[0].source.summary, "Refresh AGENTS.md for this repository");
@@ -292,8 +277,7 @@ test("an unchanged existing file is retried once and then finalized done without
 
 	const finalizeAgent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(finalizeAgent);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.status === "done", "done state");
-	await settle();
+	await env.idle();
 
 	assert.equal(finalizeAgent.followups.length, 0, "the unchanged retry finalizes without a prompt");
 	const finalized = await entryOf(env.statePath, env.root);
@@ -301,7 +285,7 @@ test("an unchanged existing file is retried once and then finalized done without
 
 	const laterAgent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(laterAgent);
-	await settle();
+	await env.idle();
 	assert.equal(laterAgent.followups.length, 0, "a done entry at the same fingerprint stays quiet");
 	assert.deepEqual(await entryOf(env.statePath, env.root), finalized);
 });
@@ -319,8 +303,7 @@ test("a fingerprint change while pending queues for the new fingerprint and rese
 	env.mount();
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.fingerprint === newFingerprint, "new pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 1);
 	assert.equal(agent.followups[0].source.summary, "Generate AGENTS.md for this repository");
@@ -344,7 +327,7 @@ test("a disabled switch queues nothing and leaves state untouched", async (t) =>
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
 	notifySettingsChange({ autoAgentsMd: false });
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 0);
 	assert.equal(readFileSync(env.statePath, "utf8"), before);
@@ -364,7 +347,7 @@ test("a read-only sandbox policy skips queueing without changing state", async (
 	env.mount();
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 0);
 	assert.equal(readFileSync(env.statePath, "utf8"), before);
@@ -387,7 +370,7 @@ test("a read-only policy also skips finalizing a changed file and leaves state u
 	env.mount();
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 0);
 	assert.equal(readFileSync(env.statePath, "utf8"), before, "the state file is not rewritten in a read-only session");
@@ -400,7 +383,7 @@ test("the sandbox policy is read from ctx.sandboxPolicy when ctx.get is unavaila
 	env.mount();
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 0);
 	assert.equal(existsSync(env.statePath), false, "no state file is created");
@@ -417,8 +400,7 @@ test("a throwing or missing followup logs a warning and leaves state unchanged",
 	env.mount();
 	const throwing = recordingAgent(env.repo, { throws: new Error("queue exploded") });
 	env.host.fireAgentCreated(throwing);
-	await waitFor(() => env.host.calls.warnings.length === 1, "warning for throwing followup");
-	await settle();
+	await env.idle();
 
 	assert.equal(env.host.calls.warnings.length, 1);
 	assert.match(env.host.calls.warnings[0], /^dsh-hiss-work: /);
@@ -427,8 +409,7 @@ test("a throwing or missing followup logs a warning and leaves state unchanged",
 
 	const missing = { session: { header: { cwd: env.repo } } };
 	env.host.fireAgentCreated(missing);
-	await waitFor(() => env.host.calls.warnings.length === 2, "warning for missing followup");
-	await settle();
+	await env.idle();
 
 	assert.match(env.host.calls.warnings[1], /^dsh-hiss-work: /);
 	assert.equal(readFileSync(env.statePath, "utf8"), before);
@@ -441,8 +422,7 @@ test("a failing sandbox policy lookup is logged and never breaks the session", a
 	env.mount();
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
-	await waitFor(() => env.host.calls.warnings.length === 1, "warning for policy failure");
-	await settle();
+	await env.idle();
 
 	assert.match(env.host.calls.warnings[0], /^dsh-hiss-work: /);
 	assert.ok(env.host.calls.warnings[0].includes("policy unavailable"));
@@ -463,11 +443,7 @@ test("mount checks open agents returned by agents.list()", async (t) => {
 
 	const firstRoot = projectRootOf(firstRepo);
 	const secondRoot = projectRootOf(secondRepo);
-	await waitFor(async () => {
-		const state = await readState(env.statePath);
-		return state[firstRoot]?.status === "pending" && state[secondRoot]?.status === "pending";
-	}, "both open projects checked");
-	await settle();
+	await env.idle();
 
 	assert.equal(firstAgent.followups.length, 1);
 	assert.equal(secondAgent.followups.length, 1);
@@ -481,28 +457,26 @@ test("enabling the switch through onSettingsChange checks the listed agents, whi
 	const env = createEnv({ settings: { autoAgentsMd: false }, agents: [agentA] });
 	t.after(() => env.host.dispose());
 	env.mount();
-	await settle();
+	await env.idle();
 
 	assert.equal(agentA.followups.length, 0, "disabled at mount");
 	assert.equal(existsSync(env.statePath), false);
 
 	writeFileSync(env.settingsFile, JSON.stringify({ autoAgentsMd: true }));
 	notifySettingsChange(readSettingsSync(env.settingsFile));
-	await waitFor(async () => (await entryOf(env.statePath, projectRootOf(repoA)))?.status === "pending", "queued after enabling");
-	await settle();
+	await env.idle();
 	assert.equal(agentA.followups.length, 1, "enabling triggers a check for the listed agent");
 
 	const agentB = recordingAgent(repoB);
 	env.host.setAgents([agentA, agentB]);
 	// The notification value gates scheduling independently of the settings file.
 	notifySettingsChange({ autoAgentsMd: false });
-	await settle();
+	await env.idle();
 	assert.equal(agentB.followups.length, 0, "a false notification schedules nothing");
 	assert.equal((await readState(env.statePath))[projectRootOf(repoB)], undefined, "no state for the unscheduled project");
 
 	notifySettingsChange({ autoAgentsMd: true });
-	await waitFor(async () => (await entryOf(env.statePath, projectRootOf(repoB)))?.status === "pending", "queued after second enable");
-	await settle();
+	await env.idle();
 	assert.equal(agentB.followups.length, 1, "the newly listed agent is checked when enabled");
 });
 
@@ -515,8 +489,7 @@ test("two concurrent agents for one project queue only once", async (t) => {
 	t.after(() => env.host.dispose());
 	env.mount();
 
-	await waitFor(async () => (await entryOf(env.statePath, root))?.status === "pending", "pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(first.followups.length + second.followups.length, 1, "only one concurrent agent queues");
 	const firstEntry = await entryOf(env.statePath, root);
@@ -528,8 +501,7 @@ test("two concurrent agents for one project queue only once", async (t) => {
 	const fourth = recordingAgent(repo);
 	env.host.fireAgentCreated(third);
 	env.host.fireAgentCreated(fourth);
-	await waitFor(async () => (await entryOf(env.statePath, root))?.attempts === 2, "second pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(third.followups.length + fourth.followups.length, 1);
 	assert.equal(first.followups.length + second.followups.length + third.followups.length + fourth.followups.length, 2);
@@ -549,7 +521,7 @@ test("disposal unsubscribes the agent and settings listeners", async (t) => {
 	writeFileSync(env.settingsFile, JSON.stringify({ autoAgentsMd: true }));
 	env.host.setAgents([agent]);
 	notifySettingsChange(readSettingsSync(env.settingsFile));
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 0, "no check runs after disposal");
 	assert.equal(existsSync(env.statePath), false, "no state is written after disposal");
@@ -561,8 +533,7 @@ test("mounting without effect support still checks agents and listens", async (t
 	env.mount();
 	const agent = recordingAgent(env.repo);
 	env.host.fireAgentCreated(agent);
-	await waitFor(async () => (await entryOf(env.statePath, env.root))?.status === "pending", "pending state");
-	await settle();
+	await env.idle();
 
 	assert.equal(agent.followups.length, 1);
 	assert.deepEqual(env.host.calls.warnings, []);

@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { writeJsonAtomic } from "../json-file.js";
 import { settingsPath } from "../setup/settings.js";
 
 /**
@@ -52,12 +52,5 @@ export async function readState(path) {
  * @returns {Promise<void>}
  */
 export async function writeState(path, state) {
-	await mkdir(dirname(path), { recursive: true });
-	const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`;
-	try {
-		await writeFile(temporary, `${JSON.stringify(state, null, 2)}\n`);
-		await rename(temporary, path);
-	} finally {
-		await unlink(temporary).catch(() => {});
-	}
+	await writeJsonAtomic(path, state);
 }

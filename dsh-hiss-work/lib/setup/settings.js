@@ -1,7 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { writeJsonAtomic } from "../json-file.js";
 
 /**
  * Bundle settings, owned by the carrier row.
@@ -246,12 +246,5 @@ export function readSettingsSync(path) {
  * @returns {Promise<void>}
  */
 export async function writeSettings(path, settings) {
-	await mkdir(dirname(path), { recursive: true });
-	const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`;
-	try {
-		await writeFile(temporary, `${JSON.stringify(normalizeSettings(settings), null, 2)}\n`);
-		await rename(temporary, path);
-	} finally {
-		await unlink(temporary).catch(() => {});
-	}
+	await writeJsonAtomic(path, normalizeSettings(settings));
 }

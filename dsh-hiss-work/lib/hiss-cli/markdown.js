@@ -6,18 +6,12 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-const REQUIREMENT_HEADER = /^###\s+Requirement:\s*(.*?)\s*$/iu;
+export const REQUIREMENT_HEADER = /^###\s+Requirement:\s*(.*?)\s*$/iu;
 export const SCENARIO_HEADER = /^####\s+Scenario:\s*(.*?)\s*$/iu;
-const ANY_HEADING = /^(#{1,6})\s+/u;
 
 /** Normalize a requirement name for matching: trimmed, single spaces, case-folded. */
 export function normalizeName(name) {
 	return String(name).trim().replace(/\s+/gu, " ");
-}
-
-/** Case-insensitive matching key for a requirement name. */
-export function nameKey(name) {
-	return normalizeName(name).toLowerCase();
 }
 
 /** Split normalized LF lines without a BOM. */
@@ -31,7 +25,7 @@ export function stripComments(text) {
 }
 
 /** Split a document into top-level `## ` sections with positional indexes. */
-export function topLevelSections(lines) {
+function topLevelSections(lines) {
 	const sections = [];
 	let current = null;
 	for (let index = 0; index < lines.length; index++) {
@@ -58,7 +52,7 @@ export function topLevelSections(lines) {
  * @param {string} raw requirement block beginning with `### Requirement:`.
  * @returns {{name: string, text: string, scenarios: {name: string, rawText: string}[], raw: string}} parsed block.
  */
-export function parseRequirementBlock(raw) {
+function parseRequirementBlock(raw) {
 	const lines = toLines(raw);
 	const header = lines[0]?.match(REQUIREMENT_HEADER);
 	const name = header ? normalizeName(header[1]) : "";

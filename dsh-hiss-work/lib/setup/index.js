@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { acquireFileLock } from "../file-lock.js";
+import { applyPromptSections } from "../prompt-sections.js";
 import { dispatch } from "./actions.js";
 import { INIT_SECTION, initGuidance, planInits } from "./plan.js";
 import { createQueue } from "./queue.js";
@@ -132,29 +133,16 @@ async function serveSettings(path, request, response, rules, serial = (work) => 
 
 /** Make the active initialization mode part of each model turn's system prompt. */
 function registerInitGuidance(ctx, path) {
-	if (typeof ctx.inject !== "function") return;
-	ctx.inject(["systemPrompt"], (promptCtx) => {
-		const service = promptCtx.systemPrompt;
-		if (service === undefined || typeof service.section !== "function") return;
-		const register = () => service.section({
-			name: INIT_SECTION,
-			order: 8,
-			interpolate: false,
-			replacement: "The project initialization mode has changed.",
-			retirement: "The project initialization guidance no longer applies.",
-			text: () => initGuidance({
-				mode: readSettingsSync(path).initMode,
-			}),
-		});
-		if (typeof promptCtx.effect === "function") {
-			promptCtx.effect(() => {
-				const dispose = register();
-				return () => dispose?.();
-			}, "hiss-work.init-guidance");
-		} else {
-			register();
-		}
-	});
+	applyPromptSections(ctx, "hiss-work.init-guidance", () => [{
+		name: INIT_SECTION,
+		order: 8,
+		interpolate: false,
+		replacement: "The project initialization mode has changed.",
+		retirement: "The project initialization guidance no longer applies.",
+		text: () => initGuidance({
+			mode: readSettingsSync(path).initMode,
+		}),
+	}]);
 }
 
 /** Mount the settings route when this profile has a Web server; other profiles lose only the page. */

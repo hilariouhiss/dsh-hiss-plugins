@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
-import { homedir } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { writeJsonAtomic } from "../json-file.js";
+import { applyPromptSections } from "../prompt-sections.js";
 
 /**
  * Plugin-owned global and project rules, plus the system-prompt text they
@@ -81,14 +80,7 @@ export function readRulesSync(path) {
  * @returns {Promise<void>}
  */
 export async function writeRules(path, rules) {
-	await mkdir(dirname(path), { recursive: true });
-	const temporary = `${path}.${String(process.pid)}.${randomUUID()}.tmp`;
-	try {
-		await writeFile(temporary, `${JSON.stringify(normalizeRules(rules), null, 2)}\n`);
-		await rename(temporary, path);
-	} finally {
-		await unlink(temporary).catch(() => {});
-	}
+	await writeJsonAtomic(path, normalizeRules(rules));
 }
 
 /** The platform-comparable spelling of one path. */
@@ -205,22 +197,7 @@ export function ruleSectionDefinitions(getRules) {
  * @returns {void}
  */
 export function applyRulesPrompt(ctx, getRules) {
-	if (typeof ctx.inject !== "function") return;
-	ctx.inject(["systemPrompt"], (promptCtx) => {
-		const service = promptCtx.systemPrompt;
-		if (service === undefined || typeof service.section !== "function") return;
-		const register = () => ruleSectionDefinitions(getRules).map((definition) => service.section(definition));
-		if (typeof promptCtx.effect === "function") {
-			promptCtx.effect(() => {
-				const disposers = register();
-				return () => {
-					for (const dispose of disposers) dispose?.();
-				};
-			}, "hiss-work.rules-prompt");
-		} else {
-			register();
-		}
-	});
+	applyPromptSections(ctx, "hiss-work.rules-prompt", () => ruleSectionDefinitions(getRules));
 }
 
 /** Readable text for anything a rejected promise throws. */
@@ -282,16 +259,15 @@ export async function dispatchRules(body, deps) {
 	const content = body?.content;
 	if (typeof content !== "string") return refusal("invalid-content", "rule content must be a string");
 	if (Buffer.byteLength(content, "utf8") > MAX_RULE_BYTES) return refusal("too-large", `rule content exceeds ${String(MAX_RULE_BYTES)} bytes`);
-	const next = normalizeRules(current);
-	if (scope === "global") next.global = content;
-	else if (content.trim() === "") delete next.projects[projectKey(next.projects, workspace.path)];
-	else next.projects[projectKey(next.projects, workspace.path)] = content;
+	if (scope === "global") current.global = content;
+	else if (content.trim() === "") delete current.projects[projectKey(current.projects, workspace.path)];
+	else current.projects[projectKey(current.projects, workspace.path)] = content;
 	try {
-		await deps.saveRules(next);
+		await deps.saveRules(current);
 	} catch (error) {
 		return refusal("write-failed", messageOf(error));
 	}
-	return { ok: true, value: viewOf(scope, next, deps.storePath, workspace) };
+	return { ok: true, value: viewOf(scope, current, deps.storePath, workspace) };
 }
 
 /**

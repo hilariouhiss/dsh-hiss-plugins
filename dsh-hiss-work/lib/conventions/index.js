@@ -1,4 +1,5 @@
 import { homedir } from "node:os";
+import { applyPromptSections } from "../prompt-sections.js";
 import { onSettingsChange, readSettingsSync, settingsPath } from "../setup/settings.js";
 import { installCommitMsgHook, removeCommitMsgHook } from "./hooks.js";
 import { CONVENTIONAL_COMMITS_RULE, CONVENTIONAL_COMMITS_SECTION, KEEP_A_CHANGELOG_RULE, KEEP_A_CHANGELOG_SECTION } from "./rules.js";
@@ -54,40 +55,24 @@ export function mountConventions(ctx, options = {}) {
 	};
 
 	// Prompt sections: the text callback reads the settings document on every assembly.
-	if (typeof ctx.inject === "function") {
-		ctx.inject(["systemPrompt"], (promptCtx) => {
-			const service = promptCtx.systemPrompt;
-			if (service === undefined || typeof service.section !== "function") return;
-			const register = () => [
-				{
-					name: CONVENTIONAL_COMMITS_SECTION,
-					order: 10,
-					interpolate: false,
-					replacement: "The Conventional Commits rule has changed.",
-					retirement: "The Conventional Commits rule no longer applies.",
-					text: () => (isSwitchOn(read(), "conventionalCommits") ? CONVENTIONAL_COMMITS_RULE : ""),
-				},
-				{
-					name: KEEP_A_CHANGELOG_SECTION,
-					order: 11,
-					interpolate: false,
-					replacement: "The Keep a Changelog rule has changed.",
-					retirement: "The Keep a Changelog rule no longer applies.",
-					text: () => (isSwitchOn(read(), "keepAChangelog") ? KEEP_A_CHANGELOG_RULE : ""),
-				},
-			].map((definition) => service.section(definition));
-			if (typeof promptCtx.effect === "function") {
-				promptCtx.effect(() => {
-					const disposers = register();
-					return () => {
-						for (const dispose of disposers) dispose?.();
-					};
-				}, "hiss-work.conventions-rules");
-			} else {
-				register();
-			}
-		});
-	}
+	applyPromptSections(ctx, "hiss-work.conventions-rules", () => [
+		{
+			name: CONVENTIONAL_COMMITS_SECTION,
+			order: 10,
+			interpolate: false,
+			replacement: "The Conventional Commits rule has changed.",
+			retirement: "The Conventional Commits rule no longer applies.",
+			text: () => (isSwitchOn(read(), "conventionalCommits") ? CONVENTIONAL_COMMITS_RULE : ""),
+		},
+		{
+			name: KEEP_A_CHANGELOG_SECTION,
+			order: 11,
+			interpolate: false,
+			replacement: "The Keep a Changelog rule has changed.",
+			retirement: "The Keep a Changelog rule no longer applies.",
+			text: () => (isSwitchOn(read(), "keepAChangelog") ? KEEP_A_CHANGELOG_RULE : ""),
+		},
+	]);
 
 	// Skills: keep one disposer per registered convention skill and sync it with the switches.
 	let skillsService;
@@ -236,5 +221,3 @@ export function mountConventions(ctx, options = {}) {
 		subscribe();
 	}
 }
-
-export { CONVENTIONAL_COMMITS_RULE, CONVENTIONAL_COMMITS_SECTION, CONVENTIONAL_COMMITS_SKILL, KEEP_A_CHANGELOG_RULE, KEEP_A_CHANGELOG_SECTION, KEEP_A_CHANGELOG_SKILL, conventionalCommitsSkill, keepAChangelogSkill };

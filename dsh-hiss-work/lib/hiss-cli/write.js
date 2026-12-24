@@ -14,11 +14,11 @@ import {
 	parseSpec,
 	renderSpec,
 } from "./markdown.js";
-import { paths, rootOutput } from "./root.js";
+import { isActiveChangeEntry, paths, rootOutput } from "./root.js";
 import { loadChangeMeta, loadConfig } from "./yaml.js";
 
 /** Today's local date as YYYY-MM-DD. */
-export function localDate(date = new Date()) {
+function localDate(date = new Date()) {
 	const pad = (value) => String(value).padStart(2, "0");
 	return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
@@ -88,7 +88,7 @@ export function newChangeCommand(root, name, options = {}) {
 		);
 	}
 	const config = loadConfig(root.path);
-	const schema = options.schema ?? config.schema ?? "spec-driven";
+	const schema = options.schema ?? config.schema;
 	if (schema !== "spec-driven") {
 		throw new HissCliError("unsupported_schema", `Unsupported schema "${schema}".`, "Use schema: spec-driven.");
 	}
@@ -321,7 +321,7 @@ function activeChangeNames(root) {
 	const { changesDir } = paths(root);
 	if (!existsSync(changesDir)) return [];
 	return readdirSync(changesDir, { withFileTypes: true })
-		.filter((entry) => entry.isDirectory() && entry.name !== "archive" && !entry.name.startsWith("."))
+		.filter(isActiveChangeEntry)
 		.map((entry) => entry.name)
 		.sort();
 }
@@ -409,16 +409,8 @@ export function archiveCommand(root, name, options = {}) {
 			"Remove the existing archive or rename the change before archiving.",
 		);
 	}
-	let results = [];
-	let totals = emptyCounts();
-	let specsUpdated = false;
-	if (!options.skipSpecs) {
-		const merged = mergeChange(root, name);
-		results = merged.results;
-		totals = merged.totals;
-		specsUpdated = merged.specsUpdated;
-		writeMerges(root, results);
-	}
+	const merged = options.skipSpecs ? { results: [], totals: emptyCounts(), specsUpdated: false } : mergeChange(root, name);
+	if (!options.skipSpecs) writeMerges(root, merged.results);
 	mkdirSync(archiveDir, { recursive: true });
 	moveDirectory(changeDir, destination);
 	return {
@@ -426,9 +418,9 @@ export function archiveCommand(root, name, options = {}) {
 			change: name,
 			archivedAs,
 			path: destination,
-			specsUpdated,
-			totals,
-			specs: results.map((result) => ({ capability: result.capability, action: result.action, counts: result.counts })),
+			specsUpdated: merged.specsUpdated,
+			totals: merged.totals,
+			specs: merged.results.map((result) => ({ capability: result.capability, action: result.action, counts: result.counts })),
 		},
 		root: rootOutput(root),
 	};

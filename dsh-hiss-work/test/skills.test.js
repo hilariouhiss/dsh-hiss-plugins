@@ -201,6 +201,7 @@ test("OpenSpec-derived skills reference only first-party hiss-cli commands", () 
 	let examples = 0;
 	for (const [path, text] of texts) {
 		assert.doesNotMatch(text, /\bopsx\b/iu, `${path} keeps an opsx alias`);
+		assert.doesNotMatch(text, /\bconfig\.yml\b/u, `${path} names config.yml, which hiss-cli does not read`);
 		assert.doesNotMatch(text, /--store\b|--schema\b|--help\b/u, `${path} keeps an unimplemented CLI flag`);
 		assert.doesNotMatch(text, /\b(?:stores?|worksets?|lifecycle|presets?|feedback|dashboards?|profiles?)\b/iu, `${path} keeps a removed feature branch`);
 		assert.doesNotMatch(text, /skill is (?:installed|unavailable)/iu, `${path} keeps a skill-install condition`);

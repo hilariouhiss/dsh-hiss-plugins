@@ -101,7 +101,7 @@ try {
 		].join("\n"),
 	);
 	/** Package names as their manifests publish them (the directory is not always the package name). */
-	const bundled = PLUGINS.map((pkg) => JSON.parse(readFileSync(join(ROOT, pkg, "package.json"), "utf8")).name);
+	const bundled = [...tarballOf.keys()];
 	writeFileSync(
 		join(profileDir, "package.json"),
 		JSON.stringify(
