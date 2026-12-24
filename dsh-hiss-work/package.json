@@ -33,7 +33,7 @@
 	"type": "module",
 	"main": "./lib/index.js",
 	"bin": {
-		"openspec": "./bin/openspec.js"
+		"hiss-cli": "./bin/hiss-cli.js"
 	},
 	"dependencies": {
 		"@colbymchenry/codegraph": "1.6.7"

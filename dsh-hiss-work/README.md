@@ -1,6 +1,6 @@
 # dsh-hiss-work
 
-一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）、Windows **Git Bash**、包内**第一方 OpenSpec CLI**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。没有功能开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+一个 DeepSeek Harness **bundle 插件**（v6.0.0）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`、`/simplify`）、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。没有功能开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 安装与升级
 
@@ -17,13 +17,15 @@ dsh plugin --profile web add dsh-hiss-work
 2. 旧配置无需手工迁移：新文件不存在时，插件只读回退到 `~/.dsh/hiss-plugins.json` 与 `~/.dsh/hiss-rules.json`；首次保存写入新文件，旧文件永不修改或删除。
 3. 项目内已有的 `.dsh-hiss-plugins/migration-backup/` 不再读写；新的备份写入 `.dsh-hiss-work/migration-backup/`。
 
+从 6.0.0 之前的预览版升级时还要注意 CLI 改名（不兼容）：斜杠命令 `/openspec` 改为 `/hiss`，13 个项目级技能名 `openspec` / `openspec-*` 改为 `hiss` / `hiss-*`，项目目录 `openspec/` 改为 `.hiss/`、变更元数据 `.openspec.yaml` 改为 `.hiss.yaml`；旧目录与旧元数据不再被读取，需要手工迁移或重新 `hiss-cli init`。
+
 ## 一行常开插件
 
 `cordis.patch.yml` 只插入一行 `dsh-hiss-work`（顶层行，绝不包进 `cordis:group`）。`lib/index.js` 不声明必需注入，每个功能通过 `ctx.inject` 挂载自己需要的服务：缺少某个可选服务时只失去对应功能，其余照常工作。
 
 | 功能 | 挂载内容 |
 |---|---|
-| 工作流 | `hiss-work:workflow` 提示段、统一技能包、`/openspec`、冲突项目级技能迁移 |
+| 工作流 | `hiss-work:workflow` 提示段、统一技能包、`/hiss`、冲突项目级技能迁移 |
 | ponytail | 6 个技能、`hiss-work:ponytail` 提示段、`/ponytail lite\|full\|ultra\|off` |
 | 扩展命令 | `/init`、`/fix`、`/feat`、`/review`，以及 `hiss-fix`、`hiss-feat`、`hiss-review`、`hiss-init`、`simplify` 技能 |
 | Git Bash | Windows 上在自己的 shell realm 中提供宿主 `bash` 工具，不替换宿主根 `shell` |
@@ -40,7 +42,7 @@ Git Bash 的 realm 在运行时用 `ctx.isolate("shell").isolate("settings")` �
 - `/fix [symptom]`、`/feat [feature]`：始终使用统一分级提示（定位根因 / 理解需求 → 探索方案 → 选择 → 实施验证），不设例行确认，只在需要用户决定时问一个具体问题。识别到修复或新增功能的自然语言意图时自动加载 `hiss-fix` / `hiss-feat` 技能。
 - `/review [target]`：只读审查并报告，不修改文件。识别到审查意图时自动加载 `hiss-review` 技能。
 - `/simplify [target or focus]`：用户与模型都可调用的精简技能；保留含义、行为、公共契约与有意义的覆盖。
-- `/openspec [request]`：显式选择完整规格流程，提示中携带包内 CLI 的绝对命令。
+- `/hiss [request]`：显式选择完整规格流程，提示中携带包内 `hiss-cli` 的绝对命令。
 - `/ponytail [lite|full|ultra|off]`：切换懒人模式等级；`off` 关闭。
 - `/workflow status`（或无参数）：报告工作流始终开启。`/workflow on|off` 不再存在，返回用法错误。
 - `/workflow migrate [--apply]`：只读预览或执行旧工作流产物迁移；`--apply` 先把原文件备份到 `.dsh-hiss-work/migration-backup/<UTC-timestamp>/`，不提交 git。
@@ -59,31 +61,33 @@ Git Bash 的 realm 在运行时用 `ctx.isolate("shell").isolate("settings")` �
 
 插件激活时，会把项目级 `.agents/skills`、`.dsh/skills` 中与插件技能同名的条目（目录包需含 `SKILL.md`，也处理顶层 `.md`）原样移动到项目内 `.dsh-hiss-work/migration-backup/<UTC-timestamp>/`，保留原相对路径；不覆盖已有备份、不动无关技能、不删除备份。
 
-## 第一方 OpenSpec CLI
+## 第一方 hiss-cli
 
-`bin/openspec.js` + `lib/openspec/` 是包内第一方实现：只用 Node 内置模块，不联网，不查 `PATH`，不需要全局安装。模型与后台初始化都通过 `lib/workflow/openspec-cli.js` 生成的绝对命令调用：
+`bin/hiss-cli.js` + `lib/hiss-cli/` 是包内第一方实现（OpenSpec 规格流程的 CLI）：只用 Node 内置模块，不联网，不查 `PATH`，不需要全局安装。模型与后台初始化都通过 `lib/workflow/hiss-cli.js` 生成的绝对命令调用：
 
 ```
-"<宿主 node>" "<已安装包>/bin/openspec.js" <命令> [选项]
+"<宿主 node>" "<已安装包>/bin/hiss-cli.js" <命令> [选项]
 ```
 
 命令集：`init [path]`、`context`、`list [--specs]`、`show <item> [--type change|spec] [--no-scenarios]`、`status --change <name>`、`instructions <artifact|create|apply|archive> --change <name>`、`new change <name>`、`validate [item] [--all] [--specs] [--strict]`、`archive <name>`、`sync specs`、`version`。每个命令都支持 `--json`；无法继续时返回 `{ ok: false, error: { code, message, recovery } }` 并以非零状态退出。
 
-磁盘契约与旧版一致，现有项目无需迁移：`openspec/config.yaml`、`openspec/specs/<capability>/spec.md`、`openspec/changes/<name>/{.openspec.yaml,proposal.md,design.md,tasks.md,specs/<capability>/spec.md}`、`openspec/changes/archive/<YYYY-MM-DD>-<name>/`；delta 段头 `## Purpose` 与 `## ADDED|MODIFIED|REMOVED|RENAMED Requirements`；`status` / `instructions` 的 JSON 字段名不变。
+磁盘契约：`.hiss/config.yaml`、`.hiss/specs/<capability>/spec.md`、`.hiss/changes/<name>/{.hiss.yaml,proposal.md,design.md,tasks.md,specs/<capability>/spec.md}`、`.hiss/changes/archive/<YYYY-MM-DD>-<name>/`；delta 段头 `## Purpose` 与 `## ADDED|MODIFIED|REMOVED|RENAMED Requirements`。只识别 `.hiss/` 与 `.hiss.yaml`，旧的 `openspec/` 目录与 `.openspec.yaml` 既不会读取也不会写入。
 
-不实现：store、workset、lifecycle、preset、feedback、dashboard、config profile、独立 `install`、指令文件 `update`。根解析取最近的含 `openspec/` 的祖先目录，只有 `init` 会创建根。
+`init` 创建 `.hiss/`（含 `config.yaml`、`specs/`、`changes/`、`changes/archive/`）并写入内容为 `*` 的 `.hiss/.gitignore`，让该目录整体忽略自己，不改项目根 `.gitignore`；已初始化的根（`.hiss/config.yaml` 已存在）不写任何文件，既有 `.hiss/.gitignore` 不会被覆盖。本仓库自身的 `.hiss/` 是需要入库跟踪的规格树，因此没有自忽略文件。
+
+不实现：store、workset、lifecycle、preset、feedback、dashboard、config profile、独立 `install`、指令文件 `update`。根解析取最近的含 `.hiss/` 的祖先目录，只有 `init` 会创建根。
 
 ## 技能包与上游同步
 
-运行时注册的是 `lib/skills/<name>/` 下的第一方派生技能（29 个：10 个 Superpowers、6 个 Ponytail、13 个 OpenSpec），名称与上游一致。上游原样基线保留在 `upstream/<source>/<name>/`，只用于出处与同步，运行时永不注册、也不应手改。
+运行时注册的是 `lib/skills/<name>/` 下的第一方派生技能（29 个：10 个 Superpowers、6 个 Ponytail、13 个 OpenSpec）。Superpowers 与 Ponytail 沿用上游名称；OpenSpec 派生的 13 个注册为 `hiss`、`hiss-explore`、`hiss-propose`、`hiss-new-change`、`hiss-continue-change`、`hiss-ff-change`、`hiss-update-change`、`hiss-apply-change`、`hiss-verify-change`、`hiss-sync-specs`、`hiss-archive-change`、`hiss-bulk-archive-change`、`hiss-onboard`（上游名 `openspec` / `openspec-*` 只留在基线里）。上游原样基线保留在 `upstream/<source>/<name>/`，只用于出处与同步，运行时永不注册、也不应手改。
 
 派生规则：
 
 - Superpowers：`superpowers:<skill>` 引用改为插件的裸技能名；创建或依赖 `docs/superpowers` 规格/计划与 `.superpowers/` 规划草稿的指示改为走统一工作流；宿主相关的技能目录与市场安装步骤改为 DSH 等价说法。
 - Ponytail：第三方宿主的安装、市场与更新说明改为“随 dsh-hiss-work 内置”；`/ponytail` 等级切换保留。
-- OpenSpec：删除 store、workset、lifecycle、preset、feedback、dashboard、config profile 分支；去掉“若该技能已安装”的条件（13 个技能始终一起提供）；剩余命令示例都在第一方 CLI 的命令集内；初始化许可指向插件的初始化引导。CLI 前缀提示仍由运行时生成，技能文件不硬编码路径。
+- OpenSpec：删除 store、workset、lifecycle、preset、feedback、dashboard、config profile 分支；去掉“若该技能已安装”的条件（13 个技能始终一起提供）；命令示例改用 `hiss-cli`、路径改用 `.hiss/`、交叉引用改用 `hiss-*`，剩余命令都在第一方 CLI 的命令集内；初始化许可指向插件的初始化引导。CLI 前缀提示仍由运行时生成，技能文件不硬编码路径；方法名 OpenSpec 与上游署名保留。
 
-`upstream.lock.json` 按来源记录固定的上游版本或提交，并按技能记录 `base`（派生所依据的基线哈希）与 `derived`（`lib/skills/<name>` 的哈希）。
+`upstream.lock.json` 按来源记录固定的上游版本或提交，并按技能的注册名记录 `base`（派生所依据的基线哈希）与 `derived`（`lib/skills/<name>` 的哈希）；OpenSpec 来源的注册名与上游基线名通过 `hiss` ↔ `openspec`、`hiss-<x>` ↔ `openspec-<x>` 映射。
 
 ```powershell
 node scripts/sync-upstream.mjs --check              # 离线校验基线与派生哈希
@@ -108,8 +112,8 @@ Settings 页的 `dsh-hiss-work` 一节包含：
 
 `initMode`：
 
-- `always`：新会话打开缺少产物的可写项目时，后台用随包命令初始化 `.codegraph` 与 `openspec`；沿用会话沙箱、只读跳过、跨进程项目锁、后台不阻塞、失败只记日志。
-- `smart`：不启动后台初始化；系统提示把该设置作为一次性授权，让模型按任务分别决定是否运行随包初始化，无需再次询问。CodeGraph 只在缺少 `.codegraph` 且任务需要结构探索时考虑；OpenSpec 只在缺少 `openspec/` 且任务是 Full change 或用户明确要求时初始化。只读会话跳过，不绕过沙箱。
+- `always`：新会话打开缺少产物的可写项目时，后台用随包命令初始化 `.codegraph` 与 `.hiss`；沿用会话沙箱、只读跳过、跨进程项目锁、后台不阻塞、失败只记日志。
+- `smart`：不启动后台初始化；系统提示把该设置作为一次性授权，让模型按任务分别决定是否运行随包初始化，无需再次询问。CodeGraph 只在缺少 `.codegraph` 且任务需要结构探索时考虑；OpenSpec 规格只在缺少 `.hiss/` 且任务是 Full change 或用户明确要求时用 `hiss-cli init` 初始化。只读会话跳过，不绕过沙箱。
 - `off`：不后台初始化，也不指导模型主动初始化；用户明确要求时仍可运行随包初始化。缺省、损坏或无法识别的值都读取为 `off`。
 
 旧文档的 `autoInitOpenspec` 与 `autoInitCodegraph` 都为 `true` 时读取为 `always`，其他组合读取为 `off`；文件里同时有合法 `initMode` 时以新值为准。保存只写 `initMode`。
@@ -134,9 +138,10 @@ Settings 页的 `dsh-hiss-work` 一节包含：
 
 ## 已知边界
 
-- DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件的派生技能覆盖同名用户级副本；项目目录里另放的同名技能仍不能被 runtime 覆盖（冲突条目由迁移移入备份）。自动工作流技能使用 `hiss-` 前缀名，避免覆盖用户级常见同名技能；`/simplify` 沿用既有 runtime 名称。
+- DSH 的技能优先级是项目级高于插件 runtime、runtime 高于用户级。插件的派生技能覆盖同名用户级副本；项目目录里另放的同名技能仍不能被 runtime 覆盖（冲突条目由迁移移入备份）。OpenSpec 派生技能与自动工作流技能使用 `hiss` / `hiss-` 前缀名，避免覆盖用户级常见同名技能；`/simplify` 沿用既有 runtime 名称。
 - 工作流编排是模型指令与技能注册层面的，不是文件系统强制拦截；模型仍可能误判复杂度、意图或写出额外文件。
-- 第一方 CLI 只实现插件技能用到的命令集；需要 store、workset、lifecycle、preset、dashboard 等能力的项目应继续使用官方 CLI。根解析取最近的含 `openspec/` 的祖先目录，因此祖先链上无关的 `openspec/` 目录会被当作根。
+- 第一方 `hiss-cli` 只实现插件技能用到的命令集；需要 store、workset、lifecycle、preset、dashboard 等能力的项目应继续使用官方 OpenSpec CLI。根解析取最近的含 `.hiss/` 的祖先目录，因此祖先链上无关的 `.hiss/` 目录会被当作根；旧的 `openspec/` 目录不再被识别。
+- `.hiss/.gitignore` 只在 `hiss-cli init` 新建根时写入，之后不会被自动补写或覆盖；需要让规格入库跟踪的项目自行删除它并用 `git add -f` 纳入版本控制。
 - 用途子智能体的模型覆盖依赖后端声明 `agentOptions` 能力；不支持的后端只应用名称和提示词。工具可用性限制只作用于进程内 spawn/fork 子智能体；受限预设中的 shell 命令仍可能访问网络。
 - CodeGraph 平台 bundle 体积较大（当前 win32-x64 解包约 277 MB），由安装时的可选依赖提供；缺少对应平台包时 CodeGraph MCP 记录警告且不启动，其余功能继续工作。
 - 插件支持 DSH `^0.3.0-rc.1 || ^0.4.0-alpha.1`（`engines.dsh` 单独决定兼容性，当前在 `0.4.0-alpha.1` 上验证）与 Node 24.22.3+；`@deepseek-ai/*` 只进 peer/dev，开发与测试固定在 `0.4.0-alpha.1`。
@@ -149,4 +154,4 @@ pnpm test                       # 离线；根脚本跑所有包测试与 tag �
 pnpm check:upstream             # 离线核对基线与派生技能哈希
 ```
 
-在 DSH 沙箱内 `pnpm test` 若因子进程限制报 `spawn EPERM`，在包目录运行 `node --test-isolation=none --test`。测试离线，不依赖全局 `openspec` 或全局 `codegraph`。实现保持纯 JS + JSDoc、ESM、TAB、双引号、分号、LF。发布前按仓库约定走 `node scripts/smoke-profile.mjs` 真实安装冒烟。
+在 DSH 沙箱内 `pnpm test` 若因子进程限制报 `spawn EPERM`，在包目录运行 `node --test-isolation=none --test`。测试离线，不依赖全局 `hiss-cli`、`openspec` 或全局 `codegraph`。实现保持纯 JS + JSDoc、ESM、TAB、双引号、分号、LF。发布前按仓库约定走 `node scripts/smoke-profile.mjs` 真实安装冒烟。

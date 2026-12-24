@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import { workflowSkillText } from "./policy.js";
-import { bundledOpenspecSkills } from "./openspec-skills.js";
+import { bundledHissSkills } from "./hiss-skills.js";
 
 /** Engineering skills derived from the Superpowers baseline. */
 export const UPSTREAM_SKILLS = [
@@ -43,7 +43,7 @@ const WRAPPERS = [
 			"# Planning entry (unified replacement)",
 			"",
 			"First triage the task. For Direct work, do not create a design document or run a brainstorming ritual. For Focused work, clarify only the decisions that affect the change and state the approach in conversation.",
-			"For a Full change, OpenSpec is the sole owner: use its explore/propose workflow and write only its artifacts. Do not write docs/superpowers/specs or any second specification. Do not run openspec init unless the active dsh-hiss-work initialization guidance or the user explicitly authorizes it. Never install or upgrade a global CLI.",
+			"For a Full change, OpenSpec is the sole owner: use its explore/propose workflow and write only its artifacts. Do not write docs/superpowers/specs or any second specification. Do not run hiss-cli init unless the active dsh-hiss-work initialization guidance or the user explicitly authorizes it. Never install or upgrade a global CLI.",
 		].join("\n"),
 	},
 	{
@@ -99,6 +99,6 @@ export function workflowSkills(cliCommand) {
 		{ name: "hiss-workflow", description: "Triage task complexity, choose Direct, Focused or Full change, and run the unified OpenSpec plus engineering workflow", content: workflowSkillText(cliCommand), source: "plugin" },
 		...WRAPPERS.map((skill) => ({ ...skill, source: "plugin" })),
 		...UPSTREAM_SKILLS.map(derivedEngineeringSkill),
-		...bundledOpenspecSkills(cliCommand),
+		...bundledHissSkills(cliCommand),
 	];
 }

@@ -24,7 +24,7 @@ import { buildFixSkill } from "./fix-prompt.js";
 import { buildFeatSkill } from "./feat-prompt.js";
 import { buildReviewPrompt, buildReviewSkill } from "./review-prompt.js";
 import { simplifySkill } from "./simplify-skill.js";
-import { openspecCommand } from "../workflow/openspec-cli.js";
+import { hissCliCommand } from "../workflow/hiss-cli.js";
 import { commandPrompt } from "../workflow/policy.js";
 
 /** The command is argument-free; extra input is a usage error, not a silent no-op. */
@@ -89,7 +89,7 @@ function automaticWorkflowSkills() {
  * @param {import("@deepseek-ai/cordis").Context} ctx - host context.
  */
 export function mountExtend(ctx) {
-	const cliCommand = openspecCommand();
+	const cliCommand = hissCliCommand();
 	ctx.inject(["commands"], (commandCtx) => {
 		commandCtx.commands.register({
 			name: "fix",

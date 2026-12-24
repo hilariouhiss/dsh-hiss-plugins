@@ -1,12 +1,12 @@
 /**
  * The workflow layer mounted by the single plugin entry. It owns the unified skill
- * pack, the triage prompt section, the `/openspec` command and legacy project-skill
+ * pack, the triage prompt section, the `/hiss` command and legacy project-skill
  * migration. Each contribution mounts through its own `ctx.inject`, so a profile
  * missing an optional service loses only that contribution.
  * @module dsh-hiss-work/workflow
  */
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
-import { openspecCommand } from "./openspec-cli.js";
+import { hissCliCommand } from "./hiss-cli.js";
 import { adoptionText, workflowPrompt } from "./policy.js";
 import { workflowSkills } from "./skills.js";
 import { migrateProjectSkillsForCwd } from "./project-skills.js";
@@ -16,7 +16,7 @@ import { migrateProjectSkillsForCwd } from "./project-skills.js";
  * @param {import("@deepseek-ai/cordis").Context} ctx
  */
 export function mountWorkflow(ctx) {
-	const cliCommand = openspecCommand();
+	const cliCommand = hissCliCommand();
 	ctx.inject(["systemPrompt"], (promptCtx) => {
 		promptCtx.systemPrompt.section({
 			name: "hiss-work:workflow",
@@ -31,10 +31,10 @@ export function mountWorkflow(ctx) {
 	});
 	ctx.inject(["commands"], (commandCtx) => {
 		commandCtx.commands.register({
-			name: "openspec",
-			description: "Use the bundled OpenSpec CLI for a full change workflow",
+			name: "hiss",
+			description: "Use the bundled hiss-cli for a full change workflow",
 			input: { hint: "[<request>]" },
-			handler: (invocation) => runOpenspec(invocation, cliCommand),
+			handler: (invocation) => runHiss(invocation, cliCommand),
 		});
 	});
 	// Project skills outrank plugin runtime skills. Move known legacy project entries
@@ -73,11 +73,11 @@ function migrateForAgent(ctx, agent) {
  * @param {string} cliCommand
  * @returns {{ kind: "success", text: string }}
  */
-function runOpenspec(invocation, cliCommand) {
+function runHiss(invocation, cliCommand) {
 	const request = invocation.rawInput.trim();
 	invocation.agent.followup(createUserMessage({
 		content: [{ type: "text", text: workflowPrompt({ request, cliCommand }) }],
-		source: { kind: "openspec", form: "notice", summary: "Use the OpenSpec workflow" },
+		source: { kind: "hiss", form: "notice", summary: "Use the OpenSpec workflow" },
 	}));
 	return {
 		kind: "success",

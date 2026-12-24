@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { apply, inject, name } from "../lib/index.js";
 
-const ALL_COMMANDS = ["feat", "fix", "init", "openspec", "ponytail", "review", "workflow"];
+const ALL_COMMANDS = ["feat", "fix", "hiss", "init", "ponytail", "review", "workflow"];
 
 function capturesOf() {
 	return {
@@ -169,8 +169,9 @@ test("apply mounts setup, Subagent defaults, CodeGraph, workflow, ponytail, exte
 
 		// Workflow, ponytail, extend and control commands, skills and sections.
 		assert.deepEqual(commandNames(calls), ALL_COMMANDS, "all seven host commands are registered");
+		assert.equal(commandNames(calls).includes("openspec"), false, "/openspec is not registered");
 		const skills = skillNames(calls);
-		for (const expected of ["hiss-workflow", "openspec", "ponytail", "hiss-fix", "hiss-feat", "hiss-review", "hiss-init", "simplify"]) {
+		for (const expected of ["hiss-workflow", "hiss", "ponytail", "hiss-fix", "hiss-feat", "hiss-review", "hiss-init", "simplify"]) {
 			assert.ok(skills.includes(expected), `skill ${expected} is registered`);
 		}
 		const sections = sectionNames(calls);
@@ -215,12 +216,14 @@ test("a host without skills loses only the runtime skills and every host command
 		const sent = [];
 		const agent = { followup(message) { sent.push(message); } };
 		const signal = new AbortController().signal;
-		for (const commandName of ["feat", "fix", "openspec", "review"]) {
+		for (const commandName of ["feat", "fix", "hiss", "review"]) {
 			const definition = calls.commands.find((entry) => entry.name === commandName);
-			const result = definition.handler({ rawInput: commandName === "openspec" ? "" : "add CSV export", agent, signal });
+			const result = definition.handler({ rawInput: commandName === "hiss" ? "" : "add CSV export", agent, signal });
 			assert.equal(result.kind, "success", commandName);
 		}
 		assert.equal(sent.length, 4, "commands still enqueue their prompts without skills");
+		assert.ok(sent.some((message) => message.source?.kind === "hiss"), "/hiss hands over the hiss prompt source");
+		assert.equal(sent.some((message) => message.source?.kind === "openspec"), false, "the old openspec prompt source is gone");
 		const ponytail = calls.commands.find((entry) => entry.name === "ponytail");
 		toggled = ponytail.handler({ rawInput: "off", agent, signal });
 	});
@@ -245,7 +248,7 @@ test("a host without a working directory loses only /init and /workflow", () => 
 	withResolvedGitBash(() => {
 		const { ctx, calls } = makeHost({ omit: ["workingDirectory"] });
 		apply(ctx);
-		assert.deepEqual(commandNames(calls), ["feat", "fix", "openspec", "ponytail", "review"]);
+		assert.deepEqual(commandNames(calls), ["feat", "fix", "hiss", "ponytail", "review"]);
 		assert.ok(skillNames(calls).includes("hiss-workflow"), "workflow runtime skills still register");
 		assert.ok(skillNames(calls).includes("hiss-fix"), "extend automatic skills still register");
 		assert.equal(calls.routes.length, 1, "the settings route still mounts");

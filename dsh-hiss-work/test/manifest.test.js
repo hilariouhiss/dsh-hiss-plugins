@@ -97,7 +97,7 @@ test("the bundle patch is declared and shipped", () => {
 });
 
 test("no vendored third-party CLI tree is shipped", () => {
-	assert.ok(!manifest.files.includes("vendor/"), "the OpenSpec CLI is first-party code under bin/ and lib/openspec/");
+	assert.ok(!manifest.files.includes("vendor/"), "the hiss-cli CLI is first-party code under bin/ and lib/hiss-cli/");
 });
 
 test("the browser half is declared for the web platform", () => {
@@ -121,7 +121,8 @@ test("the retired feature subpaths stay removed", () => {
 	}
 });
 
-test("the first-party OpenSpec CLI entry is shipped", () => {
-	assert.equal(manifest.bin?.openspec, "./bin/openspec.js");
+test("the first-party hiss-cli CLI entry is shipped", () => {
+	assert.equal(manifest.bin?.["hiss-cli"], "./bin/hiss-cli.js");
+	assert.equal(manifest.bin?.openspec, undefined, "the old bin key is gone");
 	assert.ok(manifest.files.includes("bin/"), "the CLI entry must be in the packed file list");
 });

@@ -76,13 +76,13 @@ test("/workflow on, off and any other input return the always-on usage error and
 test("/workflow on no longer moves project skills or touches the project", async () => {
 	const root = mkdtempSync(join(tmpdir(), "hiss-control-skills-"));
 	try {
-		mkdirSync(join(root, ".agents", "skills", "openspec-propose"), { recursive: true });
-		writeFileSync(join(root, ".agents", "skills", "openspec-propose", "SKILL.md"), "generated");
+		mkdirSync(join(root, ".agents", "skills", "hiss-propose"), { recursive: true });
+		writeFileSync(join(root, ".agents", "skills", "hiss-propose", "SKILL.md"), "generated");
 		const { run, calls } = setup({ cwd: root });
 		const answer = await run("on");
 		assert.equal(answer.kind, "error");
 		assert.match(answer.text, /always on/iu);
-		assert.equal(existsSync(join(root, ".agents", "skills", "openspec-propose", "SKILL.md")), true, "the retired switch moves nothing");
+		assert.equal(existsSync(join(root, ".agents", "skills", "hiss-propose", "SKILL.md")), true, "the retired switch moves nothing");
 		assert.deepEqual(calls.ensured, [], "the retired switch resolves no workspace");
 	} finally {
 		rmSync(root, { recursive: true, force: true });
@@ -105,6 +105,9 @@ test("/workflow migrate preview resolves the cwd and hands over a non-user migra
 	assert.ok(text.includes("C:/project"));
 	assert.match(text, /planning and inspection only/iu);
 	assert.ok(!text.includes("explicitly requested migration application"));
+	assert.match(text, /hiss-cli\.js/u);
+	assert.match(text, /\.hiss\//u);
+	assert.equal(text.includes("`openspec/`"), false, "the prompt no longer names the old project directory");
 });
 
 test("/workflow migrate --apply authorizes the backed-up migration; cwd errors enqueue nothing", async () => {

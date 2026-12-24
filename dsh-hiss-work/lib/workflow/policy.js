@@ -27,7 +27,7 @@ export const WORKFLOW_POLICY = [
 export function adoptionText(cliCommand) {
 	return [
 		"<EXTREMELY_IMPORTANT>",
-		"One workflow owns planning. The OpenSpec CLI is bundled and pinned with this package:",
+		"One workflow owns planning. The hiss-cli (first-party OpenSpec CLI) is bundled and pinned with this package:",
 		"  " + cliCommand,
 		"Do not install, upgrade or replace it with a global CLI. Use the `hiss-workflow` skill for triage and phase procedures; other skills provide methods only.",
 		"",
@@ -55,7 +55,7 @@ export function workflowSkillText(cliCommand) {
 		"",
 		"When OpenSpec is selected, inspect the project and call its pinned CLI. Start with `context --json`, `list --json` and `instructions --json` (or the artifact-specific `instructions`) and follow the returned schema.",
 		"Bundled command prefix: " + cliCommand,
-		"Do not run `openspec init` unless the active dsh-hiss-work initialization guidance or the user explicitly authorizes it. Never install or upgrade a global CLI. OpenSpec exclusively owns proposal, spec, design, task and status artifacts; do not create docs/superpowers specs or plans or another plan format.",
+		"Do not run `hiss-cli init` unless the active dsh-hiss-work initialization guidance or the user explicitly authorizes it. Never install or upgrade a global CLI. OpenSpec exclusively owns proposal, spec, design, task and status artifacts; do not create docs/superpowers specs or plans or another plan format.",
 		"",
 		"During implementation use the engineering discipline that matches the risk: `test-driven-development`, `systematic-debugging`, `verification-before-completion`, and review skills. Prefer the smallest sufficient change, existing patterns and the fewest files; do not introduce speculative abstraction, dependencies, configuration or compatibility code.",
 		"After implementation run the checks the project actually has, report what changed, and only then update/archive OpenSpec state through its workflow.",
@@ -63,7 +63,7 @@ export function workflowSkillText(cliCommand) {
 }
 
 /**
- * `/openspec` explicitly selects the full OpenSpec workflow.
+ * `/hiss` explicitly selects the full OpenSpec workflow.
  * @param {{request: string, cliCommand: string}} input
  * @returns {string}
  */
@@ -76,8 +76,8 @@ export function workflowPrompt({ request, cliCommand }) {
 		"Work in the session's current directory.",
 		"Bundled CLI: " + cliCommand,
 		subject,
-		"Run `openspec context --json` and `openspec list --json` first. If the project has no OpenSpec root, initialize only when the active dsh-hiss-work initialization guidance authorizes it; if it does not, stop without initializing and ask the user how to proceed. Never install or upgrade a global CLI.",
-		"Otherwise run `openspec instructions --json` (or artifact-specific instructions) and follow the returned workflow. Do not write a second plan or specification under docs/superpowers.",
+		"Run `hiss-cli context --json` and `hiss-cli list --json` first. If the project has no `.hiss/` root, initialize only when the active dsh-hiss-work initialization guidance authorizes it; if it does not, stop without initializing and ask the user how to proceed. Never install or upgrade a global CLI.",
+		"Otherwise run `hiss-cli instructions --json` (or artifact-specific instructions) and follow the returned workflow. Do not write a second plan or specification under docs/superpowers.",
 	].join("\n");
 }
 
@@ -117,7 +117,7 @@ export function commandPrompt(kind, input, cliCommand) {
 	return [
 		"First use the active unified workflow to classify intrinsic complexity into Direct, Focused, or Full change. Prefer the lightest sufficient path: simple work must not run the complete workflow.",
 		"OpenSpec owns proposal/spec/design/tasks when selected; do not create a separate plan or specification and never write docs/superpowers plans/specs. Keep the smallest sufficient change and avoid accidental complexity.",
-		"Bundled OpenSpec CLI: " + cliCommand,
+		"Bundled hiss-cli (first-party OpenSpec CLI): " + cliCommand,
 		"",
 		subject,
 		"",

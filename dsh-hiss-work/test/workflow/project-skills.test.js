@@ -12,32 +12,33 @@ function put(root, relative, text = "original skill bytes") { const path = join(
 test.after(() => { for (const dir of dirs) rmSync(dir, { recursive: true, force: true }); });
 
 test("all workflow runtime skill names are classified for project-level shielding", () => {
-	for (const skill of workflowSkills("node openspec.js")) assert.equal(isManagedProjectSkill(skill.name), true, skill.name);
-	for (const name of ["brainstorming", "writing-plans", "diagnosing-superpowers", "dispatching-parallel-agents", "writing-skills", "openspec", "openspec-propose", "openspec-verify-change"]) assert.equal(isManagedProjectSkill(name), true, name);
-	for (const name of ["custom", "simplify", "ponytail", "my-openspec-helper"]) assert.equal(isManagedProjectSkill(name), false, name);
+	for (const skill of workflowSkills("node hiss-cli.js")) assert.equal(isManagedProjectSkill(skill.name), true, skill.name);
+	for (const name of ["brainstorming", "writing-plans", "diagnosing-superpowers", "dispatching-parallel-agents", "writing-skills", "hiss", "hiss-propose", "hiss-verify-change", "hiss-workflow"]) assert.equal(isManagedProjectSkill(name), true, name);
+	for (const name of ["custom", "simplify", "ponytail", "my-openspec-helper", "my-hiss-helper", "openspec", "openspec-propose", "openspec-verify-change"]) assert.equal(isManagedProjectSkill(name), false, name);
 });
 
-test("project-level Superpowers and OpenSpec skills move intact to the project backup", () => {
+test("project-level Superpowers and hiss skills move intact to the project backup", () => {
 	const root = fixture();
 	put(root, ".agents/skills/brainstorming/SKILL.md", "brain");
-	put(root, ".agents/skills/openspec-propose/SKILL.md", "propose");
+	put(root, ".agents/skills/hiss-propose/SKILL.md", "propose");
 	put(root, ".agents/skills/custom/SKILL.md", "custom");
 	put(root, ".dsh/skills/writing-plans/SKILL.md", "plans");
-	put(root, ".dsh/skills/openspec.md", "flat openspec");
+	put(root, ".dsh/skills/hiss.md", "flat hiss");
+	put(root, ".agents/skills/openspec-propose/SKILL.md", "old name is not classified");
 	put(root, ".dsh/skills/notes.md", "notes");
-	mkdirSync(join(root, ".agents", "skills", "openspec-not-a-skill"), { recursive: true });
-	put(root, ".agents/skills/custom/nested/openspec-propose/SKILL.md", "nested stays");
+	mkdirSync(join(root, ".agents", "skills", "hiss-not-a-skill"), { recursive: true });
+	put(root, ".agents/skills/custom/nested/hiss-propose/SKILL.md", "nested stays");
 	const timestamp = "2026-12-16T00-00-00-000Z";
 	const result = migrateProjectSkills(root, { timestamp });
 	assert.equal(result.backupDir, join(root, ".dsh-hiss-work", "migration-backup", timestamp));
-	assert.deepEqual(result.moved.map((item) => item.name).sort(), ["brainstorming", "openspec", "openspec-propose", "writing-plans"]);
+	assert.deepEqual(result.moved.map((item) => item.name).sort(), ["brainstorming", "hiss", "hiss-propose", "writing-plans"]);
 	assert.deepEqual(result.errors, []);
-	for (const relative of [".agents/skills/brainstorming", ".agents/skills/openspec-propose", ".dsh/skills/writing-plans", ".dsh/skills/openspec.md"]) assert.equal(existsSync(join(root, relative)), false, relative);
+	for (const relative of [".agents/skills/brainstorming", ".agents/skills/hiss-propose", ".dsh/skills/writing-plans", ".dsh/skills/hiss.md"]) assert.equal(existsSync(join(root, relative)), false, relative);
 	assert.equal(readFileSync(join(result.backupDir, ".agents/skills/brainstorming/SKILL.md"), "utf8"), "brain");
-	assert.equal(readFileSync(join(result.backupDir, ".agents/skills/openspec-propose/SKILL.md"), "utf8"), "propose");
+	assert.equal(readFileSync(join(result.backupDir, ".agents/skills/hiss-propose/SKILL.md"), "utf8"), "propose");
 	assert.equal(readFileSync(join(result.backupDir, ".dsh/skills/writing-plans/SKILL.md"), "utf8"), "plans");
-	assert.equal(readFileSync(join(result.backupDir, ".dsh/skills/openspec.md"), "utf8"), "flat openspec");
-	for (const relative of [".agents/skills/custom/SKILL.md", ".dsh/skills/notes.md", ".agents/skills/custom/nested/openspec-propose/SKILL.md", ".agents/skills/openspec-not-a-skill"]) assert.equal(existsSync(join(root, relative)), true, relative);
+	assert.equal(readFileSync(join(result.backupDir, ".dsh/skills/hiss.md"), "utf8"), "flat hiss");
+	for (const relative of [".agents/skills/custom/SKILL.md", ".dsh/skills/notes.md", ".agents/skills/custom/nested/hiss-propose/SKILL.md", ".agents/skills/hiss-not-a-skill", ".agents/skills/openspec-propose/SKILL.md"]) assert.equal(existsSync(join(root, relative)), true, relative);
 });
 
 test("a second migration is a no-op and an existing backup directory is never overwritten", () => {
@@ -71,9 +72,9 @@ test("cwd migration starts at the nearest git project root", () => {
 	mkdirSync(join(root, ".git"));
 	const nested = join(root, "packages", "app");
 	mkdirSync(nested, { recursive: true });
-	put(root, ".agents/skills/openspec-apply-change/SKILL.md", "apply");
+	put(root, ".agents/skills/hiss-apply-change/SKILL.md", "apply");
 	const result = migrateProjectSkillsForCwd(nested);
 	assert.equal(result.root, root);
 	assert.equal(result.moved.length, 1);
-	assert.equal(existsSync(join(root, ".agents/skills/openspec-apply-change")), false);
+	assert.equal(existsSync(join(root, ".agents/skills/hiss-apply-change")), false);
 });

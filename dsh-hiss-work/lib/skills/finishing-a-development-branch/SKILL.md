@@ -60,7 +60,7 @@ If it prints anything, the worktree cannot be cleaned up until your human
 partner decides what happens to those files (see Step 6). Tests and the
 chosen integration can still go ahead.
 
-OpenSpec planning artifacts live under `openspec/` and are tracked by git, so
+OpenSpec planning artifacts live under `.hiss/` and are tracked by git, so
 `git status` already lists any uncommitted planning work. There is no separate
 ignored planning scratch tree to inspect.
 

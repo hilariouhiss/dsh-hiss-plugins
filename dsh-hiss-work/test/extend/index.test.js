@@ -285,7 +285,8 @@ test("automatic workflow skills are registered without any link and /fix and /fe
 		const text = message.content[0].text;
 		assert.match(text, /First use the active unified workflow/u);
 		assert.match(text, /OpenSpec owns proposal\/spec\/design\/tasks when selected/u);
-		assert.match(text, /Bundled OpenSpec CLI:/u);
+		assert.match(text, /Bundled hiss-cli \(first-party OpenSpec CLI\):/u);
+		assert.doesNotMatch(text, /Bundled OpenSpec CLI:/u);
 		assert.doesNotMatch(text, /linked:/u);
 	}
 });

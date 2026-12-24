@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { WORKFLOW_POLICY, adoptionText, commandPrompt, workflowPrompt, workflowSkillText } from "../../lib/workflow/policy.js";
 import { initGuidance } from "../../lib/setup/plan.js";
 
-const CLI = 'node "C:/pkg/vendor/openspec/bin/openspec.js"';
+const CLI = 'node "C:/pkg/bin/hiss-cli.js"';
 
 test("the policy triages intrinsic complexity into three proportional paths", () => {
 	for (const path of ["Direct", "Focused", "Full change"]) assert.ok(WORKFLOW_POLICY.includes(path), path);
@@ -28,15 +28,21 @@ test("the always-on adoption text names the bundled CLI and stays free of instal
 	const text = adoptionText(CLI);
 	assert.ok(text.includes(CLI));
 	assert.match(text, /hiss-workflow/u);
+	assert.match(text, /hiss-cli \(first-party OpenSpec CLI\) is bundled and pinned/u);
+	assert.match(text, /OpenSpec owns exploration/u);
+	assert.doesNotMatch(text, /\bopenspec\b/u);
 	assert.doesNotMatch(text, /not installed on this machine|npm install -g/u);
 });
 
-test("the /openspec instruction selects the full workflow and carries the request", () => {
+test("the /hiss instruction selects the full workflow and carries the request", () => {
 	const text = workflowPrompt({ request: "add CSV export", cliCommand: CLI });
 	assert.match(text, /add CSV export/u);
 	assert.ok(text.includes(CLI));
 	assert.match(text, /full change|full workflow/iu);
-	assert.match(text, /openspec instructions/u);
+	assert.match(text, /`hiss-cli context --json` and `hiss-cli list --json`/u);
+	assert.match(text, /hiss-cli instructions --json/u);
+	assert.doesNotMatch(text, /`openspec /u);
+	assert.doesNotMatch(text, /\/openspec/u);
 	assert.match(text, /do not install|never install/iu);
 	assert.match(text, /active dsh-hiss-work initialization guidance/u);
 	assert.match(text, /if it does not, stop without initializing and ask the user/u);
@@ -46,7 +52,8 @@ test("the /openspec instruction selects the full workflow and carries the reques
 test("local workflow skills defer initialization to active setup guidance", () => {
 	const text = workflowSkillText(CLI);
 	assert.match(text, /active dsh-hiss-work initialization guidance/u);
-	assert.match(text, /Do not run `openspec init` unless/u);
+	assert.match(text, /Do not run `hiss-cli init` unless/u);
+	assert.doesNotMatch(text, /`openspec /u);
 	assert.doesNotMatch(text, /Never run openspec init or install anything without the user's permission/u);
 	assert.match(text, /Never install or upgrade a global CLI/u);
 });
@@ -67,7 +74,7 @@ test("the policy carries no workflow-inactive branch and names only dsh-hiss-wor
 	assert.match(workflowPrompt({ request: "", cliCommand: CLI }), /active dsh-hiss-work initialization guidance/u);
 });
 
-test("smart guidance and the /openspec prompt do not demand a second confirmation", () => {
+test("smart guidance and the /hiss prompt do not demand a second confirmation", () => {
 	const smart = initGuidance({ mode: "smart", workflowActive: true });
 	const prompt = workflowPrompt({ request: "add CSV export", cliCommand: CLI });
 	const combined = `${smart}\n${prompt}`;
@@ -109,6 +116,8 @@ test("unified /fix and /feat prompts stage work end to end and ask only when a c
 		assert.match(text, /Complete all stages in this invocation unless a choice needs the user/u);
 		assert.match(text, /OpenSpec remains the sole writer/u);
 		assert.match(text, /planning and apply boundary/u);
+		assert.match(text, /Bundled hiss-cli \(first-party OpenSpec CLI\): /u);
+		assert.doesNotMatch(text, /Bundled OpenSpec CLI/u);
 		assert.match(text, /pause for the user's confirmation or a new request/u);
 		assert.doesNotMatch(text, /planning only|investigation and reporting only/u);
 		assert.doesNotMatch(text, /Only after the user confirms|A question or a comment on the (plan|report) is not confirmation/u);

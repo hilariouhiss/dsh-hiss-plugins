@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { INIT_COMMANDS, INIT_SECTION, initGuidance, planInits, projectRootOf } from "../../lib/setup/plan.js";
-import { openspecCommand } from "../../lib/workflow/openspec-cli.js";
+import { hissCliCommand } from "../../lib/workflow/hiss-cli.js";
 
 /** A probe over a fixed set of existing paths. */
 function probe(paths) {
@@ -23,8 +23,10 @@ test("a directory without a .git marker is its own root", () => {
 
 test("the init section and commands use the renamed identifiers", () => {
 	assert.equal(INIT_SECTION, "hiss-work:init-guidance");
-	assert.equal(INIT_COMMANDS.openspec, openspecCommand(["init"]));
-	assert.equal(INIT_COMMANDS.openspec.includes("--tools"), false, "the first-party init takes no flags");
+	assert.equal(INIT_COMMANDS.hiss, hissCliCommand(["init"]));
+	assert.match(INIT_COMMANDS.hiss, /bin[\\/]hiss-cli\.js/u, "the first-party hiss-cli entry is the command");
+	assert.equal(INIT_COMMANDS.hiss.includes("--tools"), false, "the first-party init takes no flags");
+	assert.equal("openspec" in INIT_COMMANDS, false);
 });
 
 test("always mode plans both bundled commands when the artifacts are missing", () => {
@@ -35,14 +37,14 @@ test("always mode plans both bundled commands when the artifacts are missing", (
 		exists: probe([resolve("/repo/.git")]),
 	});
 	assert.deepEqual(plans, [
-		{ key: "openspec", root, command: INIT_COMMANDS.openspec },
+		{ key: "hiss", root, command: INIT_COMMANDS.hiss },
 		{ key: "codegraph", root, command: INIT_COMMANDS.codegraph },
 	]);
 });
 
 test("an existing artifact suppresses its run", () => {
 	const root = resolve("/repo");
-	const exists = probe([resolve("/repo/.git"), resolve("/repo/openspec")]);
+	const exists = probe([resolve("/repo/.git"), resolve("/repo/.hiss")]);
 	const plans = planInits({
 		cwd: resolve("/repo/src"),
 		settings: { initMode: "always" },
@@ -72,7 +74,7 @@ test("planning never consults a workflow flag because the workflow is always on"
 		workflowActive: false,
 		exists: probe([resolve("/repo/.git")]),
 	});
-	assert.deepEqual(plans.map((plan) => plan.key), ["openspec", "codegraph"]);
+	assert.deepEqual(plans.map((plan) => plan.key), ["hiss", "codegraph"]);
 	assert.deepEqual(plans.map((plan) => plan.root), [root, root]);
 });
 
@@ -84,7 +86,7 @@ test("always guidance leaves initialization to the host", () => {
 	assert.match(text, /dsh-hiss-work handles missing/u);
 	assert.equal(text.includes("dsh-hiss-plugins"), false);
 	assert.equal(text.includes(INIT_COMMANDS.codegraph), false);
-	assert.equal(text.includes(INIT_COMMANDS.openspec), false);
+	assert.equal(text.includes(INIT_COMMANDS.hiss), false);
 });
 
 test("smart guidance grants independent decisions and the exact bundled commands", () => {
@@ -98,12 +100,14 @@ test("smart guidance grants independent decisions and the exact bundled commands
 	assert.match(text, /\.codegraph/u);
 	assert.match(text, /structural code exploration/u);
 	assert.match(text, /trivial tasks.*skip both/us);
-	assert.match(text, /openspec/u);
+	assert.match(text, /hiss-cli/u);
+	assert.match(text, /\.hiss\//u);
 	assert.match(text, /Direct and Focused tasks must not initialize OpenSpec/u);
 	assert.match(text, /normal shell/u);
 	assert.match(text, /project root/u);
+	assert.equal(text.includes("openspec/"), false, "the old project directory is not named");
 	assert.ok(text.includes(INIT_COMMANDS.codegraph), "the bundled CodeGraph command is exact");
-	assert.ok(text.includes(INIT_COMMANDS.openspec), "the bundled OpenSpec command is exact");
+	assert.ok(text.includes(INIT_COMMANDS.hiss), "the bundled hiss-cli command is exact");
 });
 
 test("smart guidance respects sandbox and failure boundaries", () => {
@@ -121,9 +125,9 @@ test("smart guidance always permits OpenSpec initialization", () => {
 	for (const input of [{ mode: "smart" }, { mode: "smart", workflowActive: false }]) {
 		const text = initGuidance(input);
 		assert.match(text, /Project initialization mode: smart/u);
-		assert.match(text, /OpenSpec: initialize only when `openspec\/` is missing/u);
+		assert.match(text, /OpenSpec: initialize only when `\.hiss\/` is missing/u);
 		assert.equal(text.includes(INIT_COMMANDS.codegraph), true);
-		assert.equal(text.includes(INIT_COMMANDS.openspec), true);
+		assert.equal(text.includes(INIT_COMMANDS.hiss), true);
 		assert.doesNotMatch(text, /workflow row/u);
 		assert.doesNotMatch(text, /not authorized/u);
 	}
@@ -137,6 +141,6 @@ test("off guidance permits initialization only after an explicit user request", 
 		assert.match(text, /only when the user explicitly requests/u);
 		assert.match(text, /Never install or upgrade a global CLI/u);
 		assert.equal(text.includes(INIT_COMMANDS.codegraph), false);
-		assert.equal(text.includes(INIT_COMMANDS.openspec), false);
+		assert.equal(text.includes(INIT_COMMANDS.hiss), false);
 	}
 });

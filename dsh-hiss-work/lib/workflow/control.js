@@ -6,7 +6,7 @@
  */
 import { createUserMessage } from "@deepseek-ai/dsh-llm";
 import { buildMigrationPrompt } from "./migration.js";
-import { openspecCommand } from "./openspec-cli.js";
+import { hissCliCommand } from "./hiss-cli.js";
 
 /** Printed for any input outside the small command grammar. */
 export const USAGE = "Usage: /workflow [status|migrate [--apply]] — the workflow is always on and cannot be switched off.";
@@ -55,7 +55,7 @@ async function runMigrate(controlCtx, invocation, apply) {
 		if (invocation.signal.aborted) throw error;
 		return { kind: "error", text: `Cannot read the session working directory: ${messageOf(error)}` };
 	}
-	const text = buildMigrationPrompt({ cwd, apply, cliCommand: openspecCommand() });
+	const text = buildMigrationPrompt({ cwd, apply, cliCommand: hissCliCommand() });
 	invocation.agent.followup(createUserMessage({
 		content: [{ type: "text", text }],
 		source: {

@@ -1,7 +1,7 @@
 /**
  * Deterministic project-level skill cleanup for the unified workflow. DSH project
- * skills outrank plugin runtime skills, so known Superpowers and OpenSpec-generated
- * skill entries are moved intact into a non-scanned project backup directory.
+ * skills outrank plugin runtime skills, so known Superpowers, `hiss-workflow` and
+ * `hiss`/`hiss-*` skill entries are moved intact into a non-scanned project backup directory.
  * Only direct entries of the two DSH project skill roots are touched.
  * @module dsh-hiss-work/workflow/project-skills
  */
@@ -31,9 +31,9 @@ export const SUPERPOWERS_SKILL_NAMES = new Set([
 /** Project skill directories scanned by the DSH filesystem provider. */
 export const PROJECT_SKILL_ROOTS = [".agents/skills", ".dsh/skills"];
 
-/** Whether a project-level skill name belongs to either superseded framework. */
+/** Whether a project-level skill name shadows a plugin runtime skill. */
 export function isManagedProjectSkill(name) {
-	return name === "hiss-workflow" || SUPERPOWERS_SKILL_NAMES.has(name) || /^openspec(?:-|$)/u.test(name);
+	return name === "hiss-workflow" || SUPERPOWERS_SKILL_NAMES.has(name) || /^hiss(?:-|$)/u.test(name);
 }
 
 function stampOf(date) {

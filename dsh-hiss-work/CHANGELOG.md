@@ -11,6 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- 第一方 CLI 全面改名为 `hiss-cli`：入口 `bin/hiss-cli.js`、实现 `lib/hiss-cli/`、`lib/workflow/hiss-cli.js` 与 `lib/workflow/hiss-skills.js`，导出名 `bundledHissCli` / `hissCliCommand` / `bundledHissSkills` / `HISS_SKILL_NAMES`，错误类 `HissCliError` 与错误码 `no_hiss_root`；用法与报错文本同步改名。
+- **BREAKING** CLI 项目目录改为 `.hiss/`（`.hiss/config.yaml`、`.hiss/specs/`、`.hiss/changes/<name>/` 与 `.hiss/changes/archive/`），变更元数据 `.hiss.yaml`；不再读取或写入旧 `openspec/` 目录与 `.openspec.yaml`。`hiss-cli init` 首次初始化时写入内容为 `*` 的 `.hiss/.gitignore` 使目录自忽略，不改项目根 `.gitignore`，已初始化的根不写任何文件。
+- **BREAKING** 斜杠命令 `/openspec` 改为 `/hiss`，提示消息 source kind 改为 `hiss`；13 个 OpenSpec 派生技能改为 `hiss`、`hiss-explore`、`hiss-propose`、`hiss-new-change`、`hiss-continue-change`、`hiss-ff-change`、`hiss-update-change`、`hiss-apply-change`、`hiss-verify-change`、`hiss-sync-specs`、`hiss-archive-change`、`hiss-bulk-archive-change`、`hiss-onboard`，技能正文的命令、路径与交叉引用同步改名，上游基线保持原名；`upstream.lock.json` 的 OpenSpec 来源键改为注册名，`sync-upstream` 增加 `hiss` ↔ `openspec`、`hiss-<x>` ↔ `openspec-<x>` 映射。
 - 兼容 DSH `0.4.0-alpha.1`：`engines.dsh` 与宿主 peer 范围扩为 `^0.3.0-rc.1 || ^0.4.0-alpha.1`，开发与测试依赖升到 `0.4.0-alpha.1`。
 - **BREAKING** 包与目录改名为 `dsh-hiss-work`；`cordis.patch.yml` 只插入一行 `dsh-hiss-work`，旧的五行与四个功能开关不再存在（不兼容）。
 - **BREAKING** 全部功能常开：git-bash、统一工作流、ponytail、扩展命令、随包 CodeGraph、用途子智能体与合并汇报、插件规则、设置路由与项目初始化都由同一入口挂载；缺可选宿主服务时只降级对应功能。

@@ -52,6 +52,39 @@ const COMMAND_TO_SKILL = new Map([
 	["router", "openspec"],
 ]);
 
+/**
+ * Upstream baseline directory name for one registered skill. OpenSpec-derived
+ * skills register as `hiss` and `hiss-*` while their baselines keep the
+ * upstream `openspec` and `openspec-*` names; other sources are identity.
+ * @param {string} source upstream source key.
+ * @param {string} registered registered skill name.
+ * @returns {string} upstream baseline skill name.
+ */
+export function upstreamSkillName(source, registered) {
+	if (source !== "openspec") return registered;
+	if (registered === "hiss") return "openspec";
+	if (registered.startsWith("hiss-")) return `openspec-${registered.slice("hiss-".length)}`;
+	return registered;
+}
+
+/**
+ * Registered skill name for one upstream baseline name.
+ * @param {string} source upstream source key.
+ * @param {string} upstream upstream baseline skill name.
+ * @returns {string} registered skill name.
+ */
+export function registeredSkillName(source, upstream) {
+	if (source !== "openspec") return upstream;
+	if (upstream === "openspec") return "hiss";
+	if (upstream.startsWith("openspec-")) return `hiss-${upstream.slice("openspec-".length)}`;
+	return upstream;
+}
+
+/** Label one locked skill by registered name and, when different, upstream name. */
+function skillLabel(source, name, upstream) {
+	return upstream === name ? `${name} (${source})` : `${name} (${source}; upstream ${upstream})`;
+}
+
 /** List every regular file under a root. */
 function filesUnder(root, out = []) {
 	for (const entry of readdirSync(root, { withFileTypes: true })) {
@@ -161,12 +194,14 @@ function check() {
 	const problems = [];
 	for (const source of SOURCES) {
 		for (const [name, entry] of Object.entries(lock[source].skills)) {
-			const base = treeHash(join(upstreamRoot, source, name));
-			if (base === null) problems.push(`baseline missing: ${name} (${source})`);
-			else if (base !== entry.base) problems.push(`baseline mismatch: ${name} (${source}) expected ${entry.base} got ${base}`);
+			const upstream = upstreamSkillName(source, name);
+			const label = skillLabel(source, name, upstream);
+			const base = treeHash(join(upstreamRoot, source, upstream));
+			if (base === null) problems.push(`baseline missing: ${label}`);
+			else if (base !== entry.base) problems.push(`baseline mismatch: ${label} expected ${entry.base} got ${base}`);
 			const derived = treeHash(join(skillsRoot, name));
-			if (derived === null) problems.push(`derived missing: ${name} (${source})`);
-			else if (derived !== entry.derived) problems.push(`derived mismatch: ${name} (${source}) expected ${entry.derived} got ${derived}`);
+			if (derived === null) problems.push(`derived missing: ${label}`);
+			else if (derived !== entry.derived) problems.push(`derived mismatch: ${label} expected ${entry.derived} got ${derived}`);
 		}
 	}
 	if (problems.length > 0) throw new Error(problems.join("\n"));
@@ -179,9 +214,10 @@ function accept(names) {
 	for (const name of names) {
 		const source = SOURCES.find((candidate) => Object.hasOwn(lock[candidate].skills, name));
 		if (!source) throw new Error(`unknown skill: ${name}`);
-		const baseDir = join(upstreamRoot, source, name);
+		const upstream = upstreamSkillName(source, name);
+		const baseDir = join(upstreamRoot, source, upstream);
 		const derivedDir = join(skillsRoot, name);
-		if (!existsSync(join(baseDir, "SKILL.md"))) throw new Error(`missing baseline for ${name}: ${baseDir}`);
+		if (!existsSync(join(baseDir, "SKILL.md"))) throw new Error(`missing baseline for ${name} (upstream ${upstream}): ${baseDir}`);
 		if (!existsSync(join(derivedDir, "SKILL.md"))) throw new Error(`missing derived skill for ${name}: ${derivedDir}`);
 		const base = treeHash(baseDir);
 		const derived = treeHash(derivedDir);
@@ -303,17 +339,19 @@ function refreshBaseline(source, refreshed) {
 	const names = Object.keys(readLock()[source].skills);
 	const changed = [];
 	for (const name of names) {
-		const next = refreshed.get(name);
-		if (!next) throw new Error(`upstream no longer has skill: ${name}`);
-		const target = join(upstreamRoot, source, name);
+		const upstream = upstreamSkillName(source, name);
+		const next = refreshed.get(upstream);
+		if (!next) throw new Error(`upstream no longer has skill: ${upstream}`);
+		const target = join(upstreamRoot, source, upstream);
 		const previous = readTree(target);
 		const changes = changedFiles(previous, next);
 		if (changes.length === 0) continue;
 		changed.push(name);
-		console.log(`\n[sync ${source}] ${name} needs porting; changed files:`);
+		const label = upstream === name ? name : `${name} (upstream ${upstream})`;
+		console.log(`\n[sync ${source}] ${label} needs porting; changed files:`);
 		for (const change of changes) console.log(`  ${change}`);
 		if (previous.has("SKILL.md") && next.has("SKILL.md")) {
-			const diff = boundedUnifiedDiff(previous.get("SKILL.md").toString("utf8"), next.get("SKILL.md").toString("utf8"), `upstream/${source}/${name}/SKILL.md`);
+			const diff = boundedUnifiedDiff(previous.get("SKILL.md").toString("utf8"), next.get("SKILL.md").toString("utf8"), `upstream/${source}/${upstream}/SKILL.md`);
 			console.log(diff);
 		} else {
 			console.log("  SKILL.md: no unified diff (added or removed)");
@@ -509,7 +547,7 @@ function syncOpenspec(version) {
 			const files = renderSkillFiles(template, version);
 			refreshed.set(name, new Map([...files].map(([file, text]) => [file, Buffer.from(text, "utf8")])));
 		}
-		const lockedNames = Object.keys(lock.openspec.skills).sort();
+		const lockedNames = Object.keys(lock.openspec.skills).map((name) => upstreamSkillName("openspec", name)).sort();
 		const extractedNames = [...refreshed.keys()].sort();
 		if (JSON.stringify(extractedNames) !== JSON.stringify(lockedNames)) {
 			throw new Error(`upstream OpenSpec skill set changed: lock has [${lockedNames.join(", ")}], tarball has [${extractedNames.join(", ")}]`);

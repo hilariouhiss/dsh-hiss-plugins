@@ -241,7 +241,7 @@ test("OpenSpec auto-init is always permitted, even if a caller passes the retire
 	applyWithRules(ctx, { settingsPath: path, workflowActive: () => false });
 	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(project().cwd) });
 	await until(() => calls.specs.length === 2);
-	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.openspec, INIT_COMMANDS.codegraph]);
+	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.hiss, INIT_COMMANDS.codegraph]);
 });
 
 test("legacy both-on switches still initialize both missing artifacts", async () => {
@@ -256,7 +256,7 @@ test("legacy both-on switches still initialize both missing artifacts", async ()
 	applyWithRules(ctx, { settingsPath: path });
 	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
 	await until(() => calls.specs.length === 2);
-	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.openspec, INIT_COMMANDS.codegraph]);
+	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.hiss, INIT_COMMANDS.codegraph]);
 	assert.deepEqual(calls.specs.map((spec) => spec.workdir), [root, root]);
 	await until(() => calls.logs.filter((line) => line.includes("initialized")).length === 2);
 	assert.equal(readFileSync(legacy, "utf8"), legacyText, "reading never rewrites the legacy file");
@@ -272,7 +272,9 @@ test("always mode initializes missing artifacts once per project", async () => {
 	const created = calls.listeners.find((entry) => entry.event === "agent/created");
 	created.listener({ agent: agentAt(cwd) });
 	await until(() => calls.logs.filter((line) => line.includes("initialized")).length === 2);
-	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.openspec, INIT_COMMANDS.codegraph]);
+	assert.deepEqual(calls.specs.map((spec) => spec.command), [INIT_COMMANDS.hiss, INIT_COMMANDS.codegraph]);
+	assert.ok(calls.logs.includes("dsh-hiss-work: initialized hiss in " + root), "the plan key is hiss");
+	assert.equal(calls.logs.some((line) => line.includes("initialized openspec")), false, "the old plan key is gone");
 	assert.deepEqual(calls.specs.map((spec) => spec.workdir), [root, root]);
 	assert.equal(calls.policies.length, 2);
 	for (const policy of calls.policies) assert.deepEqual(policy.session, agentAt(cwd).session);
@@ -305,7 +307,7 @@ test("existing artifacts and read-only sessions start nothing in always mode", a
 	const path = join(workspace(), "settings.json");
 	await writeSettings(path, { initMode: "always" });
 	const initialized = project();
-	mkdirSync(join(initialized.root, "openspec"));
+	mkdirSync(join(initialized.root, ".hiss"));
 	mkdirSync(join(initialized.root, ".codegraph"));
 	const present = makeContext();
 	applyWithRules(present.ctx, { settingsPath: path });
@@ -326,7 +328,7 @@ test("always mode skips an existing artifact and runs the remaining bundled comm
 	const path = join(workspace(), "settings.json");
 	await writeSettings(path, { initMode: "always" });
 	const { root, cwd } = project();
-	mkdirSync(join(root, "openspec"));
+	mkdirSync(join(root, ".hiss"));
 	const { calls, ctx } = makeContext();
 	applyWithRules(ctx, { settingsPath: path });
 	calls.listeners.find((entry) => entry.event === "agent/created").listener({ agent: agentAt(cwd) });
@@ -591,13 +593,13 @@ test("initialization guidance follows saved modes between prompt reads", async (
 	let text = section.text();
 	assert.match(text, /Project initialization mode: smart/u, "a saved mode guides the next prompt read without restart");
 	assert.ok(text.includes(INIT_COMMANDS.codegraph));
-	assert.ok(text.includes(INIT_COMMANDS.openspec), "OpenSpec permission is always granted in smart mode");
+	assert.ok(text.includes(INIT_COMMANDS.hiss), "OpenSpec permission is always granted in smart mode");
 
 	await writeSettings(path, { initMode: "always" });
 	text = section.text();
 	assert.match(text, /Project initialization mode: always/u);
 	assert.equal(text.includes(INIT_COMMANDS.codegraph), false);
-	assert.equal(text.includes(INIT_COMMANDS.openspec), false);
+	assert.equal(text.includes(INIT_COMMANDS.hiss), false);
 });
 
 test("a saved mode change guides subsequent new sessions without reloading the row", async () => {

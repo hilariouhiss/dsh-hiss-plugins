@@ -902,11 +902,11 @@ window.__ModuleLoader__.load({
 		 * Host commands this bundle registers. A run of one echoes the line the user typed;
 		 * a command added to one of the rows joins this list.
 		 */
-		const ECHOED_COMMANDS = ["init", "fix", "feat", "review", "openspec", "ponytail", "workflow"];
+		const ECHOED_COMMANDS = ["init", "fix", "feat", "review", "hiss", "ponytail", "workflow"];
 		/** Chat node kind of the command echo. */
 		const COMMAND_ECHO_KIND = "hiss-command";
 		/** Non-user prompt sources this bundle's host commands follow up with. */
-		const COMMAND_PROMPT_SOURCES = ["init", "fix", "feat", "review", "openspec", "workflow-migrate"];
+		const COMMAND_PROMPT_SOURCES = ["init", "fix", "feat", "review", "hiss", "workflow-migrate"];
 		/** Chat node kind of the hidden command prompt. */
 		const COMMAND_PROMPT_KIND = "hiss-command-prompt";
 

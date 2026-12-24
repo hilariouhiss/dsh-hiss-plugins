@@ -261,10 +261,12 @@ test("a plugin command run is echoed as a chat node, so a never-messaged session
 	const [definition] = calls.definitions;
 	assert.equal(definition.kind, "hiss-command");
 	assert.equal(definition.target, "chat");
-	for (const name of ["init", "fix", "feat", "review", "openspec", "ponytail", "workflow"]) {
+	for (const name of ["init", "fix", "feat", "review", "hiss", "ponytail", "workflow"]) {
 		const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name, args: name === "review" ? " 整个插件" : "" } };
 		assert.deepEqual(definition.match(run), { id: "cmd-1", role: "start" }, `/${name} is echoed`);
 	}
+	const oldCommand = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-old", name: "openspec", args: "" } };
+	assert.equal(definition.match(oldCommand), null, "the retired /openspec command is not echoed");
 	assert.equal(definition.match({ type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name: "mcp", args: "" } }), null, "the removed /mcp command is not echoed");
 	const run = { type: "command/run", seq: 5, time: 1, data: { commandId: "cmd-1", name: "review", args: " 整个插件" } };
 	assert.equal(definition.match({ type: "command/run", seq: 8, time: 1, data: { commandId: "cmd-3", name: "lan", args: "" } }), null, "the removed /lan command is not echoed");
@@ -284,8 +286,8 @@ test("a plugin command run is echoed as a chat node, so a never-messaged session
 	assert.equal(node.visibility, "visible");
 	assert.ok(node.anchorSeq < run.seq);
 	assert.deepEqual(node.data, { name: "review", text: "/review 整个插件" });
-	const bare = { type: "command/run", seq: 9, time: 1, data: { commandId: "cmd-9", name: "openspec" } };
-	assert.equal(definition.start({}, { ...definition.match(bare), event: bare }).text, "/openspec", "a bare command echoes its name alone");
+	const bare = { type: "command/run", seq: 9, time: 1, data: { commandId: "cmd-9", name: "hiss" } };
+	assert.equal(definition.start({}, { ...definition.match(bare), event: bare }).text, "/hiss", "a bare command echoes its name alone");
 });
 
 test("a command prompt handed to the model is hidden instead of becoming a turn-trigger row", () => {
@@ -293,10 +295,12 @@ test("a command prompt handed to the model is hidden instead of becoming a turn-
 	const definition = calls.definitions.find((entry) => entry.kind === "hiss-command-prompt");
 	assert.ok(definition, "the bundle registers the prompt suppression projection");
 	assert.equal(definition.target, "chat");
-	for (const kind of ["init", "fix", "feat", "review", "openspec", "workflow-migrate"]) {
+	for (const kind of ["init", "fix", "feat", "review", "hiss", "workflow-migrate"]) {
 		const event = { type: "user/message", seq: 10, time: 1, data: { id: `msg-${kind}`, content: [{ type: "text", text: "instructions" }], source: { kind, form: "notice", summary: "summary" } } };
 		assert.deepEqual(definition.match(event), { id: `msg-${kind}`, role: "start", exclusive: true }, `the /${kind} prompt claims chat`);
 	}
+	const oldSource = { type: "user/message", seq: 10, time: 1, data: { id: "msg-openspec", content: [{ type: "text", text: "instructions" }], source: { kind: "openspec", form: "notice", summary: "summary" } } };
+	assert.equal(definition.match(oldSource), null, "the retired openspec prompt source is not hidden");
 	const ponytail = { type: "user/message", seq: 11, time: 1, data: { id: "msg-ponytail", content: [{ type: "text", text: "instructions" }], source: { kind: "skill-invocation", name: "ponytail", form: "instructions" } } };
 	assert.deepEqual(definition.match(ponytail), { id: "msg-ponytail", role: "start", exclusive: true }, "the /ponytail prompt claims chat");
 	const simplifySkill = { type: "user/message", seq: 11, time: 1, data: { id: "msg-simplify", content: [{ type: "text", text: "instructions" }], source: { kind: "skill-invocation", name: "simplify", form: "instructions" } } };

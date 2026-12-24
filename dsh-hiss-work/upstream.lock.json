@@ -13,7 +13,7 @@
 			},
 			"finishing-a-development-branch": {
 				"base": "8e61191ffd68287709f95ec3db149c4be66e8ead5136912be03723e158eca1fd",
-				"derived": "bfd75ef0863b19c6da431600016e8f6f296740ddac5ec0d6ef23ed785d91f27a"
+				"derived": "bc363bea8f1853e8acaac76a22d164ddecb3128f9b46495c38c3d9bd34b0f3ef"
 			},
 			"receiving-code-review": {
 				"base": "4aca23552a95b32ecdb9578ddbfee87770297ed77b0e31e4c3134626fde34ffa",
@@ -81,57 +81,57 @@
 		"repository": "https://github.com/Fission-AI/OpenSpec",
 		"version": "2.4.1",
 		"skills": {
-			"openspec": {
+			"hiss": {
 				"base": "926a419fe96d149f1c82956553eb17d2c3cce69bb4e0e320a1fef1bc75d6c3a2",
-				"derived": "3214fa1f58832428ad4326c18c0b8f5261f0263936522016a709b46fa82b7024"
+				"derived": "7a49192770c081a15bfa10a49c3444ba85a037d4227328ed9dcf3350afb3450a"
 			},
-			"openspec-apply-change": {
+			"hiss-apply-change": {
 				"base": "b4e294b84604485ad8778fce0995bc41ce083591f7d06db9bd9bb7663196a07c",
-				"derived": "5f0f2b0646a177250decf6da6c5767938d775a85b10a0474e4a533e56c0dee1b"
+				"derived": "874b99d6f67d576969aaba34c733b4f871b8cc512753fbf30b6920993413fed7"
 			},
-			"openspec-archive-change": {
+			"hiss-archive-change": {
 				"base": "218c4ea4a586a4ba7512da38a3669a1df0721a645918f8e9008da673ef923a0a",
-				"derived": "23d38de0e2bc6d630136f30510ee5b9e7a2712a2631b84b4b0cb55c969ef5012"
+				"derived": "c0619d83fd96ea13f0456c6b03455375add7c4872f4e675869f9d569f21fe9d6"
 			},
-			"openspec-bulk-archive-change": {
+			"hiss-bulk-archive-change": {
 				"base": "f639bf8b128feb7241b7a2aad7a460e12009c8eedc536995de0ab6b704e7739e",
-				"derived": "3c8d24c775b42c9e3e9ab89fd10b376e89b7abedbf36a89673a707e90833fc2e"
+				"derived": "8360be632e743786e5489e4a4881af08024f44ed84610db9d6df88132c7fe653"
 			},
-			"openspec-continue-change": {
+			"hiss-continue-change": {
 				"base": "bc6db36fa17bbb9e2f67ceba1a79f996d702dc4b0cfb934f9dd93ec77a5477ad",
-				"derived": "c0e5e0fa97a6cd4c0847d99827948130848df976cd63d19e08cdcbe1eea2c87e"
+				"derived": "a65ca3823299b8a23fe301c329d2e3d69d49497003120cefdda338ff1e6b2588"
 			},
-			"openspec-explore": {
+			"hiss-explore": {
 				"base": "e17d83556fdd5b831e645e17b0a822c189b9a3164afd18dff2cfc820d13a2862",
-				"derived": "50fe7d9fdbdac102c04e3c8cfb651cd723319f98cfe6182ca9984cdd9688a69e"
+				"derived": "ecdd3aae377bb38a1c1517c2944124bd619ba170157ebd9115a8ce71b22a2341"
 			},
-			"openspec-ff-change": {
+			"hiss-ff-change": {
 				"base": "1a2bdb60dc6a721b98cb7a14d3f833139f3a6bfb87a028eedaad15c727db86ba",
-				"derived": "7d01e7f28ee017558bbd02f694b232d400de5b7dafe0fd1c33dfe5cfce2f65ac"
+				"derived": "03f87be1f55b2a63c60e6a1aca91512b26a370ed70f36f39d1d2d51815b13048"
 			},
-			"openspec-new-change": {
+			"hiss-new-change": {
 				"base": "5e2285bcd1c5f3ddad0ae70c3613709e03f29d9b5dd18530a06e40b3b7cfa3b7",
-				"derived": "a911d6380a406850d302f9cd865c665de44bab462e5dcbe869dd2efcd0cc9903"
+				"derived": "ad0a73748f76eb8183eeb3fb11ec4d27d4805712b17662503b20f75e8500f2a5"
 			},
-			"openspec-onboard": {
+			"hiss-onboard": {
 				"base": "d4a2c432a50a5547991c9fb0308b10e3426a9ecdd2b7fd21709c91c0d3c25538",
-				"derived": "801d2ec9f27dcbe24f84265389604ae450f61b4882d82cfe1bbf69742fb01a24"
+				"derived": "1aeccb69387d7942bbbc7a6a2539098f4dce2c758692d2df3ff1b38f71c5ac1f"
 			},
-			"openspec-propose": {
+			"hiss-propose": {
 				"base": "e94b7f3eed28cff0577e2f048612c26d4116c6c9d5defc1d52c161320b81f5b6",
-				"derived": "a622326f8dc4b73e4e3da81b56be73e9f3d9bc6df0f5ba3cb5b827c868dfab0f"
+				"derived": "6bac04b6a11742d0f8a7aa3cd8c1bf96e6243b16e32bb1e20f5a82c292c366fe"
 			},
-			"openspec-sync-specs": {
+			"hiss-sync-specs": {
 				"base": "f1602b870c61c75c7fa758ca65d55d90db166d7d80d34f81ffa87038a380acfb",
-				"derived": "b5a26cd1727ce95014ab285b91e957cb5d0fe112cf3d957c0be670611cc9fe04"
+				"derived": "759d40612ac09ea12dc530632b4c7841525fc1057305b5e13f76b70a9bbfecac"
 			},
-			"openspec-update-change": {
+			"hiss-update-change": {
 				"base": "27358774c612b0ccb8acfd63aae0a6d69d1154c06c68d2ef4e4a177036039859",
-				"derived": "9b0a976470f79f54c95aac6fbf98f9a12964e1421efcd9ff375d5ffe754fe55a"
+				"derived": "dc9e8030bc8a04c992554d1da78214bbd7a39bc170a4b1ff293240ba6c528f07"
 			},
-			"openspec-verify-change": {
+			"hiss-verify-change": {
 				"base": "7f434139daf901de8de8f06869959e561a45cc0dd1e8053d79f590d5d0785485",
-				"derived": "ec270aeac96381b1434872c86b9d91b13154c6b0f638104b87b9b52ebd8a4f52"
+				"derived": "14133bbf97966086a33b5f54f675e92c5f5b483187c3907219cd72da89018fbf"
 			}
 		}
 	}

@@ -25,7 +25,7 @@ dsh-hiss-work registers first-party derived skills under `lib/skills/`. Their ve
 - Package: `@fission-ai/openspec@2.4.1`
 - License: MIT (Copyright (c) 2025 FISSION AI INC)
 - Source notice and change list: `upstream/openspec/NOTICE.md`
-- Skills: openspec, openspec-apply-change, openspec-archive-change, openspec-bulk-archive-change, openspec-continue-change, openspec-explore, openspec-ff-change, openspec-new-change, openspec-onboard, openspec-propose, openspec-sync-specs, openspec-update-change, openspec-verify-change
+- Skills: hiss, hiss-apply-change, hiss-archive-change, hiss-bulk-archive-change, hiss-continue-change, hiss-explore, hiss-ff-change, hiss-new-change, hiss-onboard, hiss-propose, hiss-sync-specs, hiss-update-change, hiss-verify-change
 
 ## Legend Skills
 
