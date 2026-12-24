@@ -13,12 +13,12 @@ The plugin SHALL inject the global rule and the matching project rule into the s
 #### Scenario: Global rule applies to every session
 
 - **WHEN** a session assembles its system prompt
-- **THEN** the `hiss-rules:global` section contains the stored global rule, or no text when it is empty
+- **THEN** the `hiss-work:rules-global` section contains the stored global rule, or no text when it is empty
 
 #### Scenario: Project rule applies only inside its workspace
 
 - **WHEN** a session working directory is inside a workspace with a stored project rule
-- **THEN** the `hiss-rules:project` section contains that rule; a session outside that workspace receives no project rule
+- **THEN** the `hiss-work:rules-project` section contains that rule; a session outside that workspace receives no project rule
 
 #### Scenario: Literal rule text
 
@@ -41,7 +41,7 @@ The plugin SHALL keep one rule text per scope under a bounded size, reject unsup
 
 ### Requirement: Global rules are editable from the plugin settings page
 
-The plugin SHALL expose one global rule editor on its `dsh-hiss-plugins` settings page and SHALL let the user read and save one global rule text without editing `AGENTS.md`.
+The plugin SHALL expose one global rule editor on its `dsh-hiss-work` settings page and SHALL let the user read and save one global rule text without editing `AGENTS.md`.
 
 #### Scenario: Save and reload global rules
 
@@ -55,7 +55,7 @@ The plugin SHALL expose one global rule editor on its `dsh-hiss-plugins` setting
 
 ### Requirement: Project rules are editable through the settings page workspace picker
 
-The plugin SHALL expose one project rule editor on its `dsh-hiss-plugins` settings page, SHALL let the user pick a registered workspace, and SHALL let the user read and save one rule text for the selected workspace without editing `AGENTS.md` or any project file.
+The plugin SHALL expose one project rule editor on its `dsh-hiss-work` settings page, SHALL let the user pick a registered workspace, and SHALL let the user read and save one rule text for the selected workspace without editing `AGENTS.md` or any project file.
 
 #### Scenario: Save and reload project rules
 
@@ -76,3 +76,22 @@ The plugin SHALL expose one project rule editor on its `dsh-hiss-plugins` settin
 
 - **WHEN** the host reports no registered workspaces
 - **THEN** the page explains that project rules are unavailable and offers no project rule editor
+
+### Requirement: Rules persist under the new store and fall back to the legacy one
+
+The plugin SHALL persist global and project rules in `~/.dsh/hiss-work-rules.json`. When that file is absent, it SHALL read `~/.dsh/hiss-rules.json` instead. Writes SHALL go only to the new file, and the legacy file SHALL never be modified or deleted.
+
+#### Scenario: Upgrade with an existing legacy store
+
+- **WHEN** the plugin reads rules and only `~/.dsh/hiss-rules.json` exists
+- **THEN** the global rule and every project rule come from the legacy store
+
+#### Scenario: First save after upgrade
+
+- **WHEN** the user saves a rule while only the legacy store exists
+- **THEN** the new store is written with the merged rules and the legacy store is unchanged
+
+#### Scenario: Both stores exist
+
+- **WHEN** both the new and the legacy store exist
+- **THEN** the new store is authoritative
