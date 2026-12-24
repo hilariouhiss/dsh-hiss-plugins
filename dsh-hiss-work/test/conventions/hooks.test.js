@@ -14,11 +14,11 @@ const originalEnv = {
 	GIT_CONFIG_NOSYSTEM: process.env.GIT_CONFIG_NOSYSTEM,
 };
 
-/** Create a temp directory that is removed after the file finishes. */
+/** Create a temp directory that is removed after the file finishes; resolve Windows 8.3 aliases to their canonical path. */
 function makeTempDir(prefix) {
-	const dir = mkdtempSync(join(tmpdir(), prefix));
-	tempDirs.push(dir);
-	return dir;
+	const raw = mkdtempSync(join(tmpdir(), prefix));
+	tempDirs.push(raw);
+	return realpathSync.native(raw);
 }
 
 /** Run a git command that must succeed. */
