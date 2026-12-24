@@ -8,7 +8,7 @@ Defines what the single always-on plugin registers in a DSH profile — commands
 
 ### Requirement: One row registers every feature
 
-The single row SHALL register the host commands `/init`, `/fix`, `/feat`, `/review`, `/hiss`, `/ponytail` and `/workflow`, the runtime skill pack, workflow, ponytail, initialization, rules, commit-convention and CodeGraph prompt sections, bundled CodeGraph MCP, Subagent profiles and combined reporting, the settings route, project initialization, and convention skill and managed-hook sync. No feature SHALL need a separate row, and `/openspec` SHALL NOT be registered.
+The single row SHALL register the host commands `/init`, `/fix`, `/feat`, `/review`, `/hiss`, `/ponytail` and `/workflow`, the runtime skill pack, workflow, ponytail, initialization, rules, commit-convention and CodeGraph prompt sections, bundled CodeGraph MCP, Subagent profiles and combined reporting, the settings route, project initialization, convention skill and hook sync, and AGENTS.md auto-maintenance. No feature SHALL need a separate row, and `/openspec` SHALL NOT be registered.
 
 #### Scenario: Fresh profile activation
 
@@ -18,7 +18,7 @@ The single row SHALL register the host commands `/init`, `/fix`, `/feat`, `/revi
 #### Scenario: Nothing to switch
 
 - **WHEN** a user looks for a way to disable one feature from the plugin's own pages
-- **THEN** the plugin offers no per-feature switch other than the two commit-convention switches
+- **THEN** the plugin offers no per-feature switch other than the add-on switches in its Settings section
 
 ### Requirement: Missing optional host services degrade cleanly
 

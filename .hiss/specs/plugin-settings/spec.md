@@ -8,16 +8,16 @@ Defines the plugin's own settings surface — which page and route exist, what t
 
 ### Requirement: The plugin contributes a settings page and no Plugins-page tab
 
-The plugin SHALL contribute one Settings section labeled `dsh-hiss-work` that carries the project-initialization mode, the Subagent combined-report ratio and profile list, the global and project rule editors, and an extras group with two checkbox switches: `Conventional Commits` for `conventionalCommits` and `Keep a Changelog` for `keepAChangelog`. It SHALL NOT contribute a tab to the Plugins page.
+The plugin SHALL contribute one Settings section labeled `dsh-hiss-work` with the project-initialization mode, the Subagent combined-report ratio and profile list, the global and project rule editors, and an extras group of three checkbox switches: `Conventional Commits` for `conventionalCommits`, `Keep a Changelog` for `keepAChangelog`, and `autoAgentsMd` (Chinese “自动维护 AGENTS.md”, English “Maintain AGENTS.md automatically”). It SHALL NOT contribute a tab to the Plugins page.
 
 #### Scenario: Settings page content
 
 - **WHEN** the user opens the `dsh-hiss-work` settings section
-- **THEN** the initialization mode, the Subagent settings, both rule editors and the two convention switches are present
+- **THEN** the initialization mode, the Subagent settings, both rule editors and the three extras switches are present
 
-#### Scenario: Toggling a convention switch
+#### Scenario: Toggling an extras switch
 
-- **WHEN** the user changes one of the two switches
+- **WHEN** the user changes any of the three switches
 - **THEN** the page saves that boolean through the settings route, disables the control while the save is pending, shows the saved response, and keeps the previous value with a failure message when the save fails
 
 #### Scenario: Plugins page
@@ -103,4 +103,23 @@ The settings document SHALL carry `conventionalCommits` and `keepAChangelog` as 
 #### Scenario: Invalid value
 
 - **WHEN** `set` is called with key `conventionalCommits` and value `"yes"` or `1`
+- **THEN** the route answers `invalid-value` and the stored settings are unchanged
+
+### Requirement: AGENTS.md maintenance switch is a validated boolean enabled by default
+
+The settings document SHALL carry `autoAgentsMd` as a boolean, read as `true` when absent or invalid. The settings route SHALL accept only a boolean for that key, rejecting any other value with `invalid-value` and leaving storage unchanged; the read action and every settings write SHALL return the effective value.
+
+#### Scenario: Default enabled
+
+- **WHEN** the settings document does not mention `autoAgentsMd`
+- **THEN** reading settings returns `autoAgentsMd: true`
+
+#### Scenario: Persisting the switch
+
+- **WHEN** `set` is called with key `autoAgentsMd` and value `false`
+- **THEN** `false` is saved and the answer carries the updated settings
+
+#### Scenario: Invalid value
+
+- **WHEN** `set` is called with key `autoAgentsMd` and value `"yes"` or `0`
 - **THEN** the route answers `invalid-value` and the stored settings are unchanged
