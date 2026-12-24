@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [6.1.2] - 2026-12-25
+
+### Fixed
+
+- 修正 `commit-msg` 钩子测试对 Windows 8.3 短路径与长路径别名的比较：临时目录统一取规范化路径，确保 CI 在 Windows runner 上通过。
+
 ## [6.1.1] - 2026-12-25
 
 ### Changed
@@ -254,7 +260,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 初始发布 `dsh-hiss-plugins`：将 colgrep、codegraph、project-mcp 与 git-bash 四个插件合并为一个 DSH bundle。
 - 在 Plugins 页新增插件管理标签页。
 
-[Unreleased]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.1...HEAD
+[Unreleased]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.2...HEAD
+[6.1.2]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.1...dsh-hiss-work@6.1.2
 [6.1.1]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.1.0...dsh-hiss-work@6.1.1
 [6.1.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-work@6.0.0...dsh-hiss-work@6.1.0
 [6.0.0]: https://github.com/hilariouhiss/dsh-hiss-plugins/compare/dsh-hiss-plugins@5.3.0...dsh-hiss-work@6.0.0

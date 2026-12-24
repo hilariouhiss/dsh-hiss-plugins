@@ -1,6 +1,6 @@
 # dsh-hiss-work
 
-一个 DeepSeek Harness **bundle 插件**（v6.1.1）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`）与 **`/simplify` 精简技能**、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。核心功能没有开关；Settings 的附加功能组有三个默认开启的开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+一个 DeepSeek Harness **bundle 插件**（v6.1.2）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`）与 **`/simplify` 精简技能**、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。核心功能没有开关；Settings 的附加功能组有三个默认开启的开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 安装与升级
 

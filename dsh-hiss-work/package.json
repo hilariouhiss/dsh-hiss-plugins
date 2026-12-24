@@ -1,6 +1,6 @@
 {
 	"name": "dsh-hiss-work",
-	"version": "6.1.1",
+	"version": "6.1.2",
 	"description": "dsh-hiss-work — one always-on DeepSeek Harness plugin: the unified Superpowers-plus-OpenSpec workflow, Ponytail lazy-mode, extension commands (/init, /fix, /feat, /review) and the simplify skill, Git Bash on Windows, a first-party OpenSpec CLI, bundled CodeGraph MCP, configurable specialist Subagents with per-profile tool access and combined reporting, plugin-owned rules, and one Always/Smart/Off project-initialization setting.",
 	"keywords": [
 		"dsh",
