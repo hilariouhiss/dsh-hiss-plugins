@@ -1,6 +1,6 @@
 # dsh-hiss-work
 
-一个 DeepSeek Harness **bundle 插件**（v6.1.2）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`）与 **`/simplify` 精简技能**、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。核心功能没有开关；Settings 的附加功能组有三个默认开启的开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
+一个 DeepSeek Harness **bundle 插件**（v1.0.0）。安装一个包得到一个常开插件行 `dsh-hiss-work`，它挂载全部功能：**统一工作流**（Superpowers 方法 + OpenSpec 规格流程）、**ponytail**、**扩展命令**（`/init`、`/fix`、`/feat`、`/review`）与 **`/simplify` 精简技能**、Windows **Git Bash**、包内第一方 **`hiss-cli`**、随包 **CodeGraph** MCP、用途**子智能体**与合并汇报、插件**规则**，以及一个 Always/Smart/Off 项目初始化设置。核心功能没有开关；Settings 的附加功能组有三个默认开启的开关。版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 安装与升级
 
@@ -17,7 +17,7 @@ dsh plugin --profile web add dsh-hiss-work
 2. 旧配置无需手工迁移：新文件不存在时，插件只读回退到 `~/.dsh/hiss-plugins.json` 与 `~/.dsh/hiss-rules.json`；首次保存写入新文件，旧文件永不修改或删除。
 3. 项目内已有的 `.dsh-hiss-plugins/migration-backup/` 不再读写；新的备份写入 `.dsh-hiss-work/migration-backup/`。
 
-从 6.0.0 之前的预览版升级时还要注意 CLI 改名（不兼容）：斜杠命令 `/openspec` 改为 `/hiss`，13 个项目级技能名 `openspec` / `openspec-*` 改为 `hiss` / `hiss-*`，项目目录 `openspec/` 改为 `.hiss/`、变更元数据 `.openspec.yaml` 改为 `.hiss.yaml`；旧目录与旧元数据不再被读取，需要手工迁移或重新 `hiss-cli init`。
+从更早的 `openspec` 预览版升级时还要注意 CLI 改名（不兼容）：斜杠命令 `/openspec` 改为 `/hiss`，13 个项目级技能名 `openspec` / `openspec-*` 改为 `hiss` / `hiss-*`，项目目录 `openspec/` 改为 `.hiss/`、变更元数据 `.openspec.yaml` 改为 `.hiss.yaml`；旧目录与旧元数据不再被读取，需要手工迁移或重新 `hiss-cli init`。
 
 ## 一行常开插件
 
