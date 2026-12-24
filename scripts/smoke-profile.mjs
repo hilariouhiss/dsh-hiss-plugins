@@ -15,7 +15,7 @@
  *
  *     node scripts/smoke-profile.mjs
  *
- * @module dsh-hiss-plugins/scripts/smoke-profile
+ * @module dsh-hiss-work/scripts/smoke-profile
  */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** Installed as profile dependencies; everything else arrives transitively. */
-const PLUGINS = ["dsh-hiss-plugins"];
+const PLUGINS = ["dsh-hiss-work"];
 const PROFILE = "smoke";
 const BOOT_TIMEOUT_MS = 120_000;
 

@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+/**
+ * First-party OpenSpec CLI entry for dsh-hiss-work.
+ * Runs on Node with built-in modules only; never reads PATH or networks.
+ */
+import { run } from "../lib/openspec/cli.js";
+
+process.exitCode = run(process.argv.slice(2));

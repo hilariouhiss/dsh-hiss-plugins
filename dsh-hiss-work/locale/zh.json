@@ -1,0 +1,6 @@
+{
+	"meta": {
+		"title": "dsh-hiss-work",
+		"description": "一个常开的 DeepSeek Harness 插件：git-bash、包内第一方 OpenSpec CLI 的统一自适应工作流、ponytail 与扩展命令，并在设置页提供初始化方式（总是/智能/关闭）、可按工具可用性配置并带常用模板的用途子智能体与全局/项目规则。"
+	}
+}

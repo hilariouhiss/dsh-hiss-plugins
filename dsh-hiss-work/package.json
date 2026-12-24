@@ -1,0 +1,95 @@
+{
+	"name": "dsh-hiss-work",
+	"version": "6.0.0",
+	"description": "dsh-hiss-work — one always-on DeepSeek Harness plugin: the unified Superpowers-plus-OpenSpec workflow, Ponytail lazy-mode, extension commands (/init, /fix, /feat, /review, /simplify), Git Bash on Windows, a first-party OpenSpec CLI, bundled CodeGraph MCP, configurable specialist Subagents with per-profile tool access and combined reporting, plugin-owned rules, and one Always/Smart/Off project-initialization setting.",
+	"keywords": [
+		"dsh",
+		"deepseek-harness",
+		"dsh-plugin",
+		"git-bash",
+		"superpowers",
+		"ponytail",
+		"agents-md",
+		"subagent",
+		"init",
+		"fix",
+		"feat",
+		"review",
+		"openspec"
+	],
+	"license": "MIT",
+	"author": {
+		"name": "dsh-hiss-work contributors"
+	},
+	"homepage": "https://github.com/hilariouhiss/dsh-hiss-plugins/tree/main/dsh-hiss-work",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/hilariouhiss/dsh-hiss-plugins.git",
+		"directory": "dsh-hiss-work"
+	},
+	"publishConfig": {
+		"registry": "https://registry.npmjs.org"
+	},
+	"type": "module",
+	"main": "./lib/index.js",
+	"bin": {
+		"openspec": "./bin/openspec.js"
+	},
+	"dependencies": {
+		"@colbymchenry/codegraph": "1.6.7"
+	},
+	"exports": {
+		".": "./lib/index.js",
+		"./client": "./lib/client.js",
+		"./locale/*.json": "./locale/*.json",
+		"./icon": "./icon.svg",
+		"./package.json": "./package.json"
+	},
+	"files": [
+		"bin/",
+		"lib/",
+		"locale/",
+		"upstream/",
+		"upstream.lock.json",
+		"THIRD_PARTY_NOTICES.md",
+		"cordis.patch.yml",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE",
+		"icon.svg"
+	],
+	"peerDependencies": {
+		"@deepseek-ai/dsh-bash-sandbox": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-llm": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-mcp-client": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-skill": "^0.3.0-rc.1",
+		"@deepseek-ai/dsh-tool-bash": "^0.3.0-rc.1"
+	},
+	"devDependencies": {
+		"@deepseek-ai/dsh-bash-sandbox": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-llm": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-mcp-client": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-skill": "0.3.0-rc.1",
+		"@deepseek-ai/dsh-tool-bash": "0.3.0-rc.1"
+	},
+	"dsh": {
+		"bundle": {
+			"patch": "./cordis.patch.yml"
+		},
+		"client": {
+			"platform": "web",
+			"inject": [
+				"@deepseek-ai/dsh-api-remotes",
+				"@deepseek-ai/dsh-client-modules"
+			]
+		}
+	},
+	"scripts": {
+		"test": "node --test",
+		"prepublishOnly": "npm test"
+	},
+	"engines": {
+		"node": "^24.22.3 || >=26.13.1",
+		"dsh": "^0.3.0-rc.1"
+	}
+}

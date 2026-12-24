@@ -1,6 +1,6 @@
 name: publish
 
-# 推一个 <目录名>@<版本> tag（例如 dsh-hiss-plugins@1.0.0）就发布这一个包。
+# 推一个 <目录名>@<版本> tag（例如 dsh-hiss-work@6.0.0）就发布这一个包。
 # tag 必须与 <目录名>/package.json 的 version 逐字一致，否则在发布前失败。
 # 该版本已存在于 registry 时跳过发布（幂等），其余步骤照跑。
 # 手工重跑（tag 已存在、或上一次跑挂了）：gh workflow run publish.yml --ref <tag>

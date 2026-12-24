@@ -8,7 +8,7 @@ importers:
 
   .: {}
 
-  dsh-hiss-plugins:
+  dsh-hiss-work:
     dependencies:
       '@colbymchenry/codegraph':
         specifier: 1.6.7

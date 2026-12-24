@@ -1,0 +1,138 @@
+{
+	"superpowers": {
+		"repository": "https://github.com/obra/superpowers.git",
+		"commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+		"skills": {
+			"diagnosing-superpowers": {
+				"base": "576dbfef4342f3135fb8ed8c5bd642e831467bc43e4aa6d2923399304541862c",
+				"derived": "aa13dbd9d0b3b0ce835c87bd4a5cf8f55763fc2e1a92e153cc917bef7cc863ca"
+			},
+			"dispatching-parallel-agents": {
+				"base": "43abd6e07a1e154a5276f56daf8677273fd498d4baf6115a959979864d68df0b",
+				"derived": "43abd6e07a1e154a5276f56daf8677273fd498d4baf6115a959979864d68df0b"
+			},
+			"finishing-a-development-branch": {
+				"base": "8e61191ffd68287709f95ec3db149c4be66e8ead5136912be03723e158eca1fd",
+				"derived": "bfd75ef0863b19c6da431600016e8f6f296740ddac5ec0d6ef23ed785d91f27a"
+			},
+			"receiving-code-review": {
+				"base": "4aca23552a95b32ecdb9578ddbfee87770297ed77b0e31e4c3134626fde34ffa",
+				"derived": "4aca23552a95b32ecdb9578ddbfee87770297ed77b0e31e4c3134626fde34ffa"
+			},
+			"requesting-code-review": {
+				"base": "68b5bfd80ec0932a070acb5dac95c6f81feb2f200bcb80af085000ab1fa40022",
+				"derived": "8285d98b6667677fadffd4a2863caa31ed44d7aab233d70a852f1c3fe656c45d"
+			},
+			"systematic-debugging": {
+				"base": "6aa8b130ebae2e070c576313dd931cdea168718a43a8f73666c0d443f9c83127",
+				"derived": "0b53cba4d3807729fe3004cbf873cc9af2068a0a23dc1dea717360219e075392"
+			},
+			"test-driven-development": {
+				"base": "96bf498ce15ec758e9bd058bddf8eed88fdcb38b439ecfa216316f1bdce0a033",
+				"derived": "b5b1da9300ed66b82dc82227cfcf5c24b1b9049d6f9f9f429668f91f119da27b"
+			},
+			"using-git-worktrees": {
+				"base": "e67c0ab46bb57b06bc69e22fed2039116d272ea40cc9ddd0936d91d618830e5f",
+				"derived": "e67c0ab46bb57b06bc69e22fed2039116d272ea40cc9ddd0936d91d618830e5f"
+			},
+			"verification-before-completion": {
+				"base": "805cb57e201e9d1c8646bc877d35a8b5984201e346cf56f58d3007af2d179569",
+				"derived": "805cb57e201e9d1c8646bc877d35a8b5984201e346cf56f58d3007af2d179569"
+			},
+			"writing-skills": {
+				"base": "ee7cffa4d53f9768eb696158e7719c76ffb415c65868873301a6f70592055955",
+				"derived": "d91b6e43d202ac2d7f7553a2491dcb14cac3b6f22f1cca7477ee731c69c9011b"
+			}
+		}
+	},
+	"ponytail": {
+		"repository": "https://github.com/DietrichGebert/ponytail.git",
+		"version": "4.9.0",
+		"commit": "507b62c8e4a0de8a4e14fb9027e7331a1f3abe73",
+		"skills": {
+			"ponytail": {
+				"base": "d45841ffccdf1223babb9cfda0e2461c3575a31c8c06d04d53a442a5acb85556",
+				"derived": "bf931ba2925d94af288246c598b1229bfb473f8a4d51ab81108c8fc3af649d52"
+			},
+			"ponytail-audit": {
+				"base": "3b4fe2014cf37d2d01cd878c432b149b83e4a144bef2ca22f58e1276d2cb85a5",
+				"derived": "3b4fe2014cf37d2d01cd878c432b149b83e4a144bef2ca22f58e1276d2cb85a5"
+			},
+			"ponytail-debt": {
+				"base": "17563d9c21ae8feb84623ee510dc370ba73d22d0de8395e350da0f5e949acaf5",
+				"derived": "17563d9c21ae8feb84623ee510dc370ba73d22d0de8395e350da0f5e949acaf5"
+			},
+			"ponytail-gain": {
+				"base": "943a64f803b0f5a530a82504aa7ec7aeda36928557490546a9295161731a2359",
+				"derived": "943a64f803b0f5a530a82504aa7ec7aeda36928557490546a9295161731a2359"
+			},
+			"ponytail-help": {
+				"base": "a5889ad9dc6cc86d4160ec4c6e2f4f84873a98202ac6590f0c915ed963e8c51c",
+				"derived": "18605d5cdc7bf89fd66e0578ebe04af7865bef16944e2050866f46ddd53aa89f"
+			},
+			"ponytail-review": {
+				"base": "949f1c34e17a35b990cbf8f296a22d06acec455b06cc10a8fa1f0416718f1f34",
+				"derived": "949f1c34e17a35b990cbf8f296a22d06acec455b06cc10a8fa1f0416718f1f34"
+			}
+		}
+	},
+	"openspec": {
+		"package": "@fission-ai/openspec",
+		"repository": "https://github.com/Fission-AI/OpenSpec",
+		"version": "2.4.1",
+		"skills": {
+			"openspec": {
+				"base": "926a419fe96d149f1c82956553eb17d2c3cce69bb4e0e320a1fef1bc75d6c3a2",
+				"derived": "3214fa1f58832428ad4326c18c0b8f5261f0263936522016a709b46fa82b7024"
+			},
+			"openspec-apply-change": {
+				"base": "b4e294b84604485ad8778fce0995bc41ce083591f7d06db9bd9bb7663196a07c",
+				"derived": "5f0f2b0646a177250decf6da6c5767938d775a85b10a0474e4a533e56c0dee1b"
+			},
+			"openspec-archive-change": {
+				"base": "218c4ea4a586a4ba7512da38a3669a1df0721a645918f8e9008da673ef923a0a",
+				"derived": "23d38de0e2bc6d630136f30510ee5b9e7a2712a2631b84b4b0cb55c969ef5012"
+			},
+			"openspec-bulk-archive-change": {
+				"base": "f639bf8b128feb7241b7a2aad7a460e12009c8eedc536995de0ab6b704e7739e",
+				"derived": "3c8d24c775b42c9e3e9ab89fd10b376e89b7abedbf36a89673a707e90833fc2e"
+			},
+			"openspec-continue-change": {
+				"base": "bc6db36fa17bbb9e2f67ceba1a79f996d702dc4b0cfb934f9dd93ec77a5477ad",
+				"derived": "c0e5e0fa97a6cd4c0847d99827948130848df976cd63d19e08cdcbe1eea2c87e"
+			},
+			"openspec-explore": {
+				"base": "e17d83556fdd5b831e645e17b0a822c189b9a3164afd18dff2cfc820d13a2862",
+				"derived": "50fe7d9fdbdac102c04e3c8cfb651cd723319f98cfe6182ca9984cdd9688a69e"
+			},
+			"openspec-ff-change": {
+				"base": "1a2bdb60dc6a721b98cb7a14d3f833139f3a6bfb87a028eedaad15c727db86ba",
+				"derived": "7d01e7f28ee017558bbd02f694b232d400de5b7dafe0fd1c33dfe5cfce2f65ac"
+			},
+			"openspec-new-change": {
+				"base": "5e2285bcd1c5f3ddad0ae70c3613709e03f29d9b5dd18530a06e40b3b7cfa3b7",
+				"derived": "a911d6380a406850d302f9cd865c665de44bab462e5dcbe869dd2efcd0cc9903"
+			},
+			"openspec-onboard": {
+				"base": "d4a2c432a50a5547991c9fb0308b10e3426a9ecdd2b7fd21709c91c0d3c25538",
+				"derived": "801d2ec9f27dcbe24f84265389604ae450f61b4882d82cfe1bbf69742fb01a24"
+			},
+			"openspec-propose": {
+				"base": "e94b7f3eed28cff0577e2f048612c26d4116c6c9d5defc1d52c161320b81f5b6",
+				"derived": "a622326f8dc4b73e4e3da81b56be73e9f3d9bc6df0f5ba3cb5b827c868dfab0f"
+			},
+			"openspec-sync-specs": {
+				"base": "f1602b870c61c75c7fa758ca65d55d90db166d7d80d34f81ffa87038a380acfb",
+				"derived": "b5a26cd1727ce95014ab285b91e957cb5d0fe112cf3d957c0be670611cc9fe04"
+			},
+			"openspec-update-change": {
+				"base": "27358774c612b0ccb8acfd63aae0a6d69d1154c06c68d2ef4e4a177036039859",
+				"derived": "9b0a976470f79f54c95aac6fbf98f9a12964e1421efcd9ff375d5ffe754fe55a"
+			},
+			"openspec-verify-change": {
+				"base": "7f434139daf901de8de8f06869959e561a45cc0dd1e8053d79f590d5d0785485",
+				"derived": "ec270aeac96381b1434872c86b9d91b13154c6b0f638104b87b9b52ebd8a4f52"
+			}
+		}
+	}
+}

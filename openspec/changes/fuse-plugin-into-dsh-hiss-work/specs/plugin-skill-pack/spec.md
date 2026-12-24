@@ -1,0 +1,68 @@
+# Spec Delta
+
+## Purpose
+
+Defines the first-party runtime skills the plugin registers, how each one is derived from its upstream baseline, and how an upstream release is followed without re-copying third-party skill files into the runtime.
+
+## ADDED Requirements
+
+### Requirement: Runtime skills are first-party versions derived from upstream
+
+Every third-party skill the plugin ships SHALL be registered from a first-party file that was derived from its upstream baseline. A derived skill SHALL keep the upstream skill name and its method content, and the plugin SHALL keep attribution and license notices for each source.
+
+#### Scenario: Skill catalog
+
+- **WHEN** a session lists the plugin's runtime skills
+- **THEN** each third-party-derived skill appears under its upstream name and resolves to a first-party file, not to a baseline path
+
+#### Scenario: Attribution is retained
+
+- **WHEN** the package notices are inspected
+- **THEN** each upstream source, its version or commit, and its license are recorded
+
+### Requirement: Derived skills follow one delta rule set
+
+A derived skill SHALL NOT instruct the agent to create `docs/superpowers` specifications or plans, to install or upgrade a global CLI, or to install or update the skill through a third-party host marketplace. OpenSpec-derived skills SHALL state the plugin's CLI command prefix and SHALL reference only commands that CLI implements. Plugin-owned names, commands and paths SHALL replace third-party product references.
+
+#### Scenario: Planning-chain instruction
+
+- **WHEN** a derived engineering skill's text is inspected
+- **THEN** it routes durable planning to the unified workflow and OpenSpec instead of a Superpowers plan or spec file
+
+#### Scenario: Third-party install instruction
+
+- **WHEN** a derived skill's text is inspected
+- **THEN** it contains no instruction to install, update, or enable the skill through another host's plugin marketplace or package manager
+
+#### Scenario: OpenSpec command examples
+
+- **WHEN** an OpenSpec-derived skill shows a command example
+- **THEN** the skill states that the example's `openspec` prefix is the plugin's bundled command
+
+#### Scenario: Unimplemented command
+
+- **WHEN** an OpenSpec-derived skill's text is inspected
+- **THEN** it names no command outside the plugin CLI's command set
+
+### Requirement: An upstream change is followed through the lock file
+
+Each derived skill SHALL record the baseline hash it was derived from. After a baseline refresh, the offline upstream check SHALL report every derived skill whose baseline no longer matches the lock and SHALL fail until that skill is re-derived and the lock updated.
+
+#### Scenario: Baseline moved
+
+- **WHEN** a baseline was refreshed and one derived skill was not ported
+- **THEN** the offline upstream check names that skill and exits non-zero
+
+#### Scenario: Derived file edited by hand
+
+- **WHEN** a derived skill file changes without a lock update
+- **THEN** the offline upstream check reports the mismatch
+
+### Requirement: Plugin-authored skills keep their names and invocation
+
+The plugin-authored skills — the unified workflow entry, the planning-chain replacements, the automatic fix, feature, review and init skills, and `simplify` — SHALL stay registered under their current names with their current model and user invocation rules.
+
+#### Scenario: Automatic skills after the rename
+
+- **WHEN** a session lists model-invocable skills
+- **THEN** `hiss-fix`, `hiss-feat`, `hiss-review`, `hiss-init` are model-only and `simplify` is both model- and user-invocable

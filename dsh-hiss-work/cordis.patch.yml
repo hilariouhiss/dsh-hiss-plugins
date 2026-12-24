@@ -1,0 +1,17 @@
+# dsh-hiss-work bundle patch: one package, one always-on top-level row.
+#
+# The row (`dsh-hiss-work`) mounts every feature through the package's main entry:
+# the browser half, the settings route, rules, Subagent profiles, bundled CodeGraph,
+# the unified workflow, ponytail, the extension commands, `/workflow` and Git Bash.
+#
+# It is deliberately ONE top-level row and never a `cordis:group`: the plugin manager
+# can only address a top-level entry, and this plugin offers no per-feature switch.
+# The Git Bash shell realm is created at runtime with `ctx.isolate`, so the patch
+# carries no `isolate` option and no platform-gated `disabled` expression.
+# `test/patch.test.js` guards this shape.
+#
+# Former rows `dsh-hiss-plugins*` and their per-feature overrides no longer address
+# an entry; remove those overrides from the profile.
+- insert:
+    - id: dsh-hiss-work
+      name: 'dsh-hiss-work'
