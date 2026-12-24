@@ -1,7 +1,7 @@
 /**
- * The `/review` instruction's contract: the target, the review-only rule, the
- * scope and context it demands, the evidence and severity groups, and the explicit
- * confirmation gate.
+ * The `/review` instruction's contract: the target, ordered stages, the
+ * read-only rule, the scope and context it demands, the evidence and severity
+ * groups, and the report-and-stop ending.
  *
  * `review-prompt.js` imports no host package, so this file runs wherever
  * `node --test` does.
@@ -59,18 +59,32 @@ test("the report is ordered and ends with a verdict", () => {
 	assert.match(PROMPT, /Looks good\. Ship\./u);
 });
 
-test("nothing is edited before the user confirms", () => {
+test("the review runs scope through verification to report in order", () => {
+	let cursor = -1;
+	for (const stage of ["Establish the scope", "Read the code the change touches", "Look for problems, most important first", "Verify before reporting", "Report", "Report and stop"]) {
+		const at = PROMPT.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear after the previous stage`);
+		cursor = at;
+	}
+	assert.match(PROMPT, /Work through the stages below in order/u);
+	assert.match(PROMPT, /without pausing for routine confirmation/u);
+	assert.match(PROMPT, /Ask the user only when the target cannot be resolved or the scope is genuinely unclear/u);
+});
+
+test("review stays read-only and ends after the report", () => {
 	assert.match(PROMPT, /Review only/u);
 	assert.match(PROMPT, /do not edit or write files/u);
 	assert.match(PROMPT, /run formatters or code generators/u);
 	assert.match(PROMPT, /change git state/u);
-	assert.match(PROMPT, /explicit confirmation/u);
-	assert.match(PROMPT, /A question or a comment is not confirmation/u);
 	assert.match(PROMPT, /Do not apply the fixes/u);
 	assert.match(PROMPT, /do not install or upgrade dependencies/iu);
 	assert.doesNotMatch(PROMPT, /requesting-code-review/u);
 	assert.match(PROMPT, /a skill that reviews, not one about requesting review/u);
 	assert.match(PROMPT, /tell it to change nothing/iu);
+	assert.match(PROMPT, /Report and end the turn/u);
+	assert.match(PROMPT, /The user can request a fix or use `\/fix` as a follow-up/u);
+	assert.doesNotMatch(PROMPT, /ask whether to apply them/u);
+	assert.doesNotMatch(PROMPT, /explicit confirmation/u);
 });
 
 test("a large change is bounded and may use a review skill or a subagent", () => {

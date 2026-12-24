@@ -1,7 +1,7 @@
 /**
- * The `/feat` instruction's contract: the feature request, the planning-only
- * rule, the smallest design it demands, the acceptance criteria and tests, and
- * the explicit confirmation gate.
+ * The `/feat` instruction's contract: an end-to-end staged flow from
+ * understanding through design choice to test-first implementation and
+ * verification, with targeted questions instead of a routine confirmation gate.
  *
  * `feat-prompt.js` imports no host package, so this file runs wherever
  * `node --test` does.
@@ -34,37 +34,72 @@ test("a bare invocation falls back to the conversation and asks when unclear", (
 	}
 });
 
-test("the plan starts from the current code and conventions", () => {
+test("the stages run from understanding through design choice to test-first implementation", () => {
+	let cursor = -1;
+	for (const stage of ["Understand the request and the code", "Explore designs", "Choose a design", "Implement test-first", "Verify and report"]) {
+		const at = PROMPT.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear after the previous stage`);
+		cursor = at;
+	}
+	assert.match(PROMPT, /Continue from one stage to the next in this invocation/u);
+	assert.match(PROMPT, /do not pause for routine confirmation/u);
+});
+
+test("understanding starts from the current code and conventions", () => {
+	assert.match(PROMPT, /Restate the feature/u);
 	assert.match(PROMPT, /Read the code the feature touches/u);
 	assert.match(PROMPT, /AGENTS\.md/u);
 	assert.match(PROMPT, /file paths and line numbers/u);
 	assert.match(PROMPT, /verified from what you suspect/u);
+	assert.match(PROMPT, /If no feature or intended behavior can be identified.*ask the specific question and stop/u);
+	assert.match(PROMPT, /carry them into the design choice/u);
+	assert.doesNotMatch(PROMPT, /If the request is ambiguous or a constraint is missing, ask/u);
 });
 
-test("the smallest design names files, shapes, compatibility, non-goals and risks", () => {
-	assert.match(PROMPT, /smallest change/u);
+test("designs are explored and compared before one is chosen", () => {
+	assert.match(PROMPT, /smallest sufficient design/u);
+	assert.match(PROMPT, /meaningful alternative/u);
+	assert.match(PROMPT, /no alternative is credible/u);
 	assert.match(PROMPT, /files and functions/u);
 	assert.match(PROMPT, /data\/API\/CLI/u);
 	assert.match(PROMPT, /New dependencies/u);
 	assert.match(PROMPT, /Backward compatibility and migration/u);
 	assert.match(PROMPT, /Non-goals/u);
-	assert.match(PROMPT, /Risks/u);
-});
-
-test("acceptance criteria and the tests that prove them are required", () => {
+	assert.match(PROMPT, /risks/iu);
 	assert.match(PROMPT, /Acceptance criteria/u);
 	assert.match(PROMPT, /tests that prove each/u);
-	assert.match(PROMPT, /exact checks that must pass/u);
-	assert.match(PROMPT, /manual\/real-environment verification/u);
 });
 
-test("nothing is edited before the user confirms", () => {
-	assert.match(PROMPT, /investigation and planning only/u);
-	assert.match(PROMPT, /Do not edit or write files/u);
-	assert.match(PROMPT, /install dependencies/u);
-	assert.match(PROMPT, /change git state/u);
-	assert.match(PROMPT, /explicit confirmation/u);
-	assert.match(PROMPT, /A question or a comment on the plan is not confirmation/u);
-	assert.match(PROMPT, /Only after the user confirms/u);
+test("a clear local choice proceeds without asking, while a decision that needs the user asks once", () => {
+	assert.match(PROMPT, /Choose the design best supported by evidence/u);
+	assert.match(PROMPT, /Continue without asking when the choice is clear and the change is local and reversible/u);
+	assert.match(PROMPT, /Ask one specific question and wait only when/u);
+	assert.match(PROMPT, /scope or acceptance criteria are ambiguous/u);
+	assert.match(PROMPT, /requirements conflict/u);
+	assert.match(PROMPT, /depends on user preference/u);
+	assert.match(PROMPT, /authorization is missing/u);
+	assert.match(PROMPT, /material risk/u);
+	assert.match(PROMPT, /Do not implement until it is answered/u);
+});
+
+test("the chosen design is implemented test-first and verified", () => {
+	assert.match(PROMPT, /Implement the chosen design/u);
 	assert.match(PROMPT, /test-first/u);
+	assert.match(PROMPT, /failing test/u);
+	assert.match(PROMPT, /before writing the production code/u);
+	assert.match(PROMPT, /exact checks that must pass/u);
+	assert.match(PROMPT, /manual\/real-environment verification/u);
+	assert.match(PROMPT, /Run the relevant checks/u);
+	assert.match(PROMPT, /Do not claim a check you did not run/u);
+	assert.match(PROMPT, /chosen design and the alternatives you rejected/u);
+	assert.match(PROMPT, /remaining risks/u);
+});
+
+test("there is no routine confirmation gate before implementation", () => {
+	assert.doesNotMatch(PROMPT, /investigation and planning only/u);
+	assert.doesNotMatch(PROMPT, /Only after the user confirms/u);
+	assert.doesNotMatch(PROMPT, /ask whether to proceed/u);
+	assert.doesNotMatch(PROMPT, /A question or a comment on the plan is not confirmation/u);
+	assert.doesNotMatch(PROMPT, /Do not edit or write files/u);
+	assert.doesNotMatch(PROMPT, /install dependencies/u);
 });

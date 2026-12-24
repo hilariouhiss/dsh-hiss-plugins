@@ -50,15 +50,41 @@ test("smart guidance and the /openspec prompt do not demand a second confirmatio
 	assert.doesNotMatch(combined, /If the project has no OpenSpec root, stop and ask before initializing/u);
 });
 
-test("linked /feat and /fix prompts triage first and preserve the confirmation gate", () => {
+test("linked /fix and /feat prompts stage work end to end and ask only when a choice needs the user", () => {
+	const stagesByKind = {
+		fix: ["Locate the root cause", "Explore solutions", "Choose a solution", "Implement and verify"],
+		feat: ["Understand the request and the code", "Explore designs", "Choose a design", "Implement test-first", "Verify and report"],
+	};
 	for (const [kind, subject, input] of [["feat", "add CSV export", "add CSV export"], ["fix", "checkout fails", "checkout fails"]]) {
 		const text = commandPrompt(kind, input, CLI);
 		assert.ok(text.includes(subject));
 		assert.ok(text.includes(CLI));
 		assert.match(text, /Direct.*Focused.*Full change/su);
 		assert.match(text, /simplest sufficient|smallest sufficient|smallest change/u);
-		assert.match(text, /confirmation/u);
-		assert.match(text, /planning only|investigation and reporting only/u);
+		assert.match(text, /Work through these stages in order/u);
+		let cursor = -1;
+		for (const stage of stagesByKind[kind]) {
+			const at = text.indexOf(stage);
+			assert.ok(at > cursor, `${kind}: ${stage} must appear after the previous stage`);
+			cursor = at;
+		}
+		assert.match(text, /smallest direct fix|smallest sufficient design/u);
+		assert.match(text, /meaningful alternative/u);
+		assert.match(text, /Continue without asking when the choice is clear and the change is local and reversible/u);
+		assert.match(text, /Ask one specific question and wait only when/u);
+		assert.match(text, /scope or requirements are ambiguous/u);
+		assert.match(text, /requirements conflict/u);
+		assert.match(text, /depends on user preference/u);
+		assert.match(text, /authorization is missing/u);
+		assert.match(text, /material risk/u);
+		assert.match(text, /Do not implement until it is answered/u);
+		assert.match(text, /create no durable plan or specification/u);
+		assert.match(text, /Complete all stages in this invocation unless a choice needs the user/u);
+		assert.match(text, /OpenSpec remains the sole writer/u);
+		assert.match(text, /planning and apply boundary/u);
+		assert.match(text, /pause for the user's confirmation or a new request/u);
+		assert.doesNotMatch(text, /planning only|investigation and reporting only/u);
+		assert.doesNotMatch(text, /Only after the user confirms|A question or a comment on the (plan|report) is not confirmation/u);
 	}
 	assert.match(commandPrompt("fix", "", CLI), /No symptom was supplied with \/fix/u);
 	assert.match(commandPrompt("feat", "", CLI), /No feature was supplied with \/feat/u);

@@ -2,9 +2,9 @@
  * The `extend` row: one host half for the four extension commands and the
  * user-invocable `simplify` skill.
  *
- * `/init` and `/fix` keep the behavior they had as separate rows; `/feat` adds
- * the plan-first feature workflow and `/review` adds the report-only review
- * workflow. The commands do no filesystem work of their own — the agent already
+ * `/fix` and `/feat` drive staged end-to-end fix and feature flows with targeted
+ * questions; `/init` writes AGENTS.md and `/review` reports findings without
+ * editing. The commands do no filesystem work of their own — the agent already
  * has the reading, search, and writing tools, and the prompt is the product.
  * `/init` is registered through an optional injection because it is the only
  * command that needs the session working directory: a profile without that
@@ -51,13 +51,13 @@ function enqueue(invocation, text, source) {
 export function apply(ctx) {
 	ctx.commands.register({
 		name: "fix",
-		description: "Investigate a bug's root cause and report it before fixing",
+		description: "Trace a bug's root cause, choose a fix, implement and verify",
 		input: { hint: "[<symptom>]" },
 		handler: (invocation) => runFix(invocation),
 	});
 	ctx.commands.register({
 		name: "feat",
-		description: "Plan a feature and wait for confirmation before implementing",
+		description: "Explore a feature, choose a design, implement test-first and verify",
 		input: { hint: "[<feature>]" },
 		handler: (invocation) => runFeat(invocation),
 	});
@@ -114,10 +114,10 @@ async function runInit(ctx, invocation) {
 function runFix(invocation) {
 	const symptom = invocation.rawInput.trim();
 	const linked = currentWorkflowLink();
-	enqueue(invocation, linked ? linked.commandPrompt("fix", symptom) : buildFixPrompt(symptom), { kind: "fix", form: "notice", summary: "Diagnose the root cause before fixing" });
+	enqueue(invocation, linked ? linked.commandPrompt("fix", symptom) : buildFixPrompt(symptom), { kind: "fix", form: "notice", summary: "Trace the root cause, choose a fix, implement and verify" });
 	return {
 		kind: "success",
-		text: "Investigating the root cause. I'll report before changing anything; confirm the fix after the report.",
+		text: "Investigating the root cause, choosing a fix, and then implementing and verifying it.",
 	};
 }
 
@@ -130,10 +130,10 @@ function runFix(invocation) {
 function runFeat(invocation) {
 	const request = invocation.rawInput.trim();
 	const linked = currentWorkflowLink();
-	enqueue(invocation, linked ? linked.commandPrompt("feat", request) : buildFeatPrompt(request), { kind: "feat", form: "notice", summary: "Plan the feature before implementing" });
+	enqueue(invocation, linked ? linked.commandPrompt("feat", request) : buildFeatPrompt(request), { kind: "feat", form: "notice", summary: "Explore, choose, implement, and verify the feature" });
 	return {
 		kind: "success",
-		text: "Planning the feature. I'll report the plan and wait for confirmation before changing anything.",
+		text: "Understanding the feature, choosing a design, and then implementing it test-first and verifying.",
 	};
 }
 

@@ -106,7 +106,9 @@ test("apply registers the four host commands and one user-only simplify skill", 
 	const review = command("review");
 	assert.match(init.description, /AGENTS\.md/u);
 	assert.match(fix.description, /root cause/u);
+	assert.match(fix.description, /choose.*implement/u);
 	assert.match(feat.description, /feature/u);
+	assert.match(feat.description, /choose.*implement.*verify/u);
 	assert.match(review.description, /review/iu);
 	assert.equal(init.input, undefined, "/init stays argument-free");
 	assert.deepEqual(fix.input, { hint: "[<symptom>]" });
@@ -185,14 +187,14 @@ test("a cancellation during the /init lookup is not swallowed", async () => {
 	assert.equal(sent.length, 0, "a withdrawn command enqueues nothing");
 });
 
-test("a bare /fix sends the diagnosis prompt and succeeds", () => {
+test("a bare /fix sends the staged fix prompt and succeeds", () => {
 	const { run, sent } = setup();
 	assert.deepEqual(run("fix"), {
 		kind: "success",
-		text: "Investigating the root cause. I'll report before changing anything; confirm the fix after the report.",
+		text: "Investigating the root cause, choosing a fix, and then implementing and verifying it.",
 	});
 	assert.equal(sent.length, 1);
-	assert.deepEqual(sent[0].source, { kind: "fix", form: "notice", summary: "Diagnose the root cause before fixing" });
+	assert.deepEqual(sent[0].source, { kind: "fix", form: "notice", summary: "Trace the root cause, choose a fix, implement and verify" });
 	assert.equal(sent[0].content[0].text, buildFixPrompt(""));
 });
 
@@ -203,15 +205,15 @@ test("a /fix symptom is trimmed and passed into the prompt", () => {
 	assert.equal(sent[0].content[0].text, buildFixPrompt("checkout fails after token refresh"));
 });
 
-test("a bare /feat sends the planning prompt and succeeds", () => {
+test("a bare /feat sends the staged feature prompt and succeeds", () => {
 	const { run, sent, calls } = setup();
 	assert.deepEqual(run("feat"), {
 		kind: "success",
-		text: "Planning the feature. I'll report the plan and wait for confirmation before changing anything.",
+		text: "Understanding the feature, choosing a design, and then implementing it test-first and verifying.",
 	});
 	assert.equal(calls.ensured.length, 0, "/feat needs no working directory");
 	assert.equal(sent.length, 1);
-	assert.deepEqual(sent[0].source, { kind: "feat", form: "notice", summary: "Plan the feature before implementing" });
+	assert.deepEqual(sent[0].source, { kind: "feat", form: "notice", summary: "Explore, choose, implement, and verify the feature" });
 	assert.equal(sent[0].content[0].text, buildFeatPrompt(""));
 });
 

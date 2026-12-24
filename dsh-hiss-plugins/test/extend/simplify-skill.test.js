@@ -68,6 +68,20 @@ test("the skill requires checks and an honest report without committing changes"
 	assert.match(CONTENT, /unverified or unresolved items/iu);
 });
 
+test("the skill follows ordered stages and asks only when a cleanup decision needs the user", () => {
+	let cursor = -1;
+	for (const stage of ["## 1. Choose the scope", "## 2. Explore candidate cleanup", "## 3. Choose safe changes", "## 4. Apply and verify", "## 5. Report"]) {
+		const at = CONTENT.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear after the previous stage`);
+		cursor = at;
+	}
+	assert.match(CONTENT, /Work through these stages in order/u);
+	assert.match(CONTENT, /without pausing for routine confirmation/u);
+	assert.match(CONTENT, /Ask the user only when the scope, terminology choice, or a change to supported behavior needs their input/u);
+	assert.match(CONTENT, /Choose the smallest set of candidates/u);
+	assert.match(CONTENT, /Continue without asking when the scope is clear and the chosen simplifications preserve behavior, contracts, and coverage/u);
+});
+
 test("the adapted skill ships its pinned MIT attribution", () => {
 	const notice = new URL("../../lib/extend/simplify-NOTICE.md", import.meta.url);
 	assert.ok(existsSync(notice), "the adapted skill must keep its upstream notice beside it");

@@ -82,3 +82,15 @@ test("an unknown or blank working directory falls back without printing undefine
 		assert.ok(!prompt.includes("undefined"), "the fallback never leaks the missing value");
 	}
 });
+
+test("the init runs as ordered stages without routine confirmation", () => {
+	let cursor = -1;
+	for (const stage of ["Locate the target", "Gather evidence", "Choose content and write the file", "Verify before you finish"]) {
+		const at = PROMPT.indexOf(stage);
+		assert.ok(at > cursor, `${stage} must appear after the previous stage`);
+		cursor = at;
+	}
+	assert.match(PROMPT, /Work through the stages below in order/u);
+	assert.match(PROMPT, /without pausing for routine confirmation/u);
+	assert.match(PROMPT, /Ask the user only when the repository target or these instructions are genuinely ambiguous/u);
+});

@@ -32,6 +32,7 @@ export function buildReviewPrompt(target) {
 	return [
 		"Review only. This turn is investigation and reporting; do not edit or write files, run formatters or code generators, change git state, or apply fixes. Do not install or upgrade dependencies, or run commands that rewrite snapshots or other repository files.",
 		"Read-only inspection and running existing checks or tests are allowed, but avoid checks that write build artifacts or snapshots.",
+		"Work through the stages below in order and continue to the next stage without pausing for routine confirmation. Ask the user only when the target cannot be resolved or the scope is genuinely unclear.",
 		"",
 		subject,
 		"",
@@ -70,8 +71,8 @@ export function buildReviewPrompt(target) {
 		"- End with `Verdict: Ship.` or `Verdict: fix N and M first.` Add `Lean: -N lines possible.` when a lean finding exists, and `Not checked:` in one line when something that matters could not be checked.",
 		"- If nothing is wrong, say `Looks good. Ship.` and one line on what you checked.",
 		"",
-		"## 6. Stop before changing anything",
+		"## 6. Report and stop",
 		"- Report and end the turn. Do not apply the fixes, edit files, or change git state.",
-		"- When there are findings, ask whether to apply them and wait for the user's explicit confirmation. A question or a comment is not confirmation.",
+		"- The user can request a fix or use `/fix` as a follow-up. Do not ask for confirmation before reporting.",
 	].join("\n");
 }

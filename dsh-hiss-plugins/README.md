@@ -42,7 +42,7 @@ workflow 行激活时，会自动把项目级 `.agents/skills`、`.dsh/skills` �
 
 - `/openspec [request]` 显式选择完整流程，统一提示中携带随包 CLI 的绝对命令；OpenSpec 技能提供各阶段的详细操作说明，`hiss-workflow` 仍是统一分级与所有权入口。
 - OpenSpec 初始化使用同一入口和 `--tools none --no-animation --scope project`，不再生成项目级 `openspec-*` 副本；只有 workflow 行活跃时才可能运行：`always` 在后台自动初始化，`smart` 仅在完整规格流程或明确请求时由模型决定。它不属于旧的两框架开关。
-- `extend` 仍注册 `/feat`、`/fix`。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把请求交给统一分级与确认规则；workflow 不在时，两命令使用原独立提示。`/init`、`/review` 和仅用户可调用的原生技能 `/simplify` 不参与联动。
+- `extend` 仍注册 `/feat`、`/fix`。workflow 行活跃时，extend 在每次调用时通过可选运行期链接把请求交给统一分级、阶段推进与按需询问规则：Direct/Focused 在对话中完成并直接实施，Full 变更由 OpenSpec 唯一编写规划产物并遵守其规划/应用边界；workflow 不在时，两命令使用独立的阶段化提示。`/init`、`/review` 和仅用户可调用的原生技能 `/simplify` 不参与联动。
 
 ### 随包 CodeGraph
 
@@ -66,11 +66,11 @@ node scripts/sync-upstream.mjs superpowers <git-ref>
 
 ## extend 命令
 
-- `/init`：读项目并生成或更新 `AGENTS.md`；不接受参数。
-- `/fix [symptom]`：先诊断、给证据与最小修复，用户明确确认后才实施；workflow 活跃时先分级，轻任务不写持久计划。
-- `/feat [feature]`：先规划、等明确确认；workflow 活跃时 Direct/Focused 只在对话里给简短方案，完整变更走 OpenSpec；workflow 不活跃时保留独立规划提示。
-- `/review [target]`：只读审查并报告；不修改文件，不创建规格或计划。
-- `/simplify [target or focus]`：由 extend 的可选 `skills` 注入注册为仅用户可调用的 runtime 技能，走 DSH 原生 `/技能名` 调用，不注册同名宿主命令。精炼中英文文字、统一术语并简化代码和测试，保留含义、行为、公共契约和有意义的覆盖。不带参数时处理当前任务及其直接相关文件，不作无提示的全仓清理；目标或术语不明确时先询问。规则改编自 [Legend Skills 的 simplify](https://github.com/legendapp/legend-skills)，MIT 许可与固定版本见包内 `lib/extend/simplify-NOTICE.md`。
+- `/init`：按阶段定位目标、收集证据、选择内容并写入、验证 `AGENTS.md`；证据充分时直接完成，仅在目标或指令确有歧义时询问；不接受参数。
+- `/fix [symptom]`：按“定位根因 → 探索方案 → 选择方案 → 实施验证”推进。清晰的 Direct/Focused 工作在证据充分且变更局部、可逆时自主选择并完成，不设例行确认；仅在范围或需求不清、需求冲突、取舍依赖用户偏好、缺少授权或风险较高时提出一个具体问题并等待。workflow 活跃时先分级：Direct/Focused 不写持久计划；Full 变更由 OpenSpec 唯一编写规划产物，并遵守其确认或新请求后再应用的边界。
+- `/feat [feature]`：按“理解需求与代码 → 探索设计 → 选择设计 → 测试先行实施 → 验证报告”推进；与 `/fix` 相同，清晰、局部、可逆的选择自主继续，必要时才提出一个具体问题，不设例行确认。需求不清或冲突时先探索可行设计，再在需要用户决定时询问。workflow 活跃时先分级：Direct/Focused 不写持久计划，Full 变更走 OpenSpec 并遵守其规划/应用边界；workflow 不活跃时使用独立阶段提示。
+- `/review [target]`：按“确定范围 → 阅读上下文 → 分析问题 → 核实 → 报告并停止”推进；只读，不修改文件，不创建规格或计划；报告后不强制询问是否应用修复，用户可再请求修复或运行 `/fix`。
+- `/simplify [target or focus]`：由 extend 的可选 `skills` 注入注册为仅用户可调用的 runtime 技能，走 DSH 原生 `/技能名` 调用，不注册同名宿主命令。按“确定范围 → 整理候选清理 → 选择安全改动 → 应用并验证 → 报告”推进；精炼中英文文字、统一术语并简化代码和测试，保留含义、行为、公共契约和有意义的覆盖。不带参数时处理当前任务及其直接相关文件，不作无提示的全仓清理；范围或术语不明确、或改动会影响受支持行为时先提出一个具体问题，否则不设例行确认。规则改编自 [Legend Skills 的 simplify](https://github.com/legendapp/legend-skills)，MIT 许可与固定版本见包内 `lib/extend/simplify-NOTICE.md`。
 
 ## `/workflow` 控制与迁移命令
 

@@ -45,7 +45,8 @@ test("removing the workflow link immediately restores the standalone extend prom
 	unregister();
 	const standalone = setup();
 	standalone.run("feat", "add export");
-	assert.match(standalone.sent[0].content[0].text, /smallest change/u);
+	assert.match(standalone.sent[0].content[0].text, /smallest sufficient design/u);
+	assert.match(standalone.sent[0].content[0].text, /do not pause for routine confirmation/u);
 	assert.notEqual(standalone.sent[0].content[0].text, "linked");
 });
 
